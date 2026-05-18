@@ -1,0 +1,44 @@
+{
+  "name": "shades-backend",
+  "version": "0.1.0",
+  "description": "Shades — backend API and background workers",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "nodemon server.js",
+    "worker:dev": "nodemon worker.js",
+    "dev:all": "concurrently \"npm:dev\" \"npm:worker:dev\"",
+    "start": "node server.js",
+    "worker": "node worker.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.450.0",
+    "@google/generative-ai": "^0.21.0",
+    "axios": "^1.6.0",
+    "bcryptjs": "^2.4.3",
+    "bullmq": "^5.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.0",
+    "h3-js": "^4.1.0",
+    "helmet": "^7.1.0",
+    "ioredis": "^5.3.2",
+    "joi": "^17.11.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.0.0",
+    "morgan": "^1.10.0",
+    "multer": "^1.4.5-lts.1",
+    "rate-limit-redis": "^4.2.0",
+    "rss-parser": "^3.13.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "ioredis-mock": "^8.13.1",
+    "mongodb-memory-server": "^11.1.0",
+    "nodemon": "^3.0.1",
+    "supertest": "^7.2.2"
+  }
+}

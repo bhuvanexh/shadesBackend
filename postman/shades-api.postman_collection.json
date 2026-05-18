@@ -1,0 +1,802 @@
+{
+  "info": {
+    "_postman_id": "5ade5000-0001-4000-8000-000000000001",
+    "name": "Shades API",
+    "description": "Shades is a social platform that surfaces people through category lenses (Music, Cinema, Books, Hobbies & Travel, Mood) on a stylised globe instead of identity-first feeds. This collection is the live, executable reference for the backend API.\n\n**Auto-maintained.** Manual edits inside Postman will be overwritten — edit `backend/postman/shades-api.postman_collection.json` and commit the change.\n\n**Quick start**\n1. Import this collection and `shades-local.postman_environment.json`.\n2. Select the `Shades — Local` environment.\n3. Run `Auth → Register` (or `Auth → Login`). The test script saves the JWT to `{{token}}` and your `{{user_id}}` automatically.\n4. All authenticated requests then work out of the box.\n\nEndpoints labelled *Implemented in Prompt N* are documented ahead of implementation so the collection stays in lock-step with the architecture doc (`docs/BACKEND_ARCHITECTURE.md` §15).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Liveness probe. No auth required. Returns `{ status: 'ok' }`.",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": ["{{base_url}}"],
+              "path": ["health"]
+            },
+            "description": "Returns 200 with `{ status: 'ok' }` when the API process is alive. Does not check DB or Redis connectivity."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Account creation, login, password change, logout. Register/Login responses include `{ user, token }`; the test script on each saves the JWT to `{{token}}` and the user id to `{{user_id}}`.",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json().data;",
+                  "  if (data.token) pm.collectionVariables.set('token', data.token);",
+                  "  if (data.user?._id) pm.collectionVariables.set('user_id', data.user._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"hunter2hunter\",\n  \"username\": \"alice_42\",\n  \"locationQuery\": \"Mumbai, India\",\n  \"locationGranularity\": \"city\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Create an account. `locationQuery` is a human-readable string (e.g. 'Bandra, Mumbai') that the server resolves to coordinates via Nominatim; `locationGranularity` is one of `country | state | city | locality | exact`. Password must be 8+ chars; username matches `[a-zA-Z0-9_]{3,20}`. On 201, the test script stores `{{token}}` and `{{user_id}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json().data;",
+                  "  if (data.token) pm.collectionVariables.set('token', data.token);",
+                  "  if (data.user?._id) pm.collectionVariables.set('user_id', data.user._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"hunter2hunter\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Exchange email + password for a JWT (7-day expiry). On success, the test script stores `{{token}}` and `{{user_id}}`. Bumps `lastSeenAt` on the user."
+          },
+          "response": []
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"hunter2hunter\",\n  \"newPassword\": \"correct horse battery\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/change-password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "change-password"]
+            },
+            "description": "Verifies `oldPassword`, hashes and stores `newPassword`. Authenticated."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "logout"]
+            },
+            "description": "Stateless in v1 — the server just returns success; the client discards its stored token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "description": "Profile read/write, location update, avatar upload, account deletion. All endpoints require `Authorization: Bearer {{token}}`.",
+      "item": [
+        {
+          "name": "Get me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Returns the authenticated user's full profile (minus `passwordHash`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update me",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"socialLinks\": {\n    \"instagram\": \"https://instagram.com/alice\",\n    \"twitter\": \"https://twitter.com/alice\",\n    \"website\": \"https://alice.example.com\",\n    \"other\": \"\"\n  },\n  \"locationVisibleToAll\": false\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Patch profile fields. Only `socialLinks` and `locationVisibleToAll` are writable here — location has its own endpoint, and email/username are immutable in v1."
+          },
+          "response": []
+        },
+        {
+          "name": "Update location",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"locationQuery\": \"Bandra, Mumbai, India\",\n  \"locationGranularity\": \"locality\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me/location",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me", "location"]
+            },
+            "description": "Re-geocodes `locationQuery`, recomputes all H3 cells (res1..res9), and saves both. Triggers cluster-cache invalidation downstream."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload avatar",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "avatar",
+                  "type": "file",
+                  "src": "",
+                  "description": "JPEG/PNG/WebP, max 2 MB"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me/avatar",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me", "avatar"]
+            },
+            "description": "Multipart upload (field name `avatar`). Stored in S3; previous object is best-effort deleted. Avatar never appears on the globe — only on the profile drawer."
+          },
+          "response": []
+        },
+        {
+          "name": "Get public profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/alice_42",
+              "host": ["{{base_url}}"],
+              "path": ["users", "alice_42"]
+            },
+            "description": "Public profile lookup by username. `socialLinks` and exact coordinates are stripped unless the requester is the user themselves or an accepted connection. Replace `alice_42` with the target username."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete me",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Hard delete. Removes the user plus all UserShades, ConnectionRequests, Conversations, Messages, and BlockList entries involving them. Per PRODUCT.md §4.10 — no soft-delete in v1."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Shades",
+      "description": "Shade registry + per-user shade CRUD. _Implemented in Prompt 3._",
+      "item": [
+        {
+          "name": "List shade definitions",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shades",
+              "host": ["{{base_url}}"],
+              "path": ["shades"]
+            },
+            "description": "Returns the five shade definitions (music, cinema, books, hobbies, mood) with metadata: name, hasExternalLink, aiMatchEnabled, schema hints. _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Get my shades",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shades/me",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "me"]
+            },
+            "description": "Returns the authenticated user's filled shades (one document per shade). _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Fill shade",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"artists\": [\"Bon Iver\", \"Mitski\", \"Phoebe Bridgers\"],\n  \"songs\": [\"Holocene\", \"Nobody\"],\n  \"genres\": [\"indie folk\", \"slowcore\"],\n  \"moodDescription\": \"late-night drives with the window cracked\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/shades/{{shade_id}}/fill",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "{{shade_id}}", "fill"]
+            },
+            "description": "Manual fill for the shade in `{{shade_id}}` (default `music`). Body shape matches the Joi schema in `modules/shades/definitions/<shade>.js`. Triggers embedding generation. _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Fill from link",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/shades/{{shade_id}}/fill-from-link",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "{{shade_id}}", "fill-from-link"]
+            },
+            "description": "Queues an external-source analysis job (Spotify playlist for music, Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress. _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Get analysis status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shades/{{shade_id}}/analysis-status",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "{{shade_id}}", "analysis-status"]
+            },
+            "description": "Returns the current `analysisStatus` (`ready | pending | analyzing | failed`) plus any `analysisError`. The DB is the source of truth, not BullMQ. _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Update shade",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"artists\": [\"Big Thief\", \"Sufjan Stevens\"],\n  \"genres\": [\"indie folk\"],\n  \"moodDescription\": \"updated mood\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/shades/{{shade_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "{{shade_id}}"]
+            },
+            "description": "Edit an already-unlocked shade. Re-embeds in the background. _Implemented in Prompt 3._"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete shade",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shades/{{shade_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "{{shade_id}}"]
+            },
+            "description": "Remove the shade from the user's profile. They lose globe-view access to that shade until they fill it again. _Implemented in Prompt 3._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Globe",
+      "description": "Cluster aggregations for the 3D/2D globe. _Implemented in Prompt 5._",
+      "item": [
+        {
+          "name": "Get clusters",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/globe?shade=music&zoom=3&bbox=72.0,18.0,73.5,19.5",
+              "host": ["{{base_url}}"],
+              "path": ["globe"],
+              "query": [
+                { "key": "shade", "value": "music", "description": "music | cinema | books | hobbies | mood" },
+                { "key": "zoom", "value": "3", "description": "0..5; mapped server-side to an H3 resolution via ZOOM_TO_H3" },
+                { "key": "bbox", "value": "72.0,18.0,73.5,19.5", "description": "minLng,minLat,maxLng,maxLat" }
+              ]
+            },
+            "description": "Returns clusters within the viewport for the active shade. Each cluster: centroid `{lat,lng}`, `count`, up to 20 sample labels for rotation. Cached in Redis (TTL ~5 min). _Implemented in Prompt 5._"
+          },
+          "response": []
+        },
+        {
+          "name": "Get single user's shade for globe",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/globe/user/{{user_id}}?shade=music",
+              "host": ["{{base_url}}"],
+              "path": ["globe", "user", "{{user_id}}"],
+              "query": [
+                { "key": "shade", "value": "music" }
+              ]
+            },
+            "description": "Used when the user taps a single dot at max zoom — returns just that user's labels + their position for the rendered shade. _Implemented in Prompt 5._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Feed",
+      "description": "List view (scrollable alternative to the globe). _Implemented in Prompt 5._",
+      "item": [
+        {
+          "name": "List feed",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/feed?shade=music&country=IN&page=1&search=Bon%20Iver",
+              "host": ["{{base_url}}"],
+              "path": ["feed"],
+              "query": [
+                { "key": "shade", "value": "music" },
+                { "key": "country", "value": "IN", "description": "ISO-3166 alpha-2; can repeat for multi-select" },
+                { "key": "page", "value": "1", "description": "Page size is 30" },
+                { "key": "search", "value": "Bon Iver", "description": "Shade-content search (artist/film/book/etc.)" }
+              ]
+            },
+            "description": "Paginated list of users for the active shade with optional location and content filters. _Implemented in Prompt 5._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Matching",
+      "description": "AI Match — cosine-similarity over Gemini embeddings. Music/Cinema/Books only. _Implemented in Prompt 6._",
+      "item": [
+        {
+          "name": "Get usage",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/matching/usage",
+              "host": ["{{base_url}}"],
+              "path": ["matching", "usage"]
+            },
+            "description": "Returns `{ music: { used, limit, remaining }, cinema: {...}, books: {...} }` from Redis sorted-set counters. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Run match",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/matching/{{shade_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["matching", "{{shade_id}}"]
+            },
+            "description": "Returns the top 10 users by cosine similarity for the caller's embedding in `{{shade_id}}`. Rate-limited to 5 uses per shade per 7-day rolling window (Redis ZSET via the `rateLimit` middleware). _Implemented in Prompt 6._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Connections",
+      "description": "Send / accept / decline / revoke connection requests. _Implemented in Prompt 6._",
+      "item": [
+        {
+          "name": "Send connection request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  const data = pm.response.json().data;",
+                  "  if (data?._id) pm.collectionVariables.set('connection_id', data._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"toUserId\": \"{{user_id}}\",\n  \"note\": \"loved your Mitski picks — would love to chat\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/connections",
+              "host": ["{{base_url}}"],
+              "path": ["connections"]
+            },
+            "description": "Send a connection request with an optional 280-char note. Test script saves the returned id to `{{connection_id}}`. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "List incoming",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/connections/incoming",
+              "host": ["{{base_url}}"],
+              "path": ["connections", "incoming"]
+            },
+            "description": "Pending requests received by the authenticated user. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "List outgoing",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/connections/outgoing",
+              "host": ["{{base_url}}"],
+              "path": ["connections", "outgoing"]
+            },
+            "description": "Pending requests sent by the authenticated user (max 50 — see PRODUCT.md §8.3). _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Accept connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/connections/{{connection_id}}/accept",
+              "host": ["{{base_url}}"],
+              "path": ["connections", "{{connection_id}}", "accept"]
+            },
+            "description": "Accepts the pending request. Server-side: creates a 1:1 Conversation, both users see each other's socialLinks. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Decline connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/connections/{{connection_id}}/decline",
+              "host": ["{{base_url}}"],
+              "path": ["connections", "{{connection_id}}", "decline"]
+            },
+            "description": "Declines silently — the sender is not notified (PRODUCT.md §4.8). _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Revoke / end connection",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/connections/{{connection_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["connections", "{{connection_id}}"]
+            },
+            "description": "If pending: revoke the outgoing request. If accepted: end the connection (hides socialLinks for both, conversation remains read-only). _Implemented in Prompt 6._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Conversations",
+      "description": "1:1 messaging. Text only, 500-char max. Polling-based (no websockets in v1). _Implemented in Prompt 6._",
+      "item": [
+        {
+          "name": "List conversations",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const list = pm.response.json().data || [];",
+                  "  if (list[0]?._id) pm.collectionVariables.set('conversation_id', list[0]._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/conversations",
+              "host": ["{{base_url}}"],
+              "path": ["conversations"]
+            },
+            "description": "Returns the authenticated user's conversations, ordered by `lastMessageAt` desc. Test script saves the first id to `{{conversation_id}}` for convenience. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "List messages",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages?before=2026-05-18T00:00:00Z",
+              "host": ["{{base_url}}"],
+              "path": ["conversations", "{{conversation_id}}", "messages"],
+              "query": [
+                { "key": "before", "value": "2026-05-18T00:00:00Z", "description": "ISO timestamp cursor for backward pagination" }
+              ]
+            },
+            "description": "Reverse-chronological message list, cursor-paginated by `before`. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Send message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"body\": \"hey! saw we both love Bon Iver — Holocene live is unreal\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["conversations", "{{conversation_id}}", "messages"]
+            },
+            "description": "Send a text message (max 500 chars). Updates `Conversation.lastMessageAt`. _Implemented in Prompt 6._"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Moderation",
+      "description": "Block list + report queue. _Implemented in Prompt 6._",
+      "item": [
+        {
+          "name": "Block user",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/moderation/block/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["moderation", "block", "{{user_id}}"]
+            },
+            "description": "One-directional block. Blocked user can no longer see the blocker's dot, send requests, or message. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "Unblock user",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/moderation/block/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["moderation", "block", "{{user_id}}"]
+            },
+            "description": "Remove a block. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "List blocked",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/moderation/blocked",
+              "host": ["{{base_url}}"],
+              "path": ["moderation", "blocked"]
+            },
+            "description": "List of users the authenticated user has blocked. _Implemented in Prompt 6._"
+          },
+          "response": []
+        },
+        {
+          "name": "File a report",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"user\",\n  \"targetId\": \"{{user_id}}\",\n  \"reason\": \"harassment in messages\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/moderation/reports",
+              "host": ["{{base_url}}"],
+              "path": ["moderation", "reports"]
+            },
+            "description": "File a report against a user or a message. `targetType` is `user | message`. Reports go into the moderation queue for manual review (v1; admin tooling deferred to v1.1). _Implemented in Prompt 6._"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000/api/v1", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "user_id", "value": "", "type": "string" },
+    { "key": "connection_id", "value": "", "type": "string" },
+    { "key": "conversation_id", "value": "", "type": "string" },
+    { "key": "shade_id", "value": "music", "type": "string" }
+  ]
+}
