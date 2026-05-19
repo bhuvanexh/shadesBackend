@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5ade5000-0001-4000-8000-000000000001",
     "name": "Shades API",
-    "description": "Shades is a social platform that surfaces people through category lenses (Music, Cinema, Books, Hobbies & Travel, Mood) on a stylised globe instead of identity-first feeds. This collection is the live, executable reference for the backend API.\n\n**Auto-maintained.** Manual edits inside Postman will be overwritten — edit `backend/postman/shades-api.postman_collection.json` and commit the change.\n\n**Quick start**\n1. Import this collection and `shades-local.postman_environment.json`.\n2. Select the `Shades — Local` environment.\n3. Run `Auth → Register` (or `Auth → Login`). The test script saves the JWT to `{{token}}` and your `{{user_id}}` automatically.\n4. All authenticated requests then work out of the box.\n\nEndpoints labelled *Implemented in Prompt N* are documented ahead of implementation so the collection stays in lock-step with the architecture doc (`docs/BACKEND_ARCHITECTURE.md` §15).",
+    "description": "Shades is a social platform that surfaces people through category lenses (Music, Cinema, Books, Hobbies & Travel, Mood) on a stylised globe instead of identity-first feeds. This collection is the live, executable reference for the backend API.\n\n**Auto-maintained.** Manual edits inside Postman will be overwritten — edit `backend/postman/shades-api.postman_collection.json` and commit the change.\n\n**Quick start**\n1. Import this collection and `shades-local.postman_environment.json`.\n2. Select the `Shades — Local` environment.\n3. Run `Auth → Register` (or `Auth → Login`). The test script saves the JWT to `{{token}}` and your `{{user_id}}` automatically.\n4. All authenticated requests then work out of the box.\n\nThe collection mirrors `docs/BACKEND_ARCHITECTURE.md` §15 one-for-one.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -269,7 +269,7 @@
     },
     {
       "name": "Shades",
-      "description": "Shade registry + per-user shade CRUD. _Implemented in Prompt 3._",
+      "description": "Shade registry + per-user shade CRUD.",
       "item": [
         {
           "name": "List shade definitions",
@@ -283,7 +283,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades"]
             },
-            "description": "Returns the five shade definitions (music, cinema, books, hobbies, mood) with metadata: name, hasExternalLink, aiMatchEnabled, schema hints. _Implemented in Prompt 3._"
+            "description": "Returns the five shade definitions (music, cinema, books, hobbies, mood) with metadata: name, hasExternalLink, aiMatchEnabled, schema hints."
           },
           "response": []
         },
@@ -299,7 +299,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "me"]
             },
-            "description": "Returns the authenticated user's filled shades (one document per shade). _Implemented in Prompt 3._"
+            "description": "Returns the authenticated user's filled shades (one document per shade)."
           },
           "response": []
         },
@@ -321,7 +321,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "{{shade_id}}", "fill"]
             },
-            "description": "Manual fill for the shade in `{{shade_id}}` (default `music`). Body shape matches the Joi schema in `modules/shades/definitions/<shade>.js`. Triggers embedding generation. _Implemented in Prompt 3._"
+            "description": "Manual fill for the shade in `{{shade_id}}` (default `music`). Body shape matches the Joi schema in `modules/shades/definitions/<shade>.js`. Triggers embedding generation."
           },
           "response": []
         },
@@ -343,7 +343,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "{{shade_id}}", "fill-from-link"]
             },
-            "description": "Queues an external-source analysis job (Spotify playlist for music, Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress. _Implemented in Prompt 3._"
+            "description": "Queues an external-source analysis job (Spotify playlist for music, Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress."
           },
           "response": []
         },
@@ -359,7 +359,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "{{shade_id}}", "analysis-status"]
             },
-            "description": "Returns the current `analysisStatus` (`ready | pending | analyzing | failed`) plus any `analysisError`. The DB is the source of truth, not BullMQ. _Implemented in Prompt 3._"
+            "description": "Returns the current `analysisStatus` (`ready | pending | analyzing | failed`) plus any `analysisError`. The DB is the source of truth, not BullMQ."
           },
           "response": []
         },
@@ -381,7 +381,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "{{shade_id}}"]
             },
-            "description": "Edit an already-unlocked shade. Re-embeds in the background. _Implemented in Prompt 3._"
+            "description": "Edit an already-unlocked shade. Re-embeds in the background."
           },
           "response": []
         },
@@ -397,7 +397,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "{{shade_id}}"]
             },
-            "description": "Remove the shade from the user's profile. They lose globe-view access to that shade until they fill it again. _Implemented in Prompt 3._"
+            "description": "Remove the shade from the user's profile. They lose globe-view access to that shade until they fill it again."
           },
           "response": []
         }
@@ -405,7 +405,7 @@
     },
     {
       "name": "Globe",
-      "description": "Cluster aggregations for the 3D/2D globe. _Implemented in Prompt 5._",
+      "description": "Cluster aggregations for the 3D/2D globe.",
       "item": [
         {
           "name": "Get clusters",
@@ -424,7 +424,7 @@
                 { "key": "bbox", "value": "72.0,18.0,73.5,19.5", "description": "minLng,minLat,maxLng,maxLat" }
               ]
             },
-            "description": "Returns clusters within the viewport for the active shade. Each cluster: centroid `{lat,lng}`, `count`, up to 20 sample labels for rotation. Cached in Redis (TTL ~5 min). _Implemented in Prompt 5._"
+            "description": "Returns clusters within the viewport for the active shade. Each cluster: centroid `{lat,lng}`, `count`, up to 20 sample labels for rotation. Cached in Redis (TTL ~5 min)."
           },
           "response": []
         },
@@ -443,7 +443,7 @@
                 { "key": "shade", "value": "music" }
               ]
             },
-            "description": "Used when the user taps a single dot at max zoom — returns just that user's labels + their position for the rendered shade. _Implemented in Prompt 5._"
+            "description": "Used when the user taps a single dot at max zoom — returns just that user's labels + their position for the rendered shade."
           },
           "response": []
         }
@@ -451,7 +451,7 @@
     },
     {
       "name": "Feed",
-      "description": "List view (scrollable alternative to the globe). _Implemented in Prompt 5._",
+      "description": "List view (scrollable alternative to the globe).",
       "item": [
         {
           "name": "List feed",
@@ -471,7 +471,7 @@
                 { "key": "search", "value": "Bon Iver", "description": "Shade-content search (artist/film/book/etc.)" }
               ]
             },
-            "description": "Paginated list of users for the active shade with optional location and content filters. _Implemented in Prompt 5._"
+            "description": "Paginated list of users for the active shade with optional location and content filters."
           },
           "response": []
         }
@@ -479,7 +479,7 @@
     },
     {
       "name": "Matching",
-      "description": "AI Match — cosine-similarity over Gemini embeddings. Music/Cinema/Books only. _Implemented in Prompt 6._",
+      "description": "AI Match — cosine-similarity over Gemini embeddings. Music/Cinema/Books only.",
       "item": [
         {
           "name": "Get usage",
@@ -493,7 +493,7 @@
               "host": ["{{base_url}}"],
               "path": ["matching", "usage"]
             },
-            "description": "Returns `{ music: { used, limit, remaining }, cinema: {...}, books: {...} }` from Redis sorted-set counters. _Implemented in Prompt 6._"
+            "description": "Returns `{ music: { used, limit, remaining }, cinema: {...}, books: {...} }` from Redis sorted-set counters."
           },
           "response": []
         },
@@ -509,7 +509,7 @@
               "host": ["{{base_url}}"],
               "path": ["matching", "{{shade_id}}"]
             },
-            "description": "Returns the top 10 users by cosine similarity for the caller's embedding in `{{shade_id}}`. Rate-limited to 5 uses per shade per 7-day rolling window (Redis ZSET via the `rateLimit` middleware). _Implemented in Prompt 6._"
+            "description": "Returns the top 10 users by cosine similarity for the caller's embedding in `{{shade_id}}`. Rate-limited to 5 uses per shade per 7-day rolling window (Redis ZSET via the `rateLimit` middleware)."
           },
           "response": []
         }
@@ -517,7 +517,7 @@
     },
     {
       "name": "Connections",
-      "description": "Send / accept / decline / revoke connection requests. _Implemented in Prompt 6._",
+      "description": "Send / accept / decline / revoke connection requests.",
       "item": [
         {
           "name": "Send connection request",
@@ -551,7 +551,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections"]
             },
-            "description": "Send a connection request with an optional 280-char note. Test script saves the returned id to `{{connection_id}}`. _Implemented in Prompt 6._"
+            "description": "Send a connection request with an optional 280-char note. Test script saves the returned id to `{{connection_id}}`."
           },
           "response": []
         },
@@ -567,7 +567,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "incoming"]
             },
-            "description": "Pending requests received by the authenticated user. _Implemented in Prompt 6._"
+            "description": "Pending requests received by the authenticated user."
           },
           "response": []
         },
@@ -583,7 +583,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "outgoing"]
             },
-            "description": "Pending requests sent by the authenticated user (max 50 — see PRODUCT.md §8.3). _Implemented in Prompt 6._"
+            "description": "Pending requests sent by the authenticated user (max 50 — see PRODUCT.md §8.3)."
           },
           "response": []
         },
@@ -599,7 +599,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "{{connection_id}}", "accept"]
             },
-            "description": "Accepts the pending request. Server-side: creates a 1:1 Conversation, both users see each other's socialLinks. _Implemented in Prompt 6._"
+            "description": "Accepts the pending request. Server-side: creates a 1:1 Conversation, both users see each other's socialLinks."
           },
           "response": []
         },
@@ -615,7 +615,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "{{connection_id}}", "decline"]
             },
-            "description": "Declines silently — the sender is not notified (PRODUCT.md §4.8). _Implemented in Prompt 6._"
+            "description": "Declines silently — the sender is not notified (PRODUCT.md §4.8)."
           },
           "response": []
         },
@@ -631,7 +631,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "{{connection_id}}"]
             },
-            "description": "If pending: revoke the outgoing request. If accepted: end the connection (hides socialLinks for both, conversation remains read-only). _Implemented in Prompt 6._"
+            "description": "If pending: revoke the outgoing request. If accepted: end the connection (hides socialLinks for both, conversation remains read-only)."
           },
           "response": []
         }
@@ -639,7 +639,7 @@
     },
     {
       "name": "Conversations",
-      "description": "1:1 messaging. Text only, 500-char max. Polling-based (no websockets in v1). _Implemented in Prompt 6._",
+      "description": "1:1 messaging. Text only, 500-char max. Polling-based (no websockets in v1).",
       "item": [
         {
           "name": "List conversations",
@@ -667,7 +667,7 @@
               "host": ["{{base_url}}"],
               "path": ["conversations"]
             },
-            "description": "Returns the authenticated user's conversations, ordered by `lastMessageAt` desc. Test script saves the first id to `{{conversation_id}}` for convenience. _Implemented in Prompt 6._"
+            "description": "Returns the authenticated user's conversations, ordered by `lastMessageAt` desc. Test script saves the first id to `{{conversation_id}}` for convenience."
           },
           "response": []
         },
@@ -686,7 +686,7 @@
                 { "key": "before", "value": "2026-05-18T00:00:00Z", "description": "ISO timestamp cursor for backward pagination" }
               ]
             },
-            "description": "Reverse-chronological message list, cursor-paginated by `before`. _Implemented in Prompt 6._"
+            "description": "Reverse-chronological message list, cursor-paginated by `before`."
           },
           "response": []
         },
@@ -708,7 +708,7 @@
               "host": ["{{base_url}}"],
               "path": ["conversations", "{{conversation_id}}", "messages"]
             },
-            "description": "Send a text message (max 500 chars). Updates `Conversation.lastMessageAt`. _Implemented in Prompt 6._"
+            "description": "Send a text message (max 500 chars). Updates `Conversation.lastMessageAt`."
           },
           "response": []
         }
@@ -716,7 +716,7 @@
     },
     {
       "name": "Moderation",
-      "description": "Block list + report queue. _Implemented in Prompt 6._",
+      "description": "Block list + report queue.",
       "item": [
         {
           "name": "Block user",
@@ -730,7 +730,7 @@
               "host": ["{{base_url}}"],
               "path": ["moderation", "block", "{{user_id}}"]
             },
-            "description": "One-directional block. Blocked user can no longer see the blocker's dot, send requests, or message. _Implemented in Prompt 6._"
+            "description": "One-directional block. Blocked user can no longer see the blocker's dot, send requests, or message."
           },
           "response": []
         },
@@ -746,7 +746,7 @@
               "host": ["{{base_url}}"],
               "path": ["moderation", "block", "{{user_id}}"]
             },
-            "description": "Remove a block. _Implemented in Prompt 6._"
+            "description": "Remove a block."
           },
           "response": []
         },
@@ -762,7 +762,7 @@
               "host": ["{{base_url}}"],
               "path": ["moderation", "blocked"]
             },
-            "description": "List of users the authenticated user has blocked. _Implemented in Prompt 6._"
+            "description": "List of users the authenticated user has blocked."
           },
           "response": []
         },
@@ -784,7 +784,7 @@
               "host": ["{{base_url}}"],
               "path": ["moderation", "reports"]
             },
-            "description": "File a report against a user or a message. `targetType` is `user | message`. Reports go into the moderation queue for manual review (v1; admin tooling deferred to v1.1). _Implemented in Prompt 6._"
+            "description": "File a report against a user or a message. `targetType` is `user | message`. Reports go into the moderation queue for manual review (v1; admin tooling deferred to v1.1)."
           },
           "response": []
         }

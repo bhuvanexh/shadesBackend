@@ -88,6 +88,154 @@ if (!stored.h3Cells?.res1 || !stored.h3Cells?.res9) fail('h3Cells populated acro
 if (stored.location?.coordinates?.length !== 2) fail('location.coordinates stored', stored.location);
 ok('MongoDB: User document persisted with h3Cells (res1..res9) and location.coordinates');
 
+// =================================================================
+// Prompt 3 / Prompt 4 modules: shades, globe, connections, messaging, moderation
+// =================================================================
+
+// Register a second user (Bob in Berlin)
+const bobBody = {
+  email: 'bob@example.com',
+  password: 'sunsetsAreNice',
+  username: 'bob_99',
+  locationQuery: 'Berlin, Germany',
+  locationGranularity: 'city',
+};
+const r7 = await request.post('/api/v1/auth/register').send(bobBody);
+if (r7.status !== 201) fail('register Bob → 201', r7.body);
+const bobToken = r7.body.data.token;
+const bobId = r7.body.data.user._id;
+ok('Second user registered (Bob in Berlin)');
+
+// Alice's token + id were saved by the earlier register
+const aliceToken = token;
+const aliceId = r1.body.data.user._id;
+
+// --- GET /api/v1/shades — list definitions ---
+const sDefs = await request.get('/api/v1/shades').set('Authorization', `Bearer ${aliceToken}`);
+if (sDefs.status !== 200) fail('GET /shades → 200', sDefs.body);
+if (!Array.isArray(sDefs.body.data) || sDefs.body.data.length !== 5) fail('5 shade definitions', sDefs.body.data);
+const musicDef = sDefs.body.data.find((d) => d.id === 'music');
+if (!musicDef || musicDef.aiMatchEnabled !== true || musicDef.hasExternalLink !== true) fail('music definition shape', musicDef);
+ok('GET /shades → 5 definitions returned with correct flags');
+
+// --- POST /api/v1/shades/music/fill — Alice fills music ---
+const fillBody = {
+  artists: ['Bon Iver', 'Mitski', 'Phoebe Bridgers'],
+  songs: ['Holocene'],
+  genres: ['indie folk', 'slowcore'],
+  moodDescription: 'late-night drives',
+};
+const sFill = await request.post('/api/v1/shades/music/fill').set('Authorization', `Bearer ${aliceToken}`).send(fillBody);
+if (sFill.status !== 201) fail('POST /shades/music/fill → 201', sFill.body);
+if (sFill.body.data.passwordHash) fail('fill response leaks passwordHash');
+if (sFill.body.data.embedding) fail('fill response should strip embedding', sFill.body.data);
+ok('POST /shades/music/fill → 201 (embedding stripped from response)');
+
+// --- GET /api/v1/shades/me — Alice's shades ---
+const sMine = await request.get('/api/v1/shades/me').set('Authorization', `Bearer ${aliceToken}`);
+if (sMine.status !== 200) fail('GET /shades/me → 200', sMine.body);
+if (!sMine.body.data.length) fail('GET /shades/me returns shades');
+if (sMine.body.data[0].embedding) fail('GET /shades/me must strip embedding');
+ok('GET /shades/me → 200 with embedding stripped');
+
+// Bob also fills music so we have something to cluster + match against
+const bobFill = await request.post('/api/v1/shades/music/fill').set('Authorization', `Bearer ${bobToken}`).send({
+  artists: ['Bon Iver', 'Big Thief', 'Sufjan Stevens'],
+  genres: ['indie folk'],
+  moodDescription: 'late-night drives',
+});
+if (bobFill.status !== 201) fail('Bob fills music → 201', bobFill.body);
+ok('Bob fills music shade');
+
+// --- GET /api/v1/globe — clusters world-wide should include both users ---
+const sGlobe = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=50,0,100,50').set('Authorization', `Bearer ${aliceToken}`);
+if (sGlobe.status !== 200) fail('GET /globe → 200', sGlobe.body);
+const totalDots = sGlobe.body.data.reduce((acc, c) => acc + c.count, 0);
+if (totalDots < 2) fail('globe clusters should sum to >= 2 dots', sGlobe.body.data);
+ok(`GET /globe?shade=music (world bbox) → ${sGlobe.body.data.length} cluster(s), ${totalDots} dot(s)`);
+
+// --- POST /api/v1/connections — Alice → Bob ---
+const sConn = await request.post('/api/v1/connections').set('Authorization', `Bearer ${aliceToken}`).send({
+  toUserId: bobId,
+  note: 'loved your music picks',
+});
+if (sConn.status !== 201) fail('send connection → 201', sConn.body);
+const connectionId = sConn.body.data._id;
+ok('POST /connections → 201 (Alice → Bob)');
+
+// --- GET /api/v1/connections/incoming — Bob sees the pending ---
+const sInc = await request.get('/api/v1/connections/incoming').set('Authorization', `Bearer ${bobToken}`);
+if (sInc.status !== 200 || sInc.body.data.length !== 1) fail('Bob has 1 incoming', sInc.body);
+ok('GET /connections/incoming → 1 pending for Bob');
+
+// --- POST /api/v1/connections/:id/accept ---
+const sAcc = await request.post(`/api/v1/connections/${connectionId}/accept`).set('Authorization', `Bearer ${bobToken}`);
+if (sAcc.status !== 200) fail('accept connection → 200', sAcc.body);
+if (!sAcc.body.data?.conversation?._id) fail('accept creates a conversation', sAcc.body.data);
+const conversationId = sAcc.body.data.conversation._id;
+ok('POST /connections/:id/accept → 200, conversation created');
+
+// --- POST /api/v1/conversations/:id/messages ---
+const sMsg = await request.post(`/api/v1/conversations/${conversationId}/messages`).set('Authorization', `Bearer ${aliceToken}`).send({
+  body: 'hey! love Bon Iver too',
+});
+if (sMsg.status !== 201) fail('send message → 201', sMsg.body);
+ok('POST /conversations/:id/messages → 201');
+
+// --- GET /api/v1/conversations and /messages ---
+const sConvList = await request.get('/api/v1/conversations').set('Authorization', `Bearer ${aliceToken}`);
+if (sConvList.status !== 200 || !sConvList.body.data.length) fail('list conversations', sConvList.body);
+const sMsgList = await request.get(`/api/v1/conversations/${conversationId}/messages`).set('Authorization', `Bearer ${bobToken}`);
+if (sMsgList.status !== 200 || sMsgList.body.data.items.length !== 1) fail('Bob reads messages', sMsgList.body);
+ok('GET /conversations + /conversations/:id/messages → 200');
+
+// --- GET /api/v1/matching/usage ---
+const sUsage = await request.get('/api/v1/matching/usage').set('Authorization', `Bearer ${aliceToken}`);
+if (sUsage.status !== 200) fail('matching usage → 200', sUsage.body);
+if (sUsage.body.data.music?.limit !== 5) fail('usage shape', sUsage.body.data);
+ok('GET /matching/usage → 200 with per-shade quotas');
+
+// --- POST /api/v1/matching/music — Alice runs AI Match ---
+const sMatch = await request.post('/api/v1/matching/music').set('Authorization', `Bearer ${aliceToken}`);
+if (sMatch.status !== 200) fail('runMatch → 200', sMatch.body);
+if (!Array.isArray(sMatch.body.data) || sMatch.body.data.length < 1) fail('match returns top users', sMatch.body);
+if (String(sMatch.body.data[0].user._id) !== String(bobId)) fail('Bob is the top match', sMatch.body.data);
+ok(`POST /matching/music → 200, top match is Bob (similarity ${sMatch.body.data[0].similarity})`);
+
+// --- POST /api/v1/moderation/block/:userId — Alice blocks Bob ---
+const sBlock = await request.post(`/api/v1/moderation/block/${bobId}`).set('Authorization', `Bearer ${aliceToken}`);
+if (sBlock.status !== 201) fail('block → 201', sBlock.body);
+ok('POST /moderation/block/:userId → 201');
+
+// --- Globe must now exclude Bob from Alice's view ---
+const sGlobe2 = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=50,0,100,50').set('Authorization', `Bearer ${aliceToken}`);
+const totalAfterBlock = sGlobe2.body.data.reduce((acc, c) => acc + c.count, 0);
+if (totalAfterBlock !== 1) fail(`after block, globe should show 1 dot (Alice only), got ${totalAfterBlock}`, sGlobe2.body.data);
+ok('Block list enforced on globe — blocked user excluded from clusters');
+
+// --- Public profile blocked → 404 ---
+const sPubBlocked = await request.get('/api/v1/users/bob_99').set('Authorization', `Bearer ${aliceToken}`);
+if (sPubBlocked.status !== 404) fail('public profile blocked → 404', { status: sPubBlocked.status, body: sPubBlocked.body });
+ok('GET /users/bob_99 (blocked) → 404');
+
+// --- Moderation report ---
+const sReport = await request.post('/api/v1/moderation/reports').set('Authorization', `Bearer ${aliceToken}`).send({
+  targetType: 'user',
+  targetId: bobId,
+  reason: 'spam in DMs',
+});
+if (sReport.status !== 201) fail('file report → 201', sReport.body);
+ok('POST /moderation/reports → 201');
+
+// --- AI Match rate limit: hit it 4 more times then expect 429 on the 6th call (5 allowed total) ---
+let lastStatus = 200;
+for (let i = 0; i < 5; i++) {
+  const r = await request.post('/api/v1/matching/music').set('Authorization', `Bearer ${aliceToken}`);
+  lastStatus = r.status;
+}
+if (lastStatus !== 429) fail(`6th matching call should be 429, got ${lastStatus}`);
+ok('AI Match rate limit: 6th call returned 429');
+
 await mongoose.disconnect();
 await mongod.stop();
 console.log('\nALL CHECKS PASSED');

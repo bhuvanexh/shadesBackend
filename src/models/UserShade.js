@@ -31,5 +31,6 @@ const userShadeSchema = new mongoose.Schema({
 
 userShadeSchema.index({ userId: 1, shade: 1 }, { unique: true });
 userShadeSchema.index({ shade: 1, analysisStatus: 1 });
+userShadeSchema.index({ labelPool: 'text' });
 
 export default mongoose.model('UserShade', userShadeSchema);

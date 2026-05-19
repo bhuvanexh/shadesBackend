@@ -23,6 +23,8 @@ const MOCKS = {
 const PATH_MOCKS = [
   { suffix: '/src/config/redis.js', url: mockUrl('redis.mjs') },
   { suffix: '/src/services/geo/geocoding.js', url: mockUrl('geocoding.mjs') },
+  { suffix: '/src/queues/index.js', url: mockUrl('queues.mjs') },
+  { suffix: '/src/services/embedding/index.js', url: mockUrl('embedding.mjs') },
 ];
 
 export async function resolve(specifier, context, next) {

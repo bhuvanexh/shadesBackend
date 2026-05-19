@@ -1,0 +1,38 @@
+import BlockList from '../../models/BlockList.js';
+import Report from '../../models/Report.js';
+import User from '../../models/User.js';
+import ApiError from '../../utils/ApiError.js';
+
+export const blockUser = async (blockerId, blockedId) => {
+  if (String(blockerId) === String(blockedId)) {
+    throw new ApiError(400, "Can't block yourself");
+  }
+  const target = await User.findOne({ _id: blockedId }).select('_id').lean();
+  if (!target) throw new ApiError(404, 'User not found');
+
+  try {
+    const doc = await BlockList.create({ blockerId, blockedId });
+    return doc.toObject();
+  } catch (err) {
+    if (err.code === 11000) {
+      return BlockList.findOne({ blockerId, blockedId }).lean();
+    }
+    throw err;
+  }
+};
+
+export const unblockUser = async (blockerId, blockedId) => {
+  const result = await BlockList.deleteOne({ blockerId, blockedId });
+  if (!result.deletedCount) throw new ApiError(404, 'Not blocked');
+};
+
+export const listBlocked = (blockerId) =>
+  BlockList.find({ blockerId })
+    .sort({ createdAt: -1 })
+    .populate({ path: 'blockedId', select: 'username locationLabel avatar', model: User })
+    .lean();
+
+export const fileReport = async (reporterId, { targetType, targetId, reason }) => {
+  const doc = await Report.create({ reporterId, targetType, targetId, reason });
+  return doc.toObject();
+};
