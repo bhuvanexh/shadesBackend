@@ -90,7 +90,10 @@ export const fillFromLink = async (userId, shadeId, url) => {
 
   await User.updateOne({ _id: userId }, { $addToSet: { unlockedShades: shadeId } });
 
-  await queue.add('analyze', { userShadeId: shade._id.toString(), url });
+  const job = await queue.add('analyze', { userShadeId: shade._id.toString(), url });
+  console.log(
+    `[${queue.name}] enqueued job ${job.id} for UserShade ${shade._id} (next line should appear on the worker terminal)`,
+  );
 
   return { jobId: shade._id.toString(), status: ANALYSIS_STATUS.PENDING };
 };

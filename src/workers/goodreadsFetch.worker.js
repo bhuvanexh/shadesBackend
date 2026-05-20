@@ -5,14 +5,33 @@ import shadeDefinitions from '../modules/shades/definitions/index.js';
 import { embeddingGenerateQueue } from '../queues/index.js';
 import { ANALYSIS_STATUS } from '../constants/statuses.js';
 
-makeWorker('goodreads-fetch', async (job) => {
-  const { userShadeId, url } = job.data;
-  const shade = await UserShade.findById(userShadeId);
-  if (!shade) throw new Error('UserShade not found');
+const NAME = 'goodreads-fetch';
 
-  await UserShade.updateOne({ _id: userShadeId }, { analysisStatus: ANALYSIS_STATUS.ANALYZING });
+const markFailed = async (userShadeId, message) => {
+  if (!userShadeId) return;
+  try {
+    await UserShade.updateOne(
+      { _id: userShadeId },
+      { analysisStatus: ANALYSIS_STATUS.FAILED, analysisError: message },
+    );
+  } catch (writeErr) {
+    console.error(`[${NAME}] CRITICAL: could not write failure state for ${userShadeId}:`, writeErr);
+  }
+};
+
+const worker = makeWorker(NAME, async (job) => {
+  console.log(`[${NAME}] processing job ${job.id}`, job.data);
+  const { userShadeId, url } = job.data;
 
   try {
+    const shade = await UserShade.findById(userShadeId);
+    if (!shade) throw new Error(`UserShade ${userShadeId} not found`);
+
+    await UserShade.updateOne(
+      { _id: userShadeId },
+      { analysisStatus: ANALYSIS_STATUS.ANALYZING },
+    );
+
     const goodreadsUserId = goodreads.parseUserId(url);
     const items = await goodreads.fetchUserShelf(goodreadsUserId, 'read');
     const books = goodreads.extractTopBooks(items, 20);
@@ -22,11 +41,7 @@ makeWorker('goodreads-fetch', async (job) => {
       throw new Error("Couldn't find any books in that Goodreads feed — try filling manually.");
     }
 
-    const data = {
-      books,
-      authors,
-      genres: ['unknown'],
-    };
+    const data = { books, authors, genres: ['unknown'] };
     const definition = shadeDefinitions.books;
     const labelPool = definition.buildLabelPool(data);
 
@@ -39,12 +54,20 @@ makeWorker('goodreads-fetch', async (job) => {
     });
 
     await embeddingGenerateQueue.add('embed', { userShadeId });
+    console.log(`[${NAME}] done ${job.id}`);
   } catch (err) {
     // Best-effort: PRODUCT.md §6.3 — graceful fallback is the default.
-    await UserShade.updateOne({ _id: userShadeId }, {
-      analysisStatus: ANALYSIS_STATUS.FAILED,
-      analysisError: err.message,
-    });
+    const message = err?.message || 'Goodreads fetch failed';
+    console.error(`[${NAME}] failure for ${userShadeId}:`, message);
+    await markFailed(userShadeId, message);
     throw err;
   }
 });
+
+worker.on('ready',     ()         => console.log(`[${NAME}] ready — listening for jobs`));
+worker.on('active',    (job)      => console.log(`[${NAME}] active: ${job.id}`));
+worker.on('completed', (job)      => console.log(`[${NAME}] completed: ${job.id}`));
+worker.on('failed',    (job, err) => console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`));
+worker.on('error',     (err)      => console.error(`[${NAME}] worker error:`, err));
+
+export default worker;

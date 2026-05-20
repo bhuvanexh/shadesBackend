@@ -11,13 +11,29 @@ import { SHADE_IDS } from '../../constants/shades.js';
 
 const CLUSTER_TTL_SEC = 5 * 60;
 
-const parseBbox = (bboxRaw) => {
-  if (!bboxRaw) throw new ApiError(400, 'bbox is required');
-  const parts = String(bboxRaw).split(',').map((s) => Number(s.trim()));
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) {
-    throw new ApiError(400, 'bbox must be "minLng,minLat,maxLng,maxLat"');
+// Deep-guard: re-validate even though the controller already did. This service
+// must also be safe when called from a worker / test / future internal caller
+// that bypasses the HTTP layer.
+const validateBbox = (bbox) => {
+  if (!Array.isArray(bbox) || bbox.length !== 4) {
+    throw new ApiError(400, 'Invalid bbox');
   }
-  return parts;
+  if (!bbox.every((n) => Number.isFinite(n))) {
+    throw new ApiError(400, 'Invalid bbox');
+  }
+  const [minLng, minLat, maxLng, maxLat] = bbox;
+  if (minLng >= maxLng || minLat >= maxLat) {
+    throw new ApiError(400, 'Invalid bbox');
+  }
+  return bbox;
+};
+
+const validateZoom = (zoom) => {
+  const n = Number(zoom);
+  if (!Number.isInteger(n) || n < 0 || n > 5) {
+    throw new ApiError(400, 'Invalid zoom');
+  }
+  return n;
 };
 
 const hashKey = (str) => crypto.createHash('md5').update(str).digest('hex').slice(0, 12);
@@ -38,13 +54,22 @@ const blockedUserIds = async (requesterId) => {
 export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
   if (!SHADE_IDS.includes(shade)) throw new ApiError(400, 'Unknown shade');
 
-  const zoomNum = Number(zoom);
+  const zoomNum = validateZoom(zoom);
   const resolution = ZOOM_TO_H3[zoomNum];
   if (resolution === undefined) throw new ApiError(400, 'Invalid zoom');
 
-  const bboxArr = parseBbox(bbox);
+  const bboxArr = validateBbox(bbox);
+
+  // cellsInBoundingBox is defensive — returns [] on oversize input rather than
+  // throwing. We treat [] as "nothing renderable at this resolution" and skip
+  // the aggregation entirely (saves a Mongo round-trip).
   const cellIds = cellsInBoundingBox(bboxArr, resolution);
-  if (!cellIds.length) return [];
+  if (!cellIds.length) {
+    console.debug(
+      `[globe] empty cell set — shade=${shade} zoom=${zoomNum} res=${resolution} bbox=${bboxArr.join(',')}`,
+    );
+    return [];
+  }
 
   const blockedIds = await blockedUserIds(requesterId);
   const cacheKey = `clusters:${shade}:${resolution}:${hashKey(bboxArr.join(','))}:b${blockedIds.length ? hashKey(blockedIds.join(',')) : '0'}`;

@@ -5,15 +5,36 @@ import shadeDefinitions from '../modules/shades/definitions/index.js';
 import { embeddingGenerateQueue } from '../queues/index.js';
 import { ANALYSIS_STATUS } from '../constants/statuses.js';
 
-makeWorker('spotify-analysis', async (job) => {
-  const { userShadeId, url } = job.data;
-  const shade = await UserShade.findById(userShadeId);
-  if (!shade) throw new Error('UserShade not found');
+const NAME = 'spotify-analysis';
 
-  await UserShade.updateOne({ _id: userShadeId }, { analysisStatus: ANALYSIS_STATUS.ANALYZING });
+// Mark failure on the UserShade record. MUST succeed before we rethrow,
+// otherwise the frontend polls forever waiting for a status that never lands.
+const markFailed = async (userShadeId, message) => {
+  if (!userShadeId) return;
+  try {
+    await UserShade.updateOne(
+      { _id: userShadeId },
+      { analysisStatus: ANALYSIS_STATUS.FAILED, analysisError: message },
+    );
+  } catch (writeErr) {
+    console.error(`[${NAME}] CRITICAL: could not write failure state for ${userShadeId}:`, writeErr);
+  }
+};
+
+const worker = makeWorker(NAME, async (job) => {
+  console.log(`[${NAME}] processing job ${job.id}`, job.data);
+  const { userShadeId, url } = job.data;
 
   try {
-    const playlistId = spotify.parsePlaylistId(url);
+    const shade = await UserShade.findById(userShadeId);
+    if (!shade) throw new Error(`UserShade ${userShadeId} not found`);
+
+    await UserShade.updateOne(
+      { _id: userShadeId },
+      { analysisStatus: ANALYSIS_STATUS.ANALYZING },
+    );
+
+    const playlistId = spotify.parsePlaylistId(url); // throws on bad URL
     const tracks = await spotify.fetchPlaylistTracks(playlistId);
 
     const artistIds = [...new Set(tracks.flatMap((t) => t.artists.map((a) => a.id)).filter(Boolean))];
@@ -44,11 +65,19 @@ makeWorker('spotify-analysis', async (job) => {
     });
 
     await embeddingGenerateQueue.add('embed', { userShadeId });
+    console.log(`[${NAME}] done ${job.id}`);
   } catch (err) {
-    await UserShade.updateOne({ _id: userShadeId }, {
-      analysisStatus: ANALYSIS_STATUS.FAILED,
-      analysisError: err.message,
-    });
+    const message = err?.message || 'Spotify analysis failed';
+    console.error(`[${NAME}] failure for ${userShadeId}:`, message);
+    await markFailed(userShadeId, message);
     throw err;
   }
 });
+
+worker.on('ready',     ()         => console.log(`[${NAME}] ready — listening for jobs`));
+worker.on('active',    (job)      => console.log(`[${NAME}] active: ${job.id}`));
+worker.on('completed', (job)      => console.log(`[${NAME}] completed: ${job.id}`));
+worker.on('failed',    (job, err) => console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`));
+worker.on('error',     (err)      => console.error(`[${NAME}] worker error:`, err));
+
+export default worker;
