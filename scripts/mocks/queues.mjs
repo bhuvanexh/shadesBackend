@@ -1,5 +1,6 @@
-// All four BullMQ queues stubbed as in-memory no-ops for the smoke harness.
+// The three BullMQ queues stubbed as in-memory no-ops for the smoke harness.
 // In production they connect to Redis via ioredis + Lua scripts (not supported by ioredis-mock).
+// Music has no queue — manual-fill only since Spotify retired playlist access for new apps.
 const makeQueueStub = (name) => ({
   name,
   jobs: [],
@@ -9,7 +10,6 @@ const makeQueueStub = (name) => ({
   },
 });
 
-export const spotifyAnalysisQueue = makeQueueStub('spotify-analysis');
 export const letterboxdFetchQueue = makeQueueStub('letterboxd-fetch');
 export const goodreadsFetchQueue = makeQueueStub('goodreads-fetch');
 export const embeddingGenerateQueue = makeQueueStub('embedding-generate');

@@ -21,7 +21,20 @@ const worker = makeWorker(NAME, async (job) => {
     await UserShade.updateOne({ _id: userShadeId }, { embedding });
     console.log(`[${NAME}] done ${job.id}`);
   } catch (err) {
-    console.error(`[${NAME}] failure for ${userShadeId}:`, err?.message || err);
+    const status = err?.response?.status;
+    const detail = err?.message || 'embedding generation failed';
+    const message = status
+      ? `Embedding generation failed (HTTP ${status}): ${detail}`
+      : `Embedding generation failed: ${detail}`;
+    console.error(`[${NAME}] failure for ${userShadeId}: ${message}`);
+    // Don't overwrite the shade's data — only record the error. The user's
+    // filled data is already saved; AI Match just won't have a vector for
+    // them until this re-runs.
+    try {
+      await UserShade.updateOne({ _id: userShadeId }, { analysisError: message });
+    } catch (writeErr) {
+      console.error(`[${NAME}] could not persist analysisError for ${userShadeId}:`, writeErr);
+    }
     throw err;
   }
 });

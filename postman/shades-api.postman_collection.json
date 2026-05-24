@@ -269,7 +269,7 @@
     },
     {
       "name": "Shades",
-      "description": "Shade registry + per-user shade CRUD.",
+      "description": "Shade registry + per-user shade CRUD. Music is manual-fill only (Spotify Web API restrictions retired the playlist-URL path); the `/shades/music/search-artists` endpoint powers in-form autocomplete. Cinema (Letterboxd) and Books (Goodreads) still use `/fill-from-link`.",
       "item": [
         {
           "name": "List shade definitions",
@@ -326,7 +326,7 @@
           "response": []
         },
         {
-          "name": "Fill from link",
+          "name": "Fill from link (cinema/books only)",
           "request": {
             "method": "POST",
             "header": [
@@ -335,15 +335,34 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"url\": \"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M\"\n}",
+              "raw": "{\n  \"url\": \"https://letterboxd.com/davidehrlich/\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
-              "raw": "{{base_url}}/shades/{{shade_id}}/fill-from-link",
+              "raw": "{{base_url}}/shades/cinema/fill-from-link",
               "host": ["{{base_url}}"],
-              "path": ["shades", "{{shade_id}}", "fill-from-link"]
+              "path": ["shades", "cinema", "fill-from-link"]
             },
-            "description": "Queues an external-source analysis job (Spotify playlist for music, Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress."
+            "description": "Queues an external-source analysis job (Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress. Music is NOT supported here — Spotify's Nov 2024 / Feb 2026 Web API restrictions blocked `/v1/playlists/*` for new Client Credentials apps. Music is manual-fill only; use `/shades/music/search-artists` for autocomplete."
+          },
+          "response": []
+        },
+        {
+          "name": "Search artists (music autocomplete)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/shades/music/search-artists?q=Phoebe",
+              "host": ["{{base_url}}"],
+              "path": ["shades", "music", "search-artists"],
+              "query": [
+                { "key": "q", "value": "Phoebe", "description": "Search term, min 2 chars" }
+              ]
+            },
+            "description": "Spotify-backed artist autocomplete for the Music fill form. Returns `[{ id, name, genres, image }]`. Rate-limited to 30 req/min per user; results cached in Redis for 1 hour per lowercase query."
           },
           "response": []
         },

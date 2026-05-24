@@ -3,8 +3,11 @@ import Joi from 'joi';
 export default {
   id: 'music',
   name: 'Music',
-  hasExternalLink: true,
-  externalLinkType: 'spotify-playlist',
+  // Manual fill only. The Spotify playlist URL flow was retired in 2026
+  // because /v1/playlists/* is restricted for new Client Credentials apps.
+  // See docs/PRODUCT.md §5.1 + §6.1. The Music fill form still uses Spotify
+  // (search-artists endpoint) for autocomplete — that path stays open.
+  hasExternalLink: false,
   aiMatchEnabled: true,
 
   schema: Joi.object({

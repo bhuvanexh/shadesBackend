@@ -115,7 +115,9 @@ const sDefs = await request.get('/api/v1/shades').set('Authorization', `Bearer $
 if (sDefs.status !== 200) fail('GET /shades → 200', sDefs.body);
 if (!Array.isArray(sDefs.body.data) || sDefs.body.data.length !== 5) fail('5 shade definitions', sDefs.body.data);
 const musicDef = sDefs.body.data.find((d) => d.id === 'music');
-if (!musicDef || musicDef.aiMatchEnabled !== true || musicDef.hasExternalLink !== true) fail('music definition shape', musicDef);
+// Music is manual-fill only since Spotify's Nov 2024 / Feb 2026 Web API
+// restrictions retired the playlist flow — hasExternalLink must be false.
+if (!musicDef || musicDef.aiMatchEnabled !== true || musicDef.hasExternalLink !== false) fail('music definition shape', musicDef);
 ok('GET /shades → 5 definitions returned with correct flags');
 
 // --- POST /api/v1/shades/music/fill — Alice fills music ---

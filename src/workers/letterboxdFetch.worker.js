@@ -1,3 +1,4 @@
+import { UnrecoverableError } from 'bullmq';
 import { makeWorker } from '../config/bull.js';
 import UserShade from '../models/UserShade.js';
 import * as letterboxd from '../services/external/letterboxd.js';
@@ -54,9 +55,18 @@ const worker = makeWorker(NAME, async (job) => {
     await embeddingGenerateQueue.add('embed', { userShadeId });
     console.log(`[${NAME}] done ${job.id}`);
   } catch (err) {
-    const message = err?.message || 'Letterboxd fetch failed';
-    console.error(`[${NAME}] failure for ${userShadeId}:`, message);
+    const status = err?.response?.status;
+    const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+    // Always lead with source + HTTP status so the persisted analysisError is
+    // diagnostic, not a vague string. Frontend surfaces this to the user.
+    let detail = err?.message || 'fetch failed';
+    if (status === 404) detail = 'user not found — check the Letterboxd username.';
+    const message = status
+      ? `Letterboxd fetch failed (HTTP ${status}): ${detail}`
+      : `Letterboxd fetch failed: ${detail}`;
+    console.error(`[${NAME}] failure for ${userShadeId}: ${message}`);
     await markFailed(userShadeId, message);
+    if (isClientError) throw new UnrecoverableError(message);
     throw err;
   }
 });

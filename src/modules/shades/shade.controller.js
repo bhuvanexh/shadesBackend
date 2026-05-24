@@ -36,3 +36,10 @@ export const deleteShade = asyncWrapper(async (req, res) => {
   await ShadeService.deleteShade(req.user._id, req.params.shadeId);
   res.status(200).json(new ApiResponse(200, null, 'Shade removed'));
 });
+
+// Powers the Music fill form's "Top artists" autocomplete.
+// q < 2 chars → empty array (no Spotify call, no cache hit).
+export const searchArtists = asyncWrapper(async (req, res) => {
+  const data = await ShadeService.searchArtists(req.query.q);
+  res.status(200).json(new ApiResponse(200, data));
+});

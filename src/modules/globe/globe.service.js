@@ -92,9 +92,20 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
         _id: `$user.${cellKey}`,
         count: { $sum: 1 },
         labels: { $push: { $arrayElemAt: ['$labelPool', 0] } },
+        // Up to 5 sample userIds per cluster. The frontend uses these so that
+        // tapping a dot at max zoom can resolve to a real profile without an
+        // extra round trip. Stripped server-side if the requester has blocked
+        // (or been blocked by) those users — handled by the upstream $match.
+        sampleUserIds: { $push: '$userId' },
       },
     },
-    { $project: { count: 1, labels: { $slice: ['$labels', 20] } } },
+    {
+      $project: {
+        count: 1,
+        labels: { $slice: ['$labels', 20] },
+        sampleUserIds: { $slice: ['$sampleUserIds', 5] },
+      },
+    },
   );
 
   const groups = await UserShade.aggregate(pipeline);
@@ -103,6 +114,7 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
     centroid: cellCentroid(g._id),
     count: g.count,
     labels: (g.labels || []).filter(Boolean),
+    sampleUserIds: (g.sampleUserIds || []).map((id) => id.toString()),
   }));
 
   await redis.set(cacheKey, JSON.stringify(clusters), 'EX', CLUSTER_TTL_SEC);

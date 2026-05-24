@@ -1,21 +1,26 @@
 import UserShade from '../../models/UserShade.js';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
+import redis from '../../config/redis.js';
 import shadeDefinitions from './definitions/index.js';
 import {
-  spotifyAnalysisQueue,
   letterboxdFetchQueue,
   goodreadsFetchQueue,
   embeddingGenerateQueue,
 } from '../../queues/index.js';
 import embeddingService from '../../services/embedding/index.js';
+import * as spotifyService from '../../services/external/spotify.js';
 import { ANALYSIS_STATUS } from '../../constants/statuses.js';
 
+// No spotify-playlist entry — Music is manual-fill only since Spotify's
+// Nov 2024 / Feb 2026 Web API restrictions blocked /v1/playlists/* for new
+// Client Credentials apps. See definitions/music.js.
 const queueByLink = {
-  'spotify-playlist': spotifyAnalysisQueue,
   'letterboxd': letterboxdFetchQueue,
   'goodreads': goodreadsFetchQueue,
 };
+
+const ARTIST_SEARCH_CACHE_TTL_SEC = 60 * 60; // 1 hour
 
 const stripEmbedding = (doc) => {
   const obj = doc.toObject ? doc.toObject() : { ...doc };
@@ -71,7 +76,12 @@ export const fillFromLink = async (userId, shadeId, url) => {
   const definition = shadeDefinitions[shadeId];
   if (!definition) throw new ApiError(400, 'Unknown shade');
   if (!definition.hasExternalLink) {
-    throw new ApiError(400, 'Shade does not support external links');
+    // Tailored message for music since it's the only shade that USED to
+    // support links — saves users debugging a generic 400.
+    const msg = shadeId === 'music'
+      ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
+      : 'This shade does not support link analysis. Fill it manually.';
+    throw new ApiError(400, msg);
   }
 
   const queue = queueByLink[definition.externalLinkType];
@@ -137,4 +147,28 @@ export const deleteShade = async (userId, shadeId) => {
   const result = await UserShade.deleteOne({ userId, shade: shadeId });
   if (!result.deletedCount) throw new ApiError(404, 'Shade not found');
   await User.updateOne({ _id: userId }, { $pull: { unlockedShades: shadeId } });
+};
+
+// Powers the Music shade's "Top artists" autocomplete. Strips Spotify's
+// verbose artist object down to what the frontend renders. Cached in Redis
+// for an hour per query — the same handful of popular searches account for
+// most traffic, and Spotify rate-limits us shared across the platform.
+export const searchArtists = async (q) => {
+  const term = String(q || '').trim();
+  if (term.length < 2) return [];
+
+  const cacheKey = `spotify:artist-search:${term.toLowerCase()}`;
+  const cached = await redis.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+
+  const items = await spotifyService.searchArtists(term);
+  const stripped = items.map((a) => ({
+    id: a.id,
+    name: a.name,
+    genres: a.genres || [],
+    image: a.images?.[2]?.url || a.images?.[1]?.url || a.images?.[0]?.url || null,
+  }));
+
+  await redis.set(cacheKey, JSON.stringify(stripped), 'EX', ARTIST_SEARCH_CACHE_TTL_SEC);
+  return stripped;
 };

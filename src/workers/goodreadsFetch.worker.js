@@ -1,3 +1,4 @@
+import { UnrecoverableError } from 'bullmq';
 import { makeWorker } from '../config/bull.js';
 import UserShade from '../models/UserShade.js';
 import * as goodreads from '../services/external/goodreads.js';
@@ -57,9 +58,16 @@ const worker = makeWorker(NAME, async (job) => {
     console.log(`[${NAME}] done ${job.id}`);
   } catch (err) {
     // Best-effort: PRODUCT.md §6.3 — graceful fallback is the default.
-    const message = err?.message || 'Goodreads fetch failed';
-    console.error(`[${NAME}] failure for ${userShadeId}:`, message);
+    const status = err?.response?.status;
+    const isClientError = typeof status === 'number' && status >= 400 && status < 500;
+    let detail = err?.message || 'fetch failed';
+    if (status === 404) detail = 'feed not found — check the Goodreads user id.';
+    const message = status
+      ? `Goodreads fetch failed (HTTP ${status}): ${detail}`
+      : `Goodreads fetch failed: ${detail}`;
+    console.error(`[${NAME}] failure for ${userShadeId}: ${message}`);
     await markFailed(userShadeId, message);
+    if (isClientError) throw new UnrecoverableError(message);
     throw err;
   }
 });

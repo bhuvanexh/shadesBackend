@@ -1,5 +1,6 @@
 // Side-effect imports — each module registers its BullMQ Worker on import.
-import './spotifyAnalysis.worker.js';
+// Music has no worker: the shade is manual-fill only (Spotify Web API
+// restricted /v1/playlists/* for new apps — see docs/PRODUCT.md §5.1).
 import './letterboxdFetch.worker.js';
 import './goodreadsFetch.worker.js';
 import './embeddingGenerate.worker.js';
