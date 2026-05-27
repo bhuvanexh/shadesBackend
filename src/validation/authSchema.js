@@ -1,13 +1,17 @@
 import Joi from 'joi';
 import { email, password, username } from './commonRules.js';
-import { LOCATION_GRANULARITY_VALUES } from '../constants/statuses.js';
+
+const locationSchema = Joi.object({
+  lng: Joi.number().min(-180).max(180).required(),
+  lat: Joi.number().min(-90).max(90).required(),
+  placeName: Joi.string().trim().max(300).optional().allow(''),
+}).required();
 
 export const registerSchema = Joi.object({
   email: email.required(),
   password: password.required(),
   username: username.required(),
-  locationQuery: Joi.string().trim().min(2).max(200).required(),
-  locationGranularity: Joi.string().valid(...LOCATION_GRANULARITY_VALUES).required(),
+  location: locationSchema,
 });
 
 export const loginSchema = Joi.object({

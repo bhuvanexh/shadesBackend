@@ -8,6 +8,7 @@ import matchingRoutes from '../modules/matching/matching.routes.js';
 import connectionRoutes from '../modules/connections/connection.routes.js';
 import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
+import geoRoutes from '../modules/geo/geo.routes.js';
 
 const router = Router();
 
@@ -20,5 +21,6 @@ router.use('/matching', matchingRoutes);
 router.use('/connections', connectionRoutes);
 router.use('/conversations', messagingRoutes);
 router.use('/moderation', moderationRoutes);
+router.use('/geo', geoRoutes);
 
 export default router;

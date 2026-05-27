@@ -28,12 +28,14 @@ await mongoose.connect(mongod.getUri());
 const { default: app } = await import('../src/app.js');
 const request = supertest(app);
 
+// New post-overhaul shape: the LocationPicker resolves coordinates client-side
+// (via MapTiler) and POSTs them directly. The smoke mock just echoes a
+// canned reverse-geocode name, so we send `placeName` explicitly.
 const regBody = {
   email: 'alice@example.com',
   password: 'hunter2hunter',
   username: 'alice_42',
-  locationQuery: 'Mumbai, India',
-  locationGranularity: 'city',
+  location: { lng: 72.8777, lat: 19.0760, placeName: 'Mumbai (mocked)' },
 };
 
 // --- a. POST /api/v1/auth/register ---
@@ -97,8 +99,7 @@ const bobBody = {
   email: 'bob@example.com',
   password: 'sunsetsAreNice',
   username: 'bob_99',
-  locationQuery: 'Berlin, Germany',
-  locationGranularity: 'city',
+  location: { lng: 13.405, lat: 52.52, placeName: 'Berlin (mocked)' },
 };
 const r7 = await request.post('/api/v1/auth/register').send(bobBody);
 if (r7.status !== 201) fail('register Bob → 201', r7.body);
@@ -150,7 +151,7 @@ if (bobFill.status !== 201) fail('Bob fills music → 201', bobFill.body);
 ok('Bob fills music shade');
 
 // --- GET /api/v1/globe — clusters world-wide should include both users ---
-const sGlobe = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=50,0,100,50').set('Authorization', `Bearer ${aliceToken}`);
+const sGlobe = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=0,0,100,60').set('Authorization', `Bearer ${aliceToken}`);
 if (sGlobe.status !== 200) fail('GET /globe → 200', sGlobe.body);
 const totalDots = sGlobe.body.data.reduce((acc, c) => acc + c.count, 0);
 if (totalDots < 2) fail('globe clusters should sum to >= 2 dots', sGlobe.body.data);
@@ -210,7 +211,7 @@ if (sBlock.status !== 201) fail('block → 201', sBlock.body);
 ok('POST /moderation/block/:userId → 201');
 
 // --- Globe must now exclude Bob from Alice's view ---
-const sGlobe2 = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=50,0,100,50').set('Authorization', `Bearer ${aliceToken}`);
+const sGlobe2 = await request.get('/api/v1/globe?shade=music&zoom=0&bbox=0,0,100,60').set('Authorization', `Bearer ${aliceToken}`);
 const totalAfterBlock = sGlobe2.body.data.reduce((acc, c) => acc + c.count, 0);
 if (totalAfterBlock !== 1) fail(`after block, globe should show 1 dot (Alice only), got ${totalAfterBlock}`, sGlobe2.body.data);
 ok('Block list enforced on globe — blocked user excluded from clusters');

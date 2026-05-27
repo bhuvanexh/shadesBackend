@@ -5,6 +5,9 @@ export default {
   name: 'Books',
   hasExternalLink: true,
   externalLinkType: 'goodreads',
+  // Books still accepts a Goodreads RSS URL (the path includes a numeric
+  // user id that can't be inferred from a handle alone).
+  linkInputField: 'url',
   aiMatchEnabled: true,
 
   schema: Joi.object({

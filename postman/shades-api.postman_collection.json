@@ -54,7 +54,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"hunter2hunter\",\n  \"username\": \"alice_42\",\n  \"locationQuery\": \"Mumbai, India\",\n  \"locationGranularity\": \"city\"\n}",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"hunter2hunter\",\n  \"username\": \"alice_42\",\n  \"location\": {\n    \"lng\": 72.8777,\n    \"lat\": 19.0760,\n    \"placeName\": \"Bandra West, Mumbai, Maharashtra, India\"\n  }\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -62,7 +62,7 @@
               "host": ["{{base_url}}"],
               "path": ["auth", "register"]
             },
-            "description": "Create an account. `locationQuery` is a human-readable string (e.g. 'Bandra, Mumbai') that the server resolves to coordinates via Nominatim; `locationGranularity` is one of `country | state | city | locality | exact`. Password must be 8+ chars; username matches `[a-zA-Z0-9_]{3,20}`. On 201, the test script stores `{{token}}` and `{{user_id}}`."
+            "description": "Create an account. `location` is the pin the user dropped on the frontend's MapLibre + MapTiler picker — already resolved coordinates plus an optional `placeName`. If `placeName` is missing, the server reverse-geocodes via MapTiler. There is no granularity enum anymore (March 2026 location overhaul). Password must be 8+ chars; username matches `[a-zA-Z0-9_]{3,20}`. On 201, the test script stores `{{token}}` and `{{user_id}}`."
           },
           "response": []
         },
@@ -172,7 +172,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"socialLinks\": {\n    \"instagram\": \"https://instagram.com/alice\",\n    \"twitter\": \"https://twitter.com/alice\",\n    \"website\": \"https://alice.example.com\",\n    \"other\": \"\"\n  },\n  \"locationVisibleToAll\": false\n}",
+              "raw": "{\n  \"socialHandles\": {\n    \"instagram\": \"phoebe_bridgers\",\n    \"twitter\": \"phoebe_bridgers\",\n    \"discord\": \"phoebe\",\n    \"linkedin\": \"phoebe-bridgers\",\n    \"snapchat\": \"phoebe\",\n    \"github\": \"phoebe\",\n    \"website\": \"https://phoebebridgers.com\"\n  }\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -180,7 +180,7 @@
               "host": ["{{base_url}}"],
               "path": ["users", "me"]
             },
-            "description": "Patch profile fields. Only `socialLinks` and `locationVisibleToAll` are writable here — location has its own endpoint, and email/username are immutable in v1."
+            "description": "Patch profile fields. Only `socialHandles` is writable here — location has its own endpoint, and email/username are immutable in v1. Handles (not URLs); a leading `@` is stripped server-side. `website` stays as a full URL."
           },
           "response": []
         },
@@ -194,7 +194,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"locationQuery\": \"Bandra, Mumbai, India\",\n  \"locationGranularity\": \"locality\"\n}",
+              "raw": "{\n  \"lng\": 72.8295,\n  \"lat\": 19.0596,\n  \"placeName\": \"Bandra West, Mumbai, Maharashtra, India\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -202,7 +202,7 @@
               "host": ["{{base_url}}"],
               "path": ["users", "me", "location"]
             },
-            "description": "Re-geocodes `locationQuery`, recomputes all H3 cells (res1..res9), and saves both. Triggers cluster-cache invalidation downstream."
+            "description": "Replaces the user's pin. Recomputes all H3 cells (res1..res9). Body shape matches register's `location` block: `{ lng, lat, placeName? }`. If `placeName` is omitted, the server reverse-geocodes via MapTiler. Triggers cluster-cache invalidation downstream."
           },
           "response": []
         },
@@ -245,7 +245,7 @@
               "host": ["{{base_url}}"],
               "path": ["users", "alice_42"]
             },
-            "description": "Public profile lookup by username. `socialLinks` and exact coordinates are stripped unless the requester is the user themselves or an accepted connection. Replace `alice_42` with the target username."
+            "description": "Public profile lookup by username. `socialHandles` is stripped unless the requester is the user themselves or an accepted connection. Coordinates + place name are always returned post-overhaul — the user controls precision via where they dropped the pin. Replace `alice_42` with the target username."
           },
           "response": []
         },
@@ -335,7 +335,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"url\": \"https://letterboxd.com/davidehrlich/\"\n}",
+              "raw": "{\n  \"username\": \"davidehrlich\"\n}",
               "options": { "raw": { "language": "json" } }
             },
             "url": {
@@ -343,7 +343,7 @@
               "host": ["{{base_url}}"],
               "path": ["shades", "cinema", "fill-from-link"]
             },
-            "description": "Queues an external-source analysis job (Letterboxd handle for cinema, Goodreads RSS for books). Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress. Music is NOT supported here — Spotify's Nov 2024 / Feb 2026 Web API restrictions blocked `/v1/playlists/*` for new Client Credentials apps. Music is manual-fill only; use `/shades/music/search-artists` for autocomplete."
+            "description": "Queues an external-source analysis job. Body shape depends on the shade — Cinema accepts `{ username }` (a bare Letterboxd handle, no URL), Books accepts `{ url }` (full Goodreads RSS URL). Per-shade schemas are declared in `validation/shadeSchemas/index.js` and selected by the controller via each shade's `linkInputField`. Returns 202 immediately; poll `/shades/:shadeId/analysis-status` for progress. Music is NOT supported here — its playlist-URL path was retired by Spotify's Nov 2024 / Feb 2026 Web API restrictions; use `/shades/music/search-artists` for autocomplete instead."
           },
           "response": []
         },
@@ -417,6 +417,52 @@
               "path": ["shades", "{{shade_id}}"]
             },
             "description": "Remove the shade from the user's profile. They lose globe-view access to that shade until they fill it again."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Geo",
+      "description": "MapTiler-backed geocoding proxy. The frontend's LocationPicker hits these from the browser instead of MapTiler directly so we can authenticate, rate-limit, and cache in Redis. Forward search results cache 24h; reverse cache 30d (at ~100m granularity).",
+      "item": [
+        {
+          "name": "Forward search",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/geo/search?q=Bandra&proximity=72.88,19.07",
+              "host": ["{{base_url}}"],
+              "path": ["geo", "search"],
+              "query": [
+                { "key": "q", "value": "Bandra", "description": "Search term, min 2 chars" },
+                { "key": "proximity", "value": "72.88,19.07", "description": "Optional lng,lat hint to bias results" }
+              ]
+            },
+            "description": "Top-5 MapTiler matches for the query. Returns `[{ id, placeName, coordinates: { lng, lat }, context: { country, region, place, neighborhood } }]`. Rate-limited at 60 req/min per user; results cached in Redis for 24h per query."
+          },
+          "response": []
+        },
+        {
+          "name": "Reverse geocode",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/geo/reverse?lng=72.8295&lat=19.0596",
+              "host": ["{{base_url}}"],
+              "path": ["geo", "reverse"],
+              "query": [
+                { "key": "lng", "value": "72.8295" },
+                { "key": "lat", "value": "19.0596" }
+              ]
+            },
+            "description": "Returns `{ placeName, coordinates: { lng, lat }, context }` for the supplied coordinates, or `null` if MapTiler has no feature there. Cached 30d at ~100m precision."
           },
           "response": []
         }
@@ -618,7 +664,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "{{connection_id}}", "accept"]
             },
-            "description": "Accepts the pending request. Server-side: creates a 1:1 Conversation, both users see each other's socialLinks."
+            "description": "Accepts the pending request. Server-side: creates a 1:1 Conversation, both users see each other's socialHandles."
           },
           "response": []
         },
@@ -650,7 +696,7 @@
               "host": ["{{base_url}}"],
               "path": ["connections", "{{connection_id}}"]
             },
-            "description": "If pending: revoke the outgoing request. If accepted: end the connection (hides socialLinks for both, conversation remains read-only)."
+            "description": "If pending: revoke the outgoing request. If accepted: end the connection (hides socialHandles for both, conversation remains read-only)."
           },
           "response": []
         }

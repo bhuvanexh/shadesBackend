@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
 import { signToken } from '../../utils/jwt.js';
-import { geocode } from '../../services/geo/geocoding.js';
+import { reverseGeocode } from '../../services/geo/geocoding.js';
 import { computeAllCells } from '../../services/geo/h3.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -13,8 +13,19 @@ const sanitize = (userDoc) => {
   return u;
 };
 
+// Resolve the place name. The frontend's LocationPicker calls
+// /api/v1/geo/reverse on every pin drop and POSTs the resolved name with the
+// registration — server-side reverse is the fallback for clients that don't,
+// or for the rare case where the client request beat the reverse-geocode race.
+const resolvePlaceName = async (lng, lat, placeNameFromClient) => {
+  if (placeNameFromClient && placeNameFromClient.trim()) return placeNameFromClient.trim();
+  const reverse = await reverseGeocode(lng, lat);
+  return reverse?.placeName || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+};
+
 export const register = async (payload) => {
-  const { email, password, username, locationQuery, locationGranularity } = payload;
+  const { email, password, username, location } = payload;
+  const { lng, lat, placeName } = location;
 
   const existing = await User.findOne({ $or: [{ email }, { username }] }).lean();
   if (existing) {
@@ -22,11 +33,9 @@ export const register = async (payload) => {
     throw new ApiError(409, 'Username already taken');
   }
 
-  const resolved = await geocode(locationQuery);
-  if (!resolved) throw new ApiError(400, 'Could not resolve that location');
-
+  const locationPlaceName = await resolvePlaceName(lng, lat, placeName);
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-  const h3Cells = computeAllCells(resolved.lat, resolved.lng);
+  const h3Cells = computeAllCells(lat, lng);
 
   let user;
   try {
@@ -34,9 +43,8 @@ export const register = async (payload) => {
       email,
       username,
       passwordHash,
-      locationGranularity,
-      location: { type: 'Point', coordinates: [resolved.lng, resolved.lat] },
-      locationLabel: resolved.displayName,
+      location: { type: 'Point', coordinates: [lng, lat] },
+      locationPlaceName,
       h3Cells,
     });
   } catch (err) {

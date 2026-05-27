@@ -135,22 +135,21 @@ export const getUserShadeAtPoint = async (userId, shade, requesterId) => {
   }
 
   const user = await User.findOne({ _id: userId, isActive: true })
-    .select('username locationLabel location locationGranularity locationVisibleToAll avatar')
+    .select('username locationPlaceName location avatar')
     .lean();
   if (!user) throw new ApiError(404, 'User not found');
 
   const shadeDoc = await UserShade.findOne({ userId, shade }).select('-embedding').lean();
   if (!shadeDoc) throw new ApiError(404, 'Shade not filled');
 
-  const exposeCoords = String(requesterId) === String(userId) || user.locationVisibleToAll;
-
+  // Coordinates + place name are public after the location overhaul — the
+  // user controls precision via where they drop the pin. See PRODUCT.md §8.4.
   return {
     user: {
       _id: user._id,
       username: user.username,
-      locationLabel: user.locationLabel,
-      locationGranularity: user.locationGranularity,
-      location: exposeCoords ? user.location : undefined,
+      locationPlaceName: user.locationPlaceName,
+      location: user.location,
       avatar: user.avatar,
     },
     shade: {

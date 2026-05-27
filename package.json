@@ -11,7 +11,8 @@
     "worker:dev": "nodemon worker.js",
     "dev:all": "concurrently \"npm:dev\" \"npm:worker:dev\"",
     "start": "node server.js",
-    "worker": "node worker.js"
+    "worker": "node worker.js",
+    "migrate": "node src/seed/migrations/run.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.450.0",

@@ -2,11 +2,13 @@ import { UnrecoverableError } from 'bullmq';
 import { makeWorker } from '../config/bull.js';
 import UserShade from '../models/UserShade.js';
 import * as letterboxd from '../services/external/letterboxd.js';
+import * as tmdb from '../services/external/tmdb.js';
 import shadeDefinitions from '../modules/shades/definitions/index.js';
 import { embeddingGenerateQueue } from '../queues/index.js';
 import { ANALYSIS_STATUS } from '../constants/statuses.js';
 
 const NAME = 'letterboxd-fetch';
+const FILM_DISPLAY_CAP = 20;
 
 const markFailed = async (userShadeId, message) => {
   if (!userShadeId) return;
@@ -22,7 +24,11 @@ const markFailed = async (userShadeId, message) => {
 
 const worker = makeWorker(NAME, async (job) => {
   console.log(`[${NAME}] processing job ${job.id}`, job.data);
-  const { userShadeId, url } = job.data;
+  // The service layer passes the username explicitly. Older queued jobs may
+  // still hold `url` — fall back to parseUsername which strips the
+  // `letterboxd.com/<user>/` shell.
+  const { userShadeId, username: rawUsername, url } = job.data;
+  const username = letterboxd.parseUsername(rawUsername || url || '');
 
   try {
     const shade = await UserShade.findById(userShadeId);
@@ -33,13 +39,27 @@ const worker = makeWorker(NAME, async (job) => {
       { analysisStatus: ANALYSIS_STATUS.ANALYZING },
     );
 
-    const username = letterboxd.parseUsername(url);
     const diary = await letterboxd.fetchUserDiary(username);
-    const favorites = letterboxd.extractFavorites(diary);
+    const favorites = letterboxd.extractFavorites(diary).slice(0, FILM_DISPLAY_CAP);
+
+    // TMDb genre enrichment. Letterboxd RSS doesn't expose genre, so we look
+    // each film up by title+year and union the genres. If TMDb is misconfig'd
+    // or rate-limited, we degrade gracefully to an empty array — the user
+    // can fill genres manually in the review step rather than the whole
+    // shade failing.
+    let genres = [];
+    try {
+      const enrichment = await tmdb.enrichFilmsWithGenres(favorites);
+      genres = enrichment.genres;
+    } catch (enrichErr) {
+      console.warn(`[${NAME}] TMDb enrichment failed, continuing with empty genres: ${enrichErr?.message}`);
+    }
+
+    const filmStrings = favorites.map((f) => (f.year ? `${f.title} (${f.year})` : f.title));
 
     const data = {
-      films: favorites.slice(0, 20),
-      genres: ['unknown'],
+      films: filmStrings,
+      genres: genres.length ? genres : [],
     };
     const definition = shadeDefinitions.cinema;
     const labelPool = definition.buildLabelPool(data);
@@ -57,8 +77,6 @@ const worker = makeWorker(NAME, async (job) => {
   } catch (err) {
     const status = err?.response?.status;
     const isClientError = typeof status === 'number' && status >= 400 && status < 500;
-    // Always lead with source + HTTP status so the persisted analysisError is
-    // diagnostic, not a vague string. Frontend surfaces this to the user.
     let detail = err?.message || 'fetch failed';
     if (status === 404) detail = 'user not found — check the Letterboxd username.';
     const message = status

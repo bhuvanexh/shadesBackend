@@ -7,8 +7,9 @@ import Conversation from '../../models/Conversation.js';
 import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
-import { geocode } from '../../services/geo/geocoding.js';
+import { reverseGeocode } from '../../services/geo/geocoding.js';
 import { computeAllCells } from '../../services/geo/h3.js';
+import { normalizeSocialHandles } from '../../utils/socialHandle.js';
 import { s3 as s3Config } from '../../config/env.js';
 import { CONNECTION_STATUS } from '../../constants/statuses.js';
 
@@ -57,27 +58,35 @@ export const getMe = async (userId) => {
 
 export const updateMe = async (userId, patch) => {
   const allowed = {};
-  if (patch.socialLinks) allowed.socialLinks = patch.socialLinks;
-  if (typeof patch.locationVisibleToAll === 'boolean') {
-    allowed.locationVisibleToAll = patch.locationVisibleToAll;
+  if (patch.socialHandles) {
+    // normalizeSocialHandles strips leading @ on non-website fields. Per-field
+    // regex validation is enforced by Mongoose validators on save.
+    allowed.socialHandles = normalizeSocialHandles(patch.socialHandles);
   }
-  const user = await User.findByIdAndUpdate(userId, { $set: allowed }, { new: true });
+  const user = await User.findByIdAndUpdate(userId, { $set: allowed }, {
+    new: true,
+    runValidators: true,
+  });
   if (!user) throw new ApiError(404, 'User not found');
   return sanitize(user);
 };
 
-export const updateLocation = async (userId, { locationQuery, locationGranularity }) => {
-  const resolved = await geocode(locationQuery);
-  if (!resolved) throw new ApiError(400, 'Could not resolve that location');
+export const updateLocation = async (userId, { lng, lat, placeName }) => {
+  // Same fallback as register — accept either a client-resolved name or do
+  // the reverse lookup server-side.
+  let resolvedName = (placeName || '').trim();
+  if (!resolvedName) {
+    const reverse = await reverseGeocode(lng, lat);
+    resolvedName = reverse?.placeName || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+  }
 
-  const h3Cells = computeAllCells(resolved.lat, resolved.lng);
+  const h3Cells = computeAllCells(lat, lng);
   const user = await User.findByIdAndUpdate(
     userId,
     {
       $set: {
-        locationGranularity,
-        location: { type: 'Point', coordinates: [resolved.lng, resolved.lat] },
-        locationLabel: resolved.displayName,
+        location: { type: 'Point', coordinates: [lng, lat] },
+        locationPlaceName: resolvedName,
         h3Cells,
       },
     },
@@ -87,6 +96,10 @@ export const updateLocation = async (userId, { locationQuery, locationGranularit
   return sanitize(user);
 };
 
+// Public profile. After the location overhaul, the user IS the source of
+// truth for what precision they're sharing — they explicitly picked the pin —
+// so coordinates + place name are returned to all viewers. Social handles
+// remain gated: only self or accepted connections see them.
 export const getPublicProfile = async (username, requesterId) => {
   const user = await User.findOne({ username, isActive: true });
   if (!user) throw new ApiError(404, 'User not found');
@@ -108,14 +121,12 @@ export const getPublicProfile = async (username, requesterId) => {
   const isSelf = requesterId && String(requesterId) === String(user._id);
   const connected = !isSelf && await areConnected(requesterId, user._id);
   const canSeePrivate = isSelf || connected;
-  const exposeCoords = canSeePrivate || user.locationVisibleToAll;
 
   const profile = {
     _id: user._id,
     username: user.username,
-    locationLabel: user.locationLabel,
-    locationGranularity: user.locationGranularity,
-    location: exposeCoords ? user.location : undefined,
+    locationPlaceName: user.locationPlaceName,
+    location: user.location,
     avatar: user.avatar,
     unlockedShades: user.unlockedShades,
     shades: shades.map((s) => ({
@@ -130,7 +141,7 @@ export const getPublicProfile = async (username, requesterId) => {
   };
 
   if (canSeePrivate) {
-    profile.socialLinks = user.socialLinks;
+    profile.socialHandles = user.socialHandles;
     if (isSelf) profile.email = user.email;
   }
 

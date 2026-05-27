@@ -1,19 +1,28 @@
 import Joi from 'joi';
-import { LOCATION_GRANULARITY_VALUES } from '../constants/statuses.js';
 
-const socialLink = Joi.string().trim().uri().max(300).allow('');
+// Per-platform handle validators. The leading `@` is stripped server-side via
+// normalizeSocialHandles BEFORE this schema runs (validate middleware sees the
+// raw body, but the service re-normalises before save — we keep these patterns
+// permissive of the bare-slug shape that the normaliser produces).
+const handle = (pattern) =>
+  Joi.string().trim().pattern(pattern).allow('').max(120);
+
+const handles = {
+  instagram: handle(/^[a-zA-Z0-9_.-]{1,30}$/),
+  twitter:   handle(/^[a-zA-Z0-9_.-]{1,30}$/),
+  discord:   handle(/^[a-z0-9_.]{2,32}$/),
+  linkedin:  handle(/^[a-zA-Z0-9-]{3,100}$/),
+  snapchat:  handle(/^[a-zA-Z0-9_.-]{1,30}$/),
+  github:    handle(/^[a-zA-Z0-9-]{1,40}$/),
+  website:   Joi.string().trim().uri({ scheme: ['http', 'https'] }).max(200).allow(''),
+};
 
 export const updateMeSchema = Joi.object({
-  socialLinks: Joi.object({
-    instagram: socialLink,
-    twitter: socialLink,
-    website: socialLink,
-    other: socialLink,
-  }).optional(),
-  locationVisibleToAll: Joi.boolean().optional(),
+  socialHandles: Joi.object(handles).optional(),
 }).min(1);
 
 export const updateLocationSchema = Joi.object({
-  locationQuery: Joi.string().trim().min(2).max(200).required(),
-  locationGranularity: Joi.string().valid(...LOCATION_GRANULARITY_VALUES).required(),
+  lng: Joi.number().min(-180).max(180).required(),
+  lat: Joi.number().min(-90).max(90).required(),
+  placeName: Joi.string().trim().max(300).optional().allow(''),
 });

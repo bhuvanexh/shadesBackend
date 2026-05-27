@@ -1,6 +1,7 @@
 const requiredEnvVars = [
   'MONGO_URI', 'REDIS_URL', 'JWT_SECRET',
   'GEMINI_API_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET',
+  'MAPTILER_API_KEY', 'TMDB_ACCESS_TOKEN',
 ];
 
 requiredEnvVars.forEach((key) => {
@@ -22,10 +23,8 @@ export const spotify = {
   clientId: process.env.SPOTIFY_CLIENT_ID,
   clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
 };
-export const geocoding = {
-  provider: process.env.GEOCODING_PROVIDER || 'nominatim',
-  userAgent: process.env.GEOCODING_USER_AGENT,
-};
+export const maptiler = { apiKey: process.env.MAPTILER_API_KEY };
+export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
 export const s3 = {
   bucket: process.env.S3_BUCKET,
   region: process.env.S3_REGION,

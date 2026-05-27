@@ -26,14 +26,9 @@ export const REPORT_TARGET_TYPE = {
 };
 export const REPORT_TARGET_TYPE_VALUES = Object.values(REPORT_TARGET_TYPE);
 
-export const LOCATION_GRANULARITY = {
-  COUNTRY: 'country',
-  STATE: 'state',
-  CITY: 'city',
-  LOCALITY: 'locality',
-  EXACT: 'exact',
-};
-export const LOCATION_GRANULARITY_VALUES = Object.values(LOCATION_GRANULARITY);
+// LOCATION_GRANULARITY was removed in the March 2026 location overhaul.
+// The map picker stores coordinates the user explicitly chose — precision is
+// in their control, no enum needed. See docs/PRODUCT.md §4.2.
 
 export const EXTERNAL_SOURCE_TYPE = {
   SPOTIFY_PLAYLIST: 'spotify-playlist',

@@ -27,11 +27,18 @@ export const fetchUserDiary = async (username) => {
   return diary;
 };
 
+// 4★+ entries from the diary are treated as favorites. Returns the rich
+// `{ title, year }` shape so downstream TMDb enrichment can disambiguate
+// remakes by year. The worker formats `"Title (year)"` for display when
+// building the labelPool.
 export const extractFavorites = (diary) =>
   diary
-    .filter((d) => d.rating !== null && d.rating >= 4)
-    .map((d) => `${d.title}${d.year ? ` (${d.year})` : ''}`);
+    .filter((d) => d.rating !== null && d.rating >= 4 && d.title)
+    .map((d) => ({ title: d.title, year: d.year || null }));
 
+// Accept either a bare username or any /letterboxd.com/{user}/... URL.
+// Kept for legacy callers; new flow passes username directly from the
+// frontend.
 export const parseUsername = (input) => {
   const trimmed = String(input || '').trim();
   const match = trimmed.match(/letterboxd\.com\/([^/?#]+)/i);

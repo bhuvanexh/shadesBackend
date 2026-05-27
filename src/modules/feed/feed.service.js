@@ -40,7 +40,7 @@ export const listFeed = async ({ shade, country, state, city, page, search, requ
   if (blockedIds.length) userFilter._id = { $nin: blockedIds };
   if (labelTokens.length) {
     userFilter.$and = labelTokens.map((tok) => ({
-      locationLabel: { $regex: tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' },
+      locationPlaceName: { $regex: tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' },
     }));
   }
 
@@ -61,7 +61,7 @@ export const listFeed = async ({ shade, country, state, city, page, search, requ
     .limit(PAGE_SIZE)
     .populate({
       path: 'userId',
-      select: 'username locationLabel locationGranularity avatar',
+      select: 'username locationPlaceName avatar',
       model: User,
     })
     .lean();

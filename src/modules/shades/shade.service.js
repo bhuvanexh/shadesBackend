@@ -33,6 +33,7 @@ const definitionSummary = (def) => ({
   name: def.name,
   hasExternalLink: def.hasExternalLink,
   externalLinkType: def.externalLinkType,
+  linkInputField: def.linkInputField,
   aiMatchEnabled: def.aiMatchEnabled,
 });
 
@@ -72,12 +73,15 @@ export const fillShade = async (userId, shadeId, data) => {
   return stripEmbedding(shade);
 };
 
-export const fillFromLink = async (userId, shadeId, url) => {
+// fillFromLink accepts the controller's normalized `{ field, value }` —
+// `field` matches the shade definition's `linkInputField` (e.g. 'username'
+// for cinema, 'url' for books). We persist a canonical `externalSource.url`
+// (the full RSS feed URL) so the model stays consistent across shades; for
+// cinema we also stash the raw `handle` for re-fetch convenience.
+export const fillFromLink = async (userId, shadeId, { field, value }) => {
   const definition = shadeDefinitions[shadeId];
   if (!definition) throw new ApiError(400, 'Unknown shade');
   if (!definition.hasExternalLink) {
-    // Tailored message for music since it's the only shade that USED to
-    // support links — saves users debugging a generic 400.
     const msg = shadeId === 'music'
       ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
       : 'This shade does not support link analysis. Fill it manually.';
@@ -87,10 +91,27 @@ export const fillFromLink = async (userId, shadeId, url) => {
   const queue = queueByLink[definition.externalLinkType];
   if (!queue) throw new ApiError(500, 'No queue registered for this external source');
 
+  // Build canonical externalSource + per-shade worker payload.
+  let externalSource;
+  let jobPayload;
+  if (shadeId === 'cinema') {
+    const username = String(value || '').trim();
+    externalSource = {
+      type: definition.externalLinkType,
+      url: `https://letterboxd.com/${username}/rss/`,
+      handle: username,
+    };
+    jobPayload = { username };
+  } else {
+    // Default: store the URL as-is, forward as `{ url }` to the worker.
+    externalSource = { type: definition.externalLinkType, url: value };
+    jobPayload = { url: value };
+  }
+
   const shade = await UserShade.findOneAndUpdate(
     { userId, shade: shadeId },
     {
-      externalSource: { type: definition.externalLinkType, url },
+      externalSource,
       analysisStatus: ANALYSIS_STATUS.PENDING,
       analysisError: null,
       $setOnInsert: { data: {}, labelPool: [] },
@@ -100,7 +121,7 @@ export const fillFromLink = async (userId, shadeId, url) => {
 
   await User.updateOne({ _id: userId }, { $addToSet: { unlockedShades: shadeId } });
 
-  const job = await queue.add('analyze', { userShadeId: shade._id.toString(), url });
+  const job = await queue.add('analyze', { userShadeId: shade._id.toString(), ...jobPayload });
   console.log(
     `[${queue.name}] enqueued job ${job.id} for UserShade ${shade._id} (next line should appear on the worker terminal)`,
   );

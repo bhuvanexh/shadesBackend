@@ -5,6 +5,9 @@ export default {
   name: 'Cinema',
   hasExternalLink: true,
   externalLinkType: 'letterboxd',
+  // The link drop endpoint accepts `{ username }` for cinema (not a URL).
+  // The controller looks at this field name to know what to validate.
+  linkInputField: 'username',
   aiMatchEnabled: true,
 
   schema: Joi.object({
