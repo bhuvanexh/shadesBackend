@@ -67,8 +67,13 @@ export const login = async ({ email, password }) => {
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) throw new ApiError(401, 'Invalid credentials');
 
-  user.lastSeenAt = new Date();
-  await user.save();
+  // Use updateOne instead of user.save() to avoid running full-document
+  // validation. save() re-validates every required field on the document,
+  // which fails for users created before locationPlaceName became required.
+  // Stamping lastSeenAt has nothing to do with the rest of the schema.
+  const now = new Date();
+  await User.updateOne({ _id: user._id }, { $set: { lastSeenAt: now } });
+  user.lastSeenAt = now; // keep the in-memory doc in sync for sanitize()
 
   const token = signToken({ id: user._id.toString() });
   return { user: sanitize(user), token };
@@ -81,8 +86,9 @@ export const changePassword = async (userId, { oldPassword, newPassword }) => {
   const ok = await bcrypt.compare(oldPassword, user.passwordHash);
   if (!ok) throw new ApiError(401, 'Old password is incorrect');
 
-  user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-  await user.save();
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  // updateOne avoids full-document validation (same reason as login above).
+  await User.updateOne({ _id: userId }, { $set: { passwordHash: newHash } });
 };
 
 export const logout = async () => {

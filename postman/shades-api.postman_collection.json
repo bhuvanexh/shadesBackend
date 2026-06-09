@@ -424,15 +424,13 @@
     },
     {
       "name": "Geo",
-      "description": "MapTiler-backed geocoding proxy. The frontend's LocationPicker hits these from the browser instead of MapTiler directly so we can authenticate, rate-limit, and cache in Redis. Forward search results cache 24h; reverse cache 30d (at ~100m granularity).",
+      "description": "MapTiler-backed geocoding proxy. The frontend's LocationPicker hits these from the browser instead of MapTiler directly so we keep the key server-side, rate-limit, and cache in Redis. **Public — no auth header required**: the LocationPicker runs on the Register page before a JWT exists, so these routes are not behind `authenticate` and are rate-limited per IP. Forward search results cache 24h; reverse cache 30d (at ~100m granularity).",
       "item": [
         {
           "name": "Forward search",
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{token}}" }
-            ],
+            "header": [],
             "url": {
               "raw": "{{base_url}}/geo/search?q=Bandra&proximity=72.88,19.07",
               "host": ["{{base_url}}"],
@@ -442,7 +440,7 @@
                 { "key": "proximity", "value": "72.88,19.07", "description": "Optional lng,lat hint to bias results" }
               ]
             },
-            "description": "Top-5 MapTiler matches for the query. Returns `[{ id, placeName, coordinates: { lng, lat }, context: { country, region, place, neighborhood } }]`. Rate-limited at 60 req/min per user; results cached in Redis for 24h per query."
+            "description": "Public — no auth header needed. Top-5 MapTiler matches for the query. Returns `[{ id, placeName, coordinates: { lng, lat }, context: { country, region, place, neighborhood } }]`. Rate-limited at 60 req/min per IP; results cached in Redis for 24h per query."
           },
           "response": []
         },
@@ -450,9 +448,7 @@
           "name": "Reverse geocode",
           "request": {
             "method": "GET",
-            "header": [
-              { "key": "Authorization", "value": "Bearer {{token}}" }
-            ],
+            "header": [],
             "url": {
               "raw": "{{base_url}}/geo/reverse?lng=72.8295&lat=19.0596",
               "host": ["{{base_url}}"],
@@ -462,7 +458,7 @@
                 { "key": "lat", "value": "19.0596" }
               ]
             },
-            "description": "Returns `{ placeName, coordinates: { lng, lat }, context }` for the supplied coordinates, or `null` if MapTiler has no feature there. Cached 30d at ~100m precision."
+            "description": "Public — no auth header needed. Returns `{ placeName, coordinates: { lng, lat }, context }` for the supplied coordinates, or `null` if MapTiler has no feature there. Cached 30d at ~100m precision."
           },
           "response": []
         }
