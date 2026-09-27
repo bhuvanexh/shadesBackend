@@ -76,6 +76,13 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
   const cached = await redis.get(cacheKey);
   if (cached) return JSON.parse(cached);
 
+  // Deep zoom = res7 (city) / res9 (locality). Only at these resolutions do we
+  // attach a userId to a SINGLE-user cluster so the frontend marker can open
+  // that person's profile. At shallower zoom a lone user must stay anonymous —
+  // revealing identity from a country-level view would break the cluster-level
+  // abstraction (PRODUCT §2.3, §8.4).
+  const isDeepResolution = resolution >= 7;
+
   const cellKey = `h3Cells.res${resolution}`;
   const pipeline = [
     { $match: { shade, embedding: { $ne: null } } },
@@ -92,30 +99,36 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
         _id: `$user.${cellKey}`,
         count: { $sum: 1 },
         labels: { $push: { $arrayElemAt: ['$labelPool', 0] } },
-        // Up to 5 sample userIds per cluster. The frontend uses these so that
-        // tapping a dot at max zoom can resolve to a real profile without an
-        // extra round trip. Stripped server-side if the requester has blocked
-        // (or been blocked by) those users — handled by the upstream $match.
-        sampleUserIds: { $push: '$userId' },
+        // Kept server-side only. Surfaced to the client (as `userId`) solely for
+        // singleton clusters at deep resolution — see the map below. We never
+        // emit userIds for multi-user clusters, so the cluster stays anonymous.
+        firstUserId: { $first: '$userId' },
       },
     },
     {
       $project: {
         count: 1,
         labels: { $slice: ['$labels', 20] },
-        sampleUserIds: { $slice: ['$sampleUserIds', 5] },
+        firstUserId: 1,
       },
     },
   );
 
   const groups = await UserShade.aggregate(pipeline);
-  const clusters = groups.map((g) => ({
-    id: g._id,
-    centroid: cellCentroid(g._id),
-    count: g.count,
-    labels: (g.labels || []).filter(Boolean),
-    sampleUserIds: (g.sampleUserIds || []).map((id) => id.toString()),
-  }));
+  const clusters = groups.map((g) => {
+    const cluster = {
+      id: g._id,
+      centroid: cellCentroid(g._id),
+      count: g.count,
+      labels: (g.labels || []).filter(Boolean),
+    };
+    // Privacy gate: a tappable userId is attached ONLY when this cluster is a
+    // single user AND we're at deep zoom. Multi-user clusters never carry ids.
+    if (isDeepResolution && g.count === 1 && g.firstUserId) {
+      cluster.userId = g.firstUserId.toString();
+    }
+    return cluster;
+  });
 
   await redis.set(cacheKey, JSON.stringify(clusters), 'EX', CLUSTER_TTL_SEC);
   return clusters;

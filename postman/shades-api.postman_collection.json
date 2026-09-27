@@ -485,7 +485,7 @@
                 { "key": "bbox", "value": "72.0,18.0,73.5,19.5", "description": "minLng,minLat,maxLng,maxLat" }
               ]
             },
-            "description": "Returns clusters within the viewport for the active shade. Each cluster: centroid `{lat,lng}`, `count`, up to 20 sample labels for rotation. Cached in Redis (TTL ~5 min)."
+            "description": "Returns clusters within the viewport for the active shade. Each cluster: `id` (H3 cell), centroid `{lat,lng}`, `count`, and up to 20 sample `labels` for rotation. At deep zoom (zoom 4-5 → H3 res7/res9) a SINGLE-user cluster (count===1) additionally carries a `userId` so the frontend's deep-zoom marker can open that profile on tap; multi-user clusters never include a userId (cluster-level anonymity). Cached in Redis (TTL ~5 min)."
           },
           "response": []
         },
