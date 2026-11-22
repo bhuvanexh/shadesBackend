@@ -91,6 +91,23 @@ if (r6.status !== 200) fail('GET /api/v1/health → 200', r6.body);
 if (r6.body?.status !== 'ok') fail('GET /api/v1/health → { status: "ok" }', r6.body);
 ok('GET /api/v1/health → 200 { status: "ok" }');
 
+// --- f2. GET /api/v1/config (public feature flags) ---
+const rConfig = await request.get('/api/v1/config');
+if (rConfig.status !== 200) fail('GET /api/v1/config → 200 without a token', rConfig.body);
+const flags = rConfig.body?.data?.features;
+const expectedFlags = [
+  'baseChat',
+  'chat1to1',
+  'eventSubmissions',
+  'interlinkedTest',
+  'pasteImport',
+];
+if (JSON.stringify(Object.keys(flags || {}).sort()) !== JSON.stringify(expectedFlags))
+  fail('GET /api/v1/config exposes exactly the known flags', flags);
+if (!Object.values(flags).every((value) => typeof value === 'boolean'))
+  fail('GET /api/v1/config flags are booleans', flags);
+ok('GET /api/v1/config → 200 with boolean feature flags');
+
 // --- DB sanity ---
 const stored = await User.findOne({ email: regBody.email }).lean();
 if (!stored) fail('User stored in MongoDB');

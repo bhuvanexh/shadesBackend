@@ -10,6 +10,7 @@ import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
 import geoRoutes from '../modules/geo/geo.routes.js';
 import eventRoutes from '../modules/events/events.routes.js';
+import configRoutes from '../modules/config/config.routes.js';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/conversations', messagingRoutes);
 router.use('/moderation', moderationRoutes);
 router.use('/geo', geoRoutes);
 router.use('/events', eventRoutes);
+router.use('/config', configRoutes);
 
 export default router;
