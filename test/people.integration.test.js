@@ -1,0 +1,295 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import supertest from 'supertest';
+import mongoose from 'mongoose';
+import { latLngToCell } from 'h3-js';
+import app from '../src/app.js';
+import redis from '../src/config/redis.js';
+import User from '../src/models/User.js';
+import UserShade from '../src/models/UserShade.js';
+import CatalogItem from '../src/models/CatalogItem.js';
+import BlockList from '../src/models/BlockList.js';
+import Counter from '../src/models/Counter.js';
+import { getDots } from '../src/modules/people/people.service.js';
+import { FOUNDING_MAX, assignFoundingNumber } from '../src/services/people/founding.js';
+import { dotPosition } from '../src/services/people/position.js';
+import { signToken } from '../src/utils/jwt.js';
+import { SAKET_CELL, useTestDb } from './helpers.js';
+
+useTestDb();
+const request = supertest(app);
+const bearer = (user) => ({
+  Authorization: `Bearer ${signToken({ id: String(user._id) }, { guest: user.role === 'guest' })}`,
+});
+const NOIDA_CELL = latLngToCell(28.57, 77.326, 7);
+const DAY = 86_400_000;
+
+let n = 0;
+const item = (title, kind) =>
+  CatalogItem.create({
+    kind,
+    provider: 'text',
+    providerId: title.toLowerCase(),
+    key: `text:${kind}:${title.toLowerCase()}`,
+    title,
+    verified: false,
+  });
+
+/** A person straight in the database. shades: { music: { artists: [item] }, … } */
+const person = async ({ shades = {}, cell = SAKET_CELL, ...over } = {}) => {
+  n += 1;
+  const user = await User.create({
+    role: 'user',
+    username: `person_${n}`,
+    avatarId: 'av03',
+    pronouns: 'they/them',
+    ageConfirmedAt: new Date(),
+    location: cell ? { h3Cell: cell, localityName: 'Saket' } : undefined,
+    isDemo: false,
+    ...over,
+  });
+  for (const [shade, lists] of Object.entries(shades)) {
+    const stored = {};
+    const itemIds = [];
+    for (const [list, items] of Object.entries(lists)) {
+      stored[list] = items.map((it, i) => ({ itemId: it._id, rank: i + 1 }));
+      itemIds.push(...items.map((it) => it._id));
+    }
+    await UserShade.create({ userId: user._id, shade, lists: stored, itemIds });
+  }
+  return user;
+};
+
+const dots = async (viewer, shade = 'all') => {
+  const res = await request
+    .get(`/api/v1/people/dots?shade=${shade}`)
+    .set(viewer ? bearer(viewer) : {});
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return res.body.data;
+};
+const usernames = (payload) => payload.people.map((row) => row[1]).sort();
+
+afterEach(async () => {
+  await redis.flushall();
+});
+
+describe('GET /people/dots', () => {
+  it('shows people with a location and a filled shade, without an account', async () => {
+    const mitski = await item('Mitski', 'artist');
+    await person({ username: 'has_both', shades: { music: { artists: [mitski] } } });
+    await person({ username: 'no_shade' });
+    await person({ username: 'no_location', cell: null, shades: { music: { artists: [mitski] } } });
+    await person({ username: 'empty_shade', shades: { music: { artists: [] } } });
+    expect(usernames(await dots())).toEqual(['has_both']);
+  });
+
+  it('hides guests inactive for more than 14 days and disabled accounts', async () => {
+    const film = await item('Paris, Texas', 'film');
+    const shades = { film: { films: [film] } };
+    await person({ username: 'fresh_guest', role: 'guest', lastActiveAt: new Date(), shades });
+    await person({
+      username: 'stale_guest',
+      role: 'guest',
+      lastActiveAt: new Date(Date.now() - 15 * DAY),
+      shades,
+    });
+    await person({ username: 'old_google', lastActiveAt: new Date(Date.now() - 90 * DAY), shades });
+    await person({ username: 'disabled', isActive: false, shades });
+    expect(usernames(await dots())).toEqual(['fresh_guest', 'old_google']);
+  });
+
+  it('excludes demo users in production only', async () => {
+    const book = await item('Ice Candy Man', 'book');
+    await person({ username: 'real_one', shades: { books: { books: [book] } } });
+    await person({ username: 'demo_one', isDemo: true, shades: { books: { books: [book] } } });
+    expect(usernames(await dots())).toEqual(['demo_one', 'real_one']);
+    await redis.flushall();
+    const env = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(usernames(await getDots('all'))).toEqual(['real_one']);
+    } finally {
+      process.env.NODE_ENV = env;
+    }
+  });
+
+  it('sends a compact row per person with pos only; positions are identical across reloads', async () => {
+    const [a1, al, f1] = [
+      await item('Prateek Kuhad', 'artist'),
+      await item('cold/mess', 'album'),
+      await item('Masaan', 'film'),
+    ];
+    const p = await person({
+      username: 'riya',
+      foundingNumber: 7,
+      shades: { music: { albums: [al], artists: [a1] }, film: { films: [f1] } },
+    });
+    const first = await dots();
+    const row = first.people[0];
+    const [id, username, avatarId, lng, lat, mask, tops, founding, guest, pronouns, loc, area] =
+      row;
+    expect({ id, username, avatarId, founding, guest, pronouns }).toEqual({
+      id: String(p._id),
+      username: 'riya',
+      avatarId: 'av03',
+      founding: 7,
+      guest: 0,
+      pronouns: 'they/them',
+    });
+    expect([lng, lat]).toEqual(dotPosition(String(p._id), SAKET_CELL));
+    expect(mask).toBe(0b011); // music + film
+    // Music's top item is the first list in definition order (artists), rank 1.
+    expect(first.items[tops[0]]).toEqual(['Prateek Kuhad', 'artist']);
+    expect(first.items[tops[1]]).toEqual(['Masaan', 'film']);
+    expect(tops[2]).toBe(-1);
+    expect(first.localities[loc]).toBe('Saket');
+    expect(first.areas[area]).toHaveLength(15);
+
+    const text = JSON.stringify(first);
+    expect(text).not.toContain(SAKET_CELL);
+    expect(text).not.toMatch(/h3Cell|email|googleSub|"lat"|"lng"/);
+
+    await redis.flushall();
+    expect((await dots()).people[0].slice(3, 5)).toEqual([lng, lat]);
+  });
+
+  it('filters by shade', async () => {
+    const a = await item('Mitski', 'artist');
+    const f = await item('Masaan', 'film');
+    await person({ username: 'music_only', shades: { music: { artists: [a] } } });
+    await person({ username: 'film_only', shades: { film: { films: [f] } } });
+    expect(usernames(await dots(null, 'music'))).toEqual(['music_only']);
+    expect(usernames(await dots(null, 'film'))).toEqual(['film_only']);
+    expect(usernames(await dots(null, 'all'))).toEqual(['film_only', 'music_only']);
+    expect((await request.get('/api/v1/people/dots?shade=other')).status).toBe(400);
+  });
+
+  it('hides blocked people both ways, after the shared cache', async () => {
+    const a = await item('Mitski', 'artist');
+    const shades = { music: { artists: [a] } };
+    const ana = await person({ username: 'ana', shades });
+    const ben = await person({ username: 'ben', shades });
+    const cy = await person({ username: 'cyra', shades });
+    await BlockList.create({ blockerId: ana._id, blockedId: ben._id });
+
+    expect(usernames(await dots())).toEqual(['ana', 'ben', 'cyra']); // fills the cache
+    expect(usernames(await dots(ana))).toEqual(['ana', 'cyra']);
+    expect(usernames(await dots(ben))).toEqual(['ben', 'cyra']);
+    expect(usernames(await dots(cy))).toEqual(['ana', 'ben', 'cyra']);
+
+    const areas = (viewer) =>
+      request
+        .get('/api/v1/people/areas?shade=music')
+        .set(viewer ? bearer(viewer) : {})
+        .then((r) => r.body.data.areas[0].count);
+    expect(await areas()).toBe(3);
+    expect(await areas(ana)).toBe(2);
+    expect(await areas(ben)).toBe(2);
+  });
+
+  it('shows a new dot straight after the shade is saved (cache invalidated)', async () => {
+    await dots(); // empty, cached
+    const res = await request
+      .put('/api/v1/users/me/shades/music')
+      .set(bearer(await person({ username: 'late_joiner' })))
+      .send({ lists: { artists: [{ text: 'Mitski' }] } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(usernames(await dots())).toEqual(['late_joiner']);
+  });
+});
+
+describe('GET /people/areas', () => {
+  it('groups people by area with honest counts, locality and distinctive items', async () => {
+    const [shared, local] = [await item('Mitski', 'artist'), await item('Local Band', 'artist')];
+    for (let i = 0; i < 5; i += 1)
+      await person({ shades: { music: { artists: [shared, local] } } });
+    for (let i = 0; i < 6; i += 1)
+      await person({ cell: NOIDA_CELL, shades: { music: { artists: [shared] } } });
+    const res = await request.get('/api/v1/people/areas?shade=music');
+    expect(res.status).toBe(200);
+    const { areas, items } = res.body.data;
+    expect(areas.map((a) => a.count)).toEqual([6, 5]);
+    const saket = areas[1];
+    expect(saket.locality).toBe('Saket');
+    expect(items[saket.items[0]]).toEqual(['Local Band', 'artist']);
+    expect(saket.center).toHaveLength(2);
+    // Small groups (< 5) rotate through all their items instead.
+    expect(items[areas[0].items[0]]).toEqual(['Mitski', 'artist']);
+  });
+});
+
+describe('GET /people/stats', () => {
+  it('counts lit dots, founding numbers and the next milestone; demo users are reported separately', async () => {
+    const a = await item('Mitski', 'artist');
+    await person({ shades: { music: { artists: [a] } }, foundingNumber: 1 });
+    await person({ isDemo: true, shades: { music: { artists: [a] } } });
+    const res = await request.get('/api/v1/people/stats');
+    expect(res.body.data).toEqual({
+      dotsLit: 2,
+      demoIncluded: 1,
+      founding: 1,
+      foundingMax: 100,
+      nextMilestone: 50,
+    });
+  });
+});
+
+describe('founding numbers (spec §7.3)', () => {
+  it('hands out exactly 1–100 when 150 people finish at once', async () => {
+    const users = await User.insertMany(
+      Array.from({ length: 150 }, (_, i) => ({
+        role: 'user',
+        googleSub: `g${i}`,
+        username: `founder_${i}`,
+        avatarId: 'av01',
+        ageConfirmedAt: new Date(),
+        isDemo: false,
+      })),
+    );
+    const numbers = await Promise.all(users.map((u) => assignFoundingNumber(u._id)));
+    const given = numbers.filter(Boolean).sort((a, b) => a - b);
+    expect(given).toEqual(Array.from({ length: FOUNDING_MAX }, (_, i) => i + 1));
+    expect(numbers.filter((x) => x === null)).toHaveLength(50);
+    expect((await Counter.findById('founding').lean()).seq).toBe(100);
+    const stored = await User.find({ foundingNumber: { $type: 'number' } }).countDocuments();
+    expect(stored).toBe(100);
+  });
+
+  it('gives one person one number even when they save several times at once', async () => {
+    const u = await person({ googleSub: 'gx' });
+    const results = await Promise.all(Array.from({ length: 8 }, () => assignFoundingNumber(u._id)));
+    expect(results.filter(Boolean)).toEqual([1]);
+    expect((await User.findById(u._id).lean()).foundingNumber).toBe(1);
+  });
+
+  it('skips guests and demo users; a guest gets one on upgrade if they already have a shade', async () => {
+    const guest = await person({ role: 'guest' });
+    const demo = await person({ isDemo: true });
+    expect(await assignFoundingNumber(guest._id)).toBeNull();
+    expect(await assignFoundingNumber(demo._id)).toBeNull();
+
+    const saved = await request
+      .put('/api/v1/users/me/shades/books')
+      .set(bearer(guest))
+      .send({ lists: { books: [{ text: 'Train to Pakistan' }] } });
+    expect(saved.status).toBe(200);
+    expect((await User.findById(guest._id).lean()).foundingNumber).toBeNull();
+
+    const up = await request
+      .post('/api/v1/auth/upgrade')
+      .set(bearer(guest))
+      .send({ idToken: 'mock:g-up:guest@example.com' });
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    expect(up.body.data.user.foundingNumber).toBe(1);
+  });
+
+  it('a Google user gets the next number when their first shade is saved', async () => {
+    const u = await person({ googleSub: 'g-first' });
+    const res = await request
+      .put('/api/v1/users/me/shades/film')
+      .set(bearer(u))
+      .send({ lists: { films: [{ text: 'Masaan' }] } });
+    expect(res.status).toBe(200);
+    expect((await User.findById(u._id).lean()).foundingNumber).toBe(1);
+    expect(mongoose.connection.readyState).toBe(1);
+  });
+});
