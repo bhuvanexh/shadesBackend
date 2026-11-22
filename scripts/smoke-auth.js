@@ -14,6 +14,7 @@ register('./test-loader.mjs', import.meta.url);
 const { MongoMemoryServer } = await import('mongodb-memory-server');
 const { default: mongoose } = await import('mongoose');
 const { default: supertest } = await import('supertest');
+const { default: User } = await import('../src/models/User.js');
 
 const ok = (label) => console.log(`PASS  ${label}`);
 const fail = (label, detail) => {
@@ -83,7 +84,6 @@ if (r6.body?.status !== 'ok') fail('GET /api/v1/health → { status: "ok" }', r6
 ok('GET /api/v1/health → 200 { status: "ok" }');
 
 // --- DB sanity ---
-const { default: User } = await import('../src/models/User.js');
 const stored = await User.findOne({ email: regBody.email }).lean();
 if (!stored) fail('User stored in MongoDB');
 if (!stored.h3Cells?.res1 || !stored.h3Cells?.res9) fail('h3Cells populated across all resolutions', stored.h3Cells);
@@ -106,6 +106,35 @@ if (r7.status !== 201) fail('register Bob → 201', r7.body);
 const bobToken = r7.body.data.token;
 const bobId = r7.body.data.user._id;
 ok('Second user registered (Bob in Berlin)');
+
+// --- Events + admin role flow ---
+await User.updateOne({ email: regBody.email }, { $set: { role: 'admin' } });
+const deniedType = await request.post('/api/v1/events/admin/types').set('Authorization', `Bearer ${bobToken}`).send({ name: 'Hidden type' });
+if (deniedType.status !== 403) fail('non-admin cannot create event types', deniedType.body);
+ok('Event type writes require admin role');
+
+const typeRes = await request.post('/api/v1/events/admin/types').set('Authorization', `Bearer ${token}`).send({ name: 'Local music', emoji: '🎸', color: '#8b6bff' });
+if (typeRes.status !== 201) fail('admin creates event type', typeRes.body);
+const eventStart = new Date(Date.now() + 60_000);
+const eventEnd = new Date(Date.now() + 3_600_000);
+const eventRes = await request.post('/api/v1/events/admin/events').set('Authorization', `Bearer ${token}`).send({
+  title: 'Smoke test gathering', type: typeRes.body.data._id,
+  startsAt: eventStart.toISOString(), endsAt: eventEnd.toISOString(), venueName: 'Test Cafe', area: 'Connaught Place',
+  lng: 77.2167, lat: 28.6315, price: { kind: 'free' },
+});
+if (eventRes.status !== 201) fail('admin publishes event', eventRes.body);
+const listedEvents = await request.get('/api/v1/events');
+if (!listedEvents.body.data.some((event) => event._id === eventRes.body.data._id)) fail('public event list includes published event', listedEvents.body);
+ok('Public event discovery returns published events');
+const interestRes = await request.post(`/api/v1/events/${eventRes.body.data._id}/interest`).set('Authorization', `Bearer ${bobToken}`);
+if (interestRes.status !== 200 || !interestRes.body.data.interested) fail('authenticated user marks interest', interestRes.body);
+const peopleRes = await request.get(`/api/v1/events/${eventRes.body.data._id}/people`).set('Authorization', `Bearer ${token}`);
+if (peopleRes.status !== 200 || peopleRes.body.data[0]?.username !== 'bob_99') fail('authenticated people list', peopleRes.body);
+const saveRes = await request.post(`/api/v1/events/${eventRes.body.data._id}/save`).set('Authorization', `Bearer ${token}`);
+if (saveRes.status !== 200 || !saveRes.body.data.saved) fail('authenticated wishlist save', saveRes.body);
+const savedRes = await request.get('/api/v1/events/saved/mine').set('Authorization', `Bearer ${token}`);
+if (savedRes.status !== 200 || savedRes.body.data.length !== 1) fail('wishlist returns saved event', savedRes.body);
+ok('RSVP, attendees, and wishlist work for signed-in users');
 
 // Alice's token + id were saved by the earlier register
 const aliceToken = token;
