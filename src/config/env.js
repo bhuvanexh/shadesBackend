@@ -61,3 +61,16 @@ export const catalog = {
 // their data to AI models (DECISIONS, Phase 2). "Same corner" uses genres/tags/era/language.
 export const shadeEmbeddings = process.env.SHADE_EMBEDDINGS === 'true';
 export const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+// Email (spec §10). Development and tests log emails to the console; production sends through
+// Resend's HTTP API. A missing key never crashes the app: the email is skipped with a warning.
+export const email = {
+  transport: process.env.EMAIL_TRANSPORT || (nodeEnv === 'production' ? 'resend' : 'console'),
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  from: process.env.EMAIL_FROM || 'Shades <hello@example.com>',
+  // Signs unsubscribe links. Falls back to the JWT secret so development needs nothing extra.
+  tokenSecret: process.env.EMAIL_TOKEN_SECRET || process.env.JWT_SECRET || 'dev-only',
+};
+// Public web address for links in emails (e.g. https://shades.example).
+export const appPublicUrl = process.env.APP_PUBLIC_URL || corsOrigin;
+// Public address of this API, for links that hit it directly (email unsubscribe).
+export const apiPublicUrl = process.env.API_PUBLIC_URL || `http://localhost:${port}`;

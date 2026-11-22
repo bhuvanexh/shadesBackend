@@ -11,8 +11,10 @@ console.log('Redis connected');
 await import('./src/workers/index.js');
 const { scheduleGuestCleanup } = await import('./src/queues/guestCleanup.queue.js');
 await scheduleGuestCleanup();
+const { scheduleBumpExpiry } = await import('./src/queues/bumpExpiry.queue.js');
+await scheduleBumpExpiry();
 console.log(
-  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST)',
+  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST)',
 );
 
 // One-line diagnostic per credential. Prints length and last 4 chars so you

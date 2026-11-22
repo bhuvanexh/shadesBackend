@@ -20,7 +20,7 @@ const recordActivity = (user) => {
   );
 };
 
-const userFromToken = async (token) => {
+export const userFromToken = async (token) => {
   let decoded;
   try {
     decoded = verifyToken(token);

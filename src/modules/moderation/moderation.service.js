@@ -2,6 +2,7 @@ import BlockList from '../../models/BlockList.js';
 import Report from '../../models/Report.js';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
+import { endAllBetween } from '../fistbumps/fistbump.service.js';
 
 export const blockUser = async (blockerId, blockedId) => {
   if (String(blockerId) === String(blockedId)) {
@@ -12,6 +13,8 @@ export const blockUser = async (blockerId, blockedId) => {
 
   try {
     const doc = await BlockList.create({ blockerId, blockedId });
+    // A block ends pending fist bumps and connections both ways (spec §18 rule 3).
+    await endAllBetween(blockerId, blockedId);
     return doc.toObject();
   } catch (err) {
     if (err.code === 11000) {

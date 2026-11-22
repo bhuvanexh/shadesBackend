@@ -279,56 +279,68 @@ ok(
     `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
 );
 
-// --- POST /api/v1/connections — Alice → Bob ---
-const sConn = await request
-  .post('/api/v1/connections')
-  .set('Authorization', `Bearer ${aliceToken}`)
-  .send({
-    toUserId: bobId,
-    note: 'loved your music picks',
-  });
-if (sConn.status !== 201) fail('send connection → 201', sConn.body);
-const connectionId = sConn.body.data._id;
-ok('POST /connections → 201 (Alice → Bob)');
+// --- Fist bumps (Phase 5, spec §9): Alice (admin, Google) → Bob (upgraded to Google) ---
+const sNoSocial = await request
+  .post('/api/v1/fistbumps')
+  .set(auth(aliceToken))
+  .send({ toUserId: bobId });
+if (sNoSocial.status !== 400 || sNoSocial.body.code !== 'SOCIALS_REQUIRED')
+  fail('the first fist bump needs a social', sNoSocial.body);
+await request
+  .patch('/api/v1/users/me')
+  .set(auth(aliceToken))
+  .send({ socials: { instagram: 'alice_42' } });
+await request
+  .patch('/api/v1/users/me')
+  .set(auth(bobToken))
+  .send({ socials: { x: 'bob_99' } });
+const sBump = await request
+  .post('/api/v1/fistbumps')
+  .set(auth(aliceToken))
+  .send({ toUserId: bobId, note: 'loved your music picks' });
+if (sBump.status !== 201 || sBump.body.data.status !== 'pending')
+  fail('send fist bump → 201', sBump.body);
+const bumpId = sBump.body.data.bump._id;
+const sAgain = await request
+  .post('/api/v1/fistbumps')
+  .set(auth(aliceToken))
+  .send({ toUserId: bobId });
+if (sAgain.status !== 409) fail('a second bump while one is waiting → 409', sAgain.body);
+ok('POST /fistbumps → 201 (needs a social first; one waiting bump per pair)');
 
-// --- GET /api/v1/connections/incoming — Bob sees the pending ---
-const sInc = await request
-  .get('/api/v1/connections/incoming')
-  .set('Authorization', `Bearer ${bobToken}`);
-if (sInc.status !== 200 || sInc.body.data.length !== 1) fail('Bob has 1 incoming', sInc.body);
-ok('GET /connections/incoming → 1 pending for Bob');
+const sInc = await request.get('/api/v1/fistbumps/incoming').set(auth(bobToken));
+if (
+  sInc.status !== 200 ||
+  sInc.body.data.length !== 1 ||
+  sInc.body.data[0].note !== 'loved your music picks'
+)
+  fail('Bob has 1 incoming bump with the note', sInc.body);
+const sBell = await request.get('/api/v1/notifications').set(auth(bobToken));
+if (
+  sBell.status !== 200 ||
+  sBell.body.data.unread < 1 ||
+  sBell.body.data.items[0].type !== 'bump_received'
+)
+  fail('Bob is notified', sBell.body);
+ok('GET /fistbumps/incoming + /notifications → Bob sees the bump (unread bell)');
 
-// --- POST /api/v1/connections/:id/accept ---
-const sAcc = await request
-  .post(`/api/v1/connections/${connectionId}/accept`)
-  .set('Authorization', `Bearer ${bobToken}`);
-if (sAcc.status !== 200) fail('accept connection → 200', sAcc.body);
-if (!sAcc.body.data?.conversation?._id) fail('accept creates a conversation', sAcc.body.data);
-const conversationId = sAcc.body.data.conversation._id;
-ok('POST /connections/:id/accept → 200, conversation created');
+const sBefore = await request.get('/api/v1/users/bob_99').set(auth(aliceToken));
+if (sBefore.body.data?.socials) fail('no socials before accepting', sBefore.body.data);
+const sAcc = await request.post(`/api/v1/fistbumps/${bumpId}/accept`).set(auth(bobToken));
+if (sAcc.status !== 200 || sAcc.body.data.status !== 'accepted') fail('accept → 200', sAcc.body);
+const sAfter = await request.get('/api/v1/users/bob_99').set(auth(aliceToken));
+const sConns = await request.get('/api/v1/connections').set(auth(bobToken));
+if (
+  sAfter.body.data?.socials?.x !== 'bob_99' ||
+  sConns.body.data[0]?.user?.socials?.instagram !== 'alice_42'
+)
+  fail('both see socials once connected', { alice: sAfter.body.data, bob: sConns.body.data });
+ok('POST /fistbumps/:id/accept → connected; socials visible both ways');
 
-// --- POST /api/v1/conversations/:id/messages ---
-const sMsg = await request
-  .post(`/api/v1/conversations/${conversationId}/messages`)
-  .set('Authorization', `Bearer ${aliceToken}`)
-  .send({
-    body: 'hey! love Bon Iver too',
-  });
-if (sMsg.status !== 201) fail('send message → 201', sMsg.body);
-ok('POST /conversations/:id/messages → 201');
-
-// --- GET /api/v1/conversations and /messages ---
-const sConvList = await request
-  .get('/api/v1/conversations')
-  .set('Authorization', `Bearer ${aliceToken}`);
-if (sConvList.status !== 200 || !sConvList.body.data.length)
-  fail('list conversations', sConvList.body);
-const sMsgList = await request
-  .get(`/api/v1/conversations/${conversationId}/messages`)
-  .set('Authorization', `Bearer ${bobToken}`);
-if (sMsgList.status !== 200 || sMsgList.body.data.items.length !== 1)
-  fail('Bob reads messages', sMsgList.body);
-ok('GET /conversations + /conversations/:id/messages → 200');
+// 1:1 chat stays behind the chat1to1 flag (off by default).
+const sChat = await request.get('/api/v1/conversations').set(auth(aliceToken));
+if (sChat.status !== 404) fail('/conversations → 404 while chat1to1 is off', sChat.body);
+ok('1:1 chat routes are hidden while FEATURE_CHAT_1TO1 is off');
 
 // --- Parked AI Match is unmounted (DECISIONS, Phase 2) ---
 const sMatch = await request.post('/api/v1/matching/music').set(auth(aliceToken));

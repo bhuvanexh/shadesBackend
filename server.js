@@ -1,13 +1,17 @@
 import 'dotenv/config';
+import http from 'node:http';
 import connectDB from './src/config/db.js';
 import redis from './src/config/redis.js';
 import app from './src/app.js';
+import { initSocket } from './src/realtime/socket.js';
 import { port } from './src/config/env.js';
 
 // Eager imports so createIndexes() runs against every model on boot.
 import User from './src/models/User.js';
 import UserShade from './src/models/UserShade.js';
-import ConnectionRequest from './src/models/ConnectionRequest.js';
+import FistBump from './src/models/FistBump.js';
+import Notification from './src/models/Notification.js';
+import Counter from './src/models/Counter.js';
 import Conversation from './src/models/Conversation.js';
 import Message from './src/models/Message.js';
 import BlockList from './src/models/BlockList.js';
@@ -30,7 +34,9 @@ if (process.env.NODE_ENV === 'production' || process.env.REDIS_REQUIRED === 'tru
 await Promise.all([
   User.createIndexes(),
   UserShade.createIndexes(),
-  ConnectionRequest.createIndexes(),
+  FistBump.createIndexes(),
+  Notification.createIndexes(),
+  Counter.createIndexes(),
   Conversation.createIndexes(),
   Message.createIndexes(),
   BlockList.createIndexes(),
@@ -54,6 +60,9 @@ if ((await EventType.estimatedDocumentCount()) === 0) {
   console.log('Seeded initial event type master data');
 }
 
-app.listen(port, () => {
-  console.log(`Shades API listening on port ${port}`);
+// One HTTP server for the API and the socket server (notifications now, Base chat in Phase 7).
+const server = http.createServer(app);
+initSocket(server);
+server.listen(port, () => {
+  console.log(`Shades API listening on port ${port} (HTTP + socket)`);
 });

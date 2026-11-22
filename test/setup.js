@@ -9,7 +9,9 @@ vi.mock('../src/queues/index.js', () => {
     embeddingGenerateQueue: stub(),
     guestCleanupQueue: stub(),
     catalogEnrichQueue: stub(),
+    bumpExpiryQueue: stub(),
     scheduleGuestCleanup: vi.fn(async () => null),
+    scheduleBumpExpiry: vi.fn(async () => null),
   };
 });
 vi.mock('../src/services/embedding/index.js', () => ({

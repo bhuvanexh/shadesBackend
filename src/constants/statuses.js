@@ -6,13 +6,6 @@ export const ANALYSIS_STATUS = {
 };
 export const ANALYSIS_STATUS_VALUES = Object.values(ANALYSIS_STATUS);
 
-export const CONNECTION_STATUS = {
-  PENDING: 'pending',
-  ACCEPTED: 'accepted',
-  DECLINED: 'declined',
-};
-export const CONNECTION_STATUS_VALUES = Object.values(CONNECTION_STATUS);
-
 export const REPORT_STATUS = {
   PENDING: 'pending',
   REVIEWED: 'reviewed',

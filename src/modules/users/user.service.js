@@ -1,6 +1,5 @@
 import User from '../../models/User.js';
 import { getShadesFor } from '../shades/shade.service.js';
-import ConnectionRequest from '../../models/ConnectionRequest.js';
 import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
 import { reverseGeocode } from '../../services/geo/geocoding.js';
@@ -17,8 +16,10 @@ import {
 } from '../../services/users/profileRules.js';
 import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
 import { invalidatePeople } from '../people/people.service.js';
+import { areConnected, canBump, stateBetween } from '../fistbumps/fistbump.service.js';
+import { viewerCanViewFullProfile } from '../../services/users/permissions.js';
+import { EMAIL_TYPES } from '../../services/email/templates.js';
 import { AVATAR_IDS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
-import { CONNECTION_STATUS } from '../../constants/statuses.js';
 
 // Fields other people may see in lists (connections, "who's going", blocks).
 export const PUBLIC_USER_FIELDS = 'username pronouns avatarId location.localityName';
@@ -30,19 +31,6 @@ export const toSelf = (userDoc) => {
   delete u.googleSub;
   delete u.__v;
   return u;
-};
-
-const areConnected = async (userIdA, userIdB) => {
-  if (!userIdA || !userIdB) return false;
-  if (String(userIdA) === String(userIdB)) return true;
-  const req = await ConnectionRequest.findOne({
-    status: CONNECTION_STATUS.ACCEPTED,
-    $or: [
-      { fromUserId: userIdA, toUserId: userIdB },
-      { fromUserId: userIdB, toUserId: userIdA },
-    ],
-  }).lean();
-  return !!req;
 };
 
 // ── Username ────────────────────────────────────────────────────────────────
@@ -165,6 +153,11 @@ export const updateMe = async (userId, patch) => {
     for (const [key, value] of Object.entries(socials.socials)) $set[`socials.${key}`] = value;
   }
 
+  if (patch.emailOptOut !== undefined) {
+    const valid = Object.values(EMAIL_TYPES);
+    $set.emailOptOut = [...new Set(patch.emailOptOut)].filter((t) => valid.includes(t));
+  }
+
   if (!Object.keys($set).length) return toSelf(user);
   try {
     const updated = await User.findByIdAndUpdate(
@@ -210,25 +203,43 @@ export const deleteMe = async (userId) => {
 
 // ── Other people ────────────────────────────────────────────────────────────
 
-// Socials are visible only to self and accepted connections (spec §18 rule 2).
-// Phase 5 replaces this with the fist-bump rules and the full-profile gate.
-export const getPublicProfile = async (username, requesterId) => {
+/** Each filled shade's #1 item (rank 1 of its first non-empty list), for previews. */
+const topItems = (shades) =>
+  Object.fromEntries(
+    shades.map((s) => {
+      const first = Object.values(s.lists).find((entries) => entries.length);
+      const item = first?.[0]?.item;
+      return [s.shade, item ? { title: item.title, kind: item.kind } : null];
+    }),
+  );
+
+/**
+ * GET /users/:username (spec §8). The server enforces the gate:
+ *   - everyone (even visitors) gets the PREVIEW: avatar, username, pronouns, locality, founding
+ *     number, guest flag, #1 item per shade
+ *   - viewers with an account and a filled shade (and the person themself) also get the ranked lists
+ *   - socials only to the person themself and accepted fist-bump connections (spec §18 rule 2)
+ *   - blocked either way → 404
+ */
+export const getPublicProfile = async (username, viewer) => {
   const user = await User.findOne({ username: normalizeUsername(username), isActive: true }).lean();
   if (!user) throw new ApiError(404, 'User not found');
+  const viewerId = viewer?._id;
+  const isSelf = Boolean(viewerId) && String(viewerId) === String(user._id);
 
-  if (requesterId && String(requesterId) !== String(user._id)) {
+  if (viewerId && !isSelf) {
     const blocked = await BlockList.findOne({
       $or: [
-        { blockerId: user._id, blockedId: requesterId },
-        { blockerId: requesterId, blockedId: user._id },
+        { blockerId: user._id, blockedId: viewerId },
+        { blockerId: viewerId, blockedId: user._id },
       ],
     }).lean();
     if (blocked) throw new ApiError(404, 'User not found');
   }
 
   const shades = await getShadesFor(user._id);
-  const isSelf = Boolean(requesterId) && String(requesterId) === String(user._id);
-  const connected = !isSelf && (await areConnected(requesterId, user._id));
+  const full = isSelf || (await viewerCanViewFullProfile(viewer));
+  const connected = Boolean(viewerId) && !isSelf && (await areConnected(viewerId, user._id));
 
   const profile = {
     _id: user._id,
@@ -237,12 +248,22 @@ export const getPublicProfile = async (username, requesterId) => {
     avatarId: user.avatarId,
     localityName: user.location?.localityName || null,
     isGuest: user.role === 'guest',
+    foundingNumber: user.foundingNumber || null,
     unlockedShades: user.unlockedShades,
-    // Phase 5 applies the full-profile gate (canViewFullProfile) here.
-    shades,
-    isConnected: connected,
+    topItems: topItems(shades),
+    canViewFull: full,
     isSelf,
+    isConnected: connected,
   };
+  if (full) profile.shades = shades;
+  if (viewerId && !isSelf) {
+    profile.fistBump = {
+      ...(await stateBetween(viewerId, user._id)),
+      viewerCanBump: canBump(viewer),
+      targetCanReceive: canBump(user),
+    };
+  }
+  if (isSelf && user.role === 'guest') profile.bumpAttempts = user.bumpAttempts?.length || 0;
   if (isSelf || connected) profile.socials = user.socials;
   return profile;
 };

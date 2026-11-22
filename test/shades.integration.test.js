@@ -196,11 +196,18 @@ describe('PUT /users/me/shades/:shade', () => {
     await save(a.token, 'film', { films: [ref(FILM)] });
     const mine = await request.get('/api/v1/users/me/shades').set(bearer(a.token));
     expect(mine.body.data.map((s) => s.shade)).toEqual(['film', 'books']);
+    // b has no filled shade yet: the preview only (spec §8 gate).
+    const gated = await request.get(`/api/v1/users/${a.user.username}`).set(bearer(b.token));
+    expect(gated.body.data.canViewFull).toBe(false);
+    expect(gated.body.data).not.toHaveProperty('shades');
+    expect(gated.body.data.topItems.books.title).toBe('The God of Small Things');
+
+    await save(b.token, 'music', { artists: [ref(ARTIST_A)] });
     const profileRes = await request.get(`/api/v1/users/${a.user.username}`).set(bearer(b.token));
     expect(profileRes.body.data.shades[1].lists.books[0].item.title).toBe(
       'The God of Small Things',
     );
     expect(JSON.stringify(profileRes.body)).not.toMatch(/itemIds|embedding/);
-    expect(await UserShade.countDocuments()).toBe(2);
+    expect(await UserShade.countDocuments()).toBe(3);
   });
 });

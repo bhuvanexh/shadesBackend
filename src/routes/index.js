@@ -3,12 +3,16 @@ import authRoutes from '../modules/auth/auth.routes.js';
 import userRoutes from '../modules/users/user.routes.js';
 import { catalogRoutes, myShadeRoutes, shadeRoutes } from '../modules/shades/shade.routes.js';
 import peopleRoutes from '../modules/people/people.routes.js';
-import connectionRoutes from '../modules/connections/connection.routes.js';
+import { connectionRoutes, fistBumpRoutes } from '../modules/fistbumps/fistbump.routes.js';
+import matchRoutes from '../modules/match/match.routes.js';
+import notificationRoutes from '../modules/notifications/notification.routes.js';
+import emailRoutes from '../modules/email/email.routes.js';
 import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
 import geoRoutes from '../modules/geo/geo.routes.js';
 import eventRoutes from '../modules/events/events.routes.js';
 import configRoutes from '../modules/config/config.routes.js';
+import requireFeature from '../middlewares/feature.js';
 
 // Parked and unmounted (DECISIONS): /feed and /matching (AI Match) since Phase 2, because they read
 // v1 shade data that v3 no longer has; /globe (v1 people clustering) since Phase 4, replaced by
@@ -23,8 +27,13 @@ router.use('/users', userRoutes);
 router.use('/shades', shadeRoutes);
 router.use('/catalog', catalogRoutes);
 router.use('/people', peopleRoutes);
+router.use('/fistbumps', fistBumpRoutes);
 router.use('/connections', connectionRoutes);
-router.use('/conversations', messagingRoutes);
+router.use('/match', matchRoutes);
+router.use('/notifications', notificationRoutes);
+router.use('/email', emailRoutes);
+// 1:1 chat stays behind FEATURE_CHAT_1TO1 (off): the UI shows 'Chat · coming soon' (spec §9).
+router.use('/conversations', requireFeature('chat1to1'), messagingRoutes);
 router.use('/moderation', moderationRoutes);
 router.use('/geo', geoRoutes);
 router.use('/events', eventRoutes);

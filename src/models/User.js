@@ -53,6 +53,16 @@ const userSchema = new mongoose.Schema(
     // Set while a founding number is being claimed, so one user can't take two (services/people/founding.js).
     foundingClaimAt: { type: Date, default: null, select: false },
 
+    // Guests can't receive fist bumps (spec §9). Who tried, so the guest can be nudged to save their dot.
+    bumpAttempts: {
+      type: [
+        { userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: Date, _id: false },
+      ],
+      default: [],
+    },
+    // Email types this person unsubscribed from (spec §10). Google users only receive email.
+    emailOptOut: { type: [String], default: [] },
+
     unlockedShades: { type: [{ type: String, enum: SHADE_IDS }], default: [] },
     savedEvents: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }], default: [] },
 

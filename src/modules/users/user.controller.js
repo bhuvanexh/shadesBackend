@@ -25,7 +25,7 @@ export const clearLocation = asyncWrapper(async (req, res) =>
 );
 
 export const getPublicProfile = asyncWrapper(async (req, res) =>
-  ok(res, await UserService.getPublicProfile(req.params.username, req.user._id)),
+  ok(res, await UserService.getPublicProfile(req.params.username, req.user)),
 );
 
 export const deleteMe = asyncWrapper(async (req, res) => {

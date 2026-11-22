@@ -5,7 +5,8 @@
 // and events this user created as an admin (they belong to the public calendar).
 import User from '../../models/User.js';
 import UserShade from '../../models/UserShade.js';
-import ConnectionRequest from '../../models/ConnectionRequest.js';
+import FistBump from '../../models/FistBump.js';
+import Notification from '../../models/Notification.js';
 import Conversation from '../../models/Conversation.js';
 import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
@@ -22,7 +23,9 @@ export const deleteUserCompletely = async (userId) => {
 
   await Promise.all([
     UserShade.deleteMany({ userId }),
-    ConnectionRequest.deleteMany({ $or: [{ fromUserId: userId }, { toUserId: userId }] }),
+    FistBump.deleteMany({ $or: [{ fromUserId: userId }, { toUserId: userId }] }),
+    Notification.deleteMany({ $or: [{ userId }, { actorId: userId }] }),
+    User.updateMany({ 'bumpAttempts.userId': userId }, { $pull: { bumpAttempts: { userId } } }),
     BlockList.deleteMany({ $or: [{ blockerId: userId }, { blockedId: userId }] }),
     Message.deleteMany({ conversationId: { $in: conversationIds } }),
     Conversation.deleteMany({ _id: { $in: conversationIds } }),

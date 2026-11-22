@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import authenticate from '../../middlewares/auth.js';
+import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
 import validate from '../../middlewares/validate.js';
 import rateLimit from '../../middlewares/rateLimit.js';
 import * as ctrl from './user.controller.js';
@@ -34,6 +34,7 @@ router.put(
 );
 router.delete('/me/location', authenticate, ctrl.clearLocation);
 router.delete('/me', authenticate, ctrl.deleteMe);
-router.get('/:username', authenticate, ctrl.getPublicProfile);
+// Public: visitors get the preview; the service applies the full-profile gate (spec §8).
+router.get('/:username', optionalAuthenticate, ctrl.getPublicProfile);
 
 export default router;
