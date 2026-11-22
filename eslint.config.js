@@ -5,6 +5,8 @@ import prettier from 'eslint-config-prettier';
 export default [
   { ignores: ['node_modules/', 'coverage/', 'postman/'] },
   js.configs.recommended,
+  // Existing disable comments document intent; autofix must not strip them.
+  { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   {
     files: ['**/*.{js,mjs,cjs}'],
     languageOptions: {
