@@ -24,6 +24,7 @@ const userSchema = new mongoose.Schema({
     match: /^[a-zA-Z0-9_]{3,20}$/,
   },
   passwordHash: { type: String, required: true },
+  role: { type: String, enum: ['user', 'admin'], default: 'user', index: true },
 
   // Coordinates are the source of truth — the user explicitly picked this
   // point on the map. There is no granularity enum anymore: precision is
@@ -70,6 +71,7 @@ const userSchema = new mongoose.Schema({
   },
 
   unlockedShades: { type: [{ type: String, enum: SHADE_IDS }], default: [] },
+  savedEvents: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }], default: [] },
 
   isActive: { type: Boolean, default: true },
   lastSeenAt: Date,

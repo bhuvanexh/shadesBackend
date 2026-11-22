@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
+import requireAdmin from '../../middlewares/admin.js';
+import * as ctrl from './events.controller.js';
+
+const router = Router();
+router.get('/types', ctrl.listTypes);
+router.get('/', optionalAuthenticate, ctrl.listEvents);
+router.get('/admin/types', authenticate, requireAdmin, ctrl.listTypes);
+router.post('/admin/types', authenticate, requireAdmin, ctrl.createType);
+router.patch('/admin/types/:id', authenticate, requireAdmin, ctrl.updateType);
+router.delete('/admin/types/:id', authenticate, requireAdmin, ctrl.deleteType);
+router.post('/admin/events', authenticate, requireAdmin, ctrl.createEvent);
+router.patch('/admin/events/:id', authenticate, requireAdmin, ctrl.updateEvent);
+router.delete('/admin/events/:id', authenticate, requireAdmin, ctrl.deleteEvent);
+router.get('/saved/mine', authenticate, ctrl.listSaved);
+router.get('/:id', optionalAuthenticate, ctrl.getEvent);
+router.post('/:id/interest', authenticate, ctrl.toggleInterest);
+router.post('/:id/save', authenticate, ctrl.toggleSave);
+router.get('/:id/people', authenticate, ctrl.listInterested);
+export default router;

@@ -12,12 +12,18 @@ import Conversation from './src/models/Conversation.js';
 import Message from './src/models/Message.js';
 import BlockList from './src/models/BlockList.js';
 import Report from './src/models/Report.js';
+import Event from './src/models/Event.js';
+import EventType from './src/models/EventType.js';
 
 await connectDB();
 console.log('DB connected');
 
-await redis.ping();
-console.log('Redis connected');
+if (process.env.NODE_ENV === 'production' || process.env.REDIS_REQUIRED === 'true') {
+  await redis.ping();
+  console.log('Redis connected');
+} else {
+  console.log('Redis optional in local development; continuing without a Redis health check');
+}
 
 // Idempotent — safe on every boot. Without this, Mongoose creates indexes
 // lazily and queries may run unindexed until the first write to each collection.
@@ -29,8 +35,24 @@ await Promise.all([
   Message.createIndexes(),
   BlockList.createIndexes(),
   Report.createIndexes(),
+  Event.createIndexes(),
+  EventType.createIndexes(),
 ]);
 console.log('Indexes synced');
+
+if (await EventType.estimatedDocumentCount() === 0) {
+  await EventType.insertMany([
+    { name: 'Music', slug: 'music', emoji: '🎸', color: '#8b6bff', sortOrder: 10 },
+    { name: 'Comedy', slug: 'comedy', emoji: '🎤', color: '#ff7a3d', sortOrder: 20 },
+    { name: 'Film & Art', slug: 'film-art', emoji: '🎨', color: '#ff4fa3', sortOrder: 30 },
+    { name: 'Books', slug: 'books', emoji: '📚', color: '#1fc7b0', sortOrder: 40 },
+    { name: 'Food', slug: 'food', emoji: '🍜', color: '#ffcf1f', sortOrder: 50 },
+    { name: 'Move', slug: 'move', emoji: '🏃', color: '#2fcf6a', sortOrder: 60 },
+    { name: 'Tech', slug: 'tech', emoji: '💻', color: '#2fa8ff', sortOrder: 70 },
+    { name: 'Walks', slug: 'walks', emoji: '🏛️', color: '#e0a060', sortOrder: 80 },
+  ]);
+  console.log('Seeded initial event type master data');
+}
 
 app.listen(port, () => {
   console.log(`Shades API listening on port ${port}`);

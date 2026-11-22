@@ -16,3 +16,13 @@ const authenticate = asyncWrapper(async (req, res, next) => {
 });
 
 export default authenticate;
+
+export const optionalAuthenticate = asyncWrapper(async (req, _res, next) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  if (token) {
+    const decoded = verifyToken(token);
+    const user = await User.findById(decoded.id).select('-passwordHash');
+    if (user?.isActive) req.user = user;
+  }
+  next();
+});
