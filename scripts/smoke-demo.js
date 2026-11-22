@@ -45,6 +45,14 @@ assert.equal(session.user.isDemo, true);
 // About 60 demo people with v3 shades (ranked catalogue items), placed by ~1 km cells.
 const demoPeople = devUsers.filter((user) => user.role === 'user');
 assert.equal(demoPeople.length, 60, 'Expected sixty demo people (npm run seed:demo)');
+// The admin has no filled shade: profiles come back as previews only (spec §8 gate, Phase 5).
+const gated = await request('/users/' + demoPeople[0].username, { auth: true });
+assert.equal(gated.canViewFull, false);
+assert(!('shades' in gated) && !('socials' in gated), 'the gate hides lists and socials');
+assert(Object.values(gated.topItems).some(Boolean), 'the preview shows #1 items');
+// A demo person with shades sees full lists.
+const adminToken = token;
+token = (await devLogin(demoPeople[0].username)).token;
 let demoShadeCount = 0;
 for (const person of demoPeople) {
   assert(person.location?.localityName, 'Demo person without a locality: @' + person.username);
@@ -58,6 +66,7 @@ for (const person of demoPeople) {
   }
 }
 assert(demoShadeCount >= 100, 'Expected 100+ demo shades, got ' + demoShadeCount);
+token = adminToken;
 const catalogHit = await request('/catalog/search?kind=artist&q=prateek', { auth: true });
 assert(
   catalogHit.some((item) => item.title === 'Prateek Kuhad'),
