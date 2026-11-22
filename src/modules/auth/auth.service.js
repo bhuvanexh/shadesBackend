@@ -129,8 +129,9 @@ export const upgradeGuest = async (guestId, { idToken, confirmSwitch = false }) 
 
 // ── Development only (routes are not registered in production) ───────────────
 
+// The picker lists the hand-made demo people, not the thousands of load-test users (seed:load).
 export const listDevUsers = () =>
-  User.find({ isDemo: true, isActive: true })
+  User.find({ isDemo: true, isActive: true, username: { $not: /^load_\d+$/ } })
     .select('username role avatarId location.localityName')
     .sort({ role: 1, username: 1 })
     .lean();
