@@ -19,6 +19,8 @@ import { invalidatePeople } from '../people/people.service.js';
 import { areConnected, canBump, stateBetween } from '../fistbumps/fistbump.service.js';
 import { viewerCanViewFullProfile } from '../../services/users/permissions.js';
 import { EMAIL_TYPES } from '../../services/email/templates.js';
+import { WEIGHTS } from '../../services/matching/score.js';
+import { shadePopulation } from '../match/match.service.js';
 import { AVATAR_IDS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
 
 // Fields other people may see in lists (connections, "who's going", blocks).
@@ -28,6 +30,10 @@ export const PUBLIC_USER_FIELDS = 'username pronouns avatarId location.localityN
 export const toSelf = (userDoc) => {
   const u = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
   u.hasGoogle = Boolean(u.googleSub);
+  // Guests see how many people tried to fist-bump them, not who (spec §9).
+  u.bumpAttemptCount = u.bumpAttempts?.length || 0;
+  delete u.bumpAttempts;
+  delete u.foundingClaimAt;
   delete u.googleSub;
   delete u.__v;
   return u;
@@ -203,13 +209,22 @@ export const deleteMe = async (userId) => {
 
 // ── Other people ────────────────────────────────────────────────────────────
 
-/** Each filled shade's #1 item (rank 1 of its first non-empty list), for previews. */
-const topItems = (shades) =>
+/**
+ * Each filled shade's #1 item (rank 1 of its first non-empty list), for previews. `fewCount` is set
+ * when only a few people list it (the same rule as the match "Only N people" clause), for the gate hint.
+ */
+const topItems = (shades, population) =>
   Object.fromEntries(
     shades.map((s) => {
       const first = Object.values(s.lists).find((entries) => entries.length);
       const item = first?.[0]?.item;
-      return [s.shade, item ? { title: item.title, kind: item.kind } : null];
+      if (!item) return [s.shade, null];
+      const n = item.userCount ?? null;
+      const few =
+        n !== null &&
+        n <= WEIGHTS.onlyFewMax &&
+        (population[s.shade] || 0) >= WEIGHTS.onlyFewMinPopulation;
+      return [s.shade, { title: item.title, kind: item.kind, ...(few && { fewCount: n }) }];
     }),
   );
 
@@ -250,7 +265,7 @@ export const getPublicProfile = async (username, viewer) => {
     isGuest: user.role === 'guest',
     foundingNumber: user.foundingNumber || null,
     unlockedShades: user.unlockedShades,
-    topItems: topItems(shades),
+    topItems: topItems(shades, await shadePopulation()),
     canViewFull: full,
     isSelf,
     isConnected: connected,
