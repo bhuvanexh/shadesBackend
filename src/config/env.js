@@ -39,8 +39,11 @@ export const mongoUri = process.env.MONGO_URI;
 export const redisUrl = process.env.REDIS_URL;
 export const jwt = {
   secret: process.env.JWT_SECRET,
-  expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // Google users and admins. Guests get a longer token: for them the token IS the account.
+  expiresIn: process.env.JWT_EXPIRES_IN || '30d',
+  guestExpiresIn: process.env.GUEST_JWT_EXPIRES_IN || '365d',
 };
+export const google = { clientId: process.env.GOOGLE_CLIENT_ID };
 export const gemini = { apiKey: process.env.GEMINI_API_KEY };
 export const spotify = {
   clientId: process.env.SPOTIFY_CLIENT_ID,
@@ -48,10 +51,4 @@ export const spotify = {
 };
 export const maptiler = { apiKey: process.env.MAPTILER_API_KEY };
 export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
-export const s3 = {
-  bucket: process.env.S3_BUCKET,
-  region: process.env.S3_REGION,
-  accessKeyId: process.env.S3_ACCESS_KEY_ID,
-  secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
-};
 export const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';

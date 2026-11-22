@@ -2,15 +2,28 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import { mongoUri } from '../../config/env.js';
 import migration001 from './001-location-overhaul.js';
+import migration002 from './002-v3-accounts.js';
 
-// Migration runner. Add new migrations to the array below in numeric order;
-// each is idempotent so re-running is safe. We don't track a `migrations`
-// collection yet — the project is pre-launch and the migrations themselves
-// short-circuit on already-migrated docs.
-const MIGRATIONS = [['001-location-overhaul', migration001]];
+// Migration runner. Add new migrations to the array below in numeric order; each is
+// idempotent so re-running is safe.
+const MIGRATIONS = [
+  ['001-location-overhaul', migration001],
+  ['002-v3-accounts', migration002],
+];
+
+const LOOPBACK = /^mongodb:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//;
 
 const run = async () => {
-  console.log(`Connecting to ${mongoUri.split('@').pop() || mongoUri}…`);
+  const target = mongoUri.split('@').pop() || mongoUri;
+  // .env may point at a shared/remote cluster. Migrations rewrite data, so a remote target
+  // needs an explicit flag.
+  if (!LOOPBACK.test(mongoUri) && !process.argv.includes('--allow-remote')) {
+    throw new Error(
+      `Refusing to migrate a non-local database (${target}). Use "npm run migrate:local", ` +
+        'or pass --allow-remote if you really mean it.',
+    );
+  }
+  console.log(`Connecting to ${target}…`);
   await mongoose.connect(mongoUri);
   console.log('Connected.');
 
@@ -24,6 +37,6 @@ const run = async () => {
 };
 
 run().catch((err) => {
-  console.error('Migration failed:', err);
+  console.error('Migration failed:', err.message || err);
   process.exit(1);
 });

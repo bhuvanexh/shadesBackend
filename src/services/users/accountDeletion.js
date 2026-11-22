@@ -1,0 +1,51 @@
+// Hard delete of everything a user owns (spec §18 rule 6). Shared by DELETE /users/me, the
+// guest → Google "switch account" path and the 90-day guest cleanup job.
+//
+// Kept on purpose: reports *about* this user (they belong to the reporter and to moderation)
+// and events this user created as an admin (they belong to the public calendar).
+import User from '../../models/User.js';
+import UserShade from '../../models/UserShade.js';
+import ConnectionRequest from '../../models/ConnectionRequest.js';
+import Conversation from '../../models/Conversation.js';
+import Message from '../../models/Message.js';
+import BlockList from '../../models/BlockList.js';
+import Report from '../../models/Report.js';
+import Event from '../../models/Event.js';
+
+export const deleteUserCompletely = async (userId) => {
+  const conversations = await Conversation.find({ participants: userId }).select('_id').lean();
+  const conversationIds = conversations.map((c) => c._id);
+
+  await Promise.all([
+    UserShade.deleteMany({ userId }),
+    ConnectionRequest.deleteMany({ $or: [{ fromUserId: userId }, { toUserId: userId }] }),
+    BlockList.deleteMany({ $or: [{ blockerId: userId }, { blockedId: userId }] }),
+    Message.deleteMany({ conversationId: { $in: conversationIds } }),
+    Conversation.deleteMany({ _id: { $in: conversationIds } }),
+    Report.deleteMany({ reporterId: userId }),
+    Event.updateMany({ interested: userId }, { $pull: { interested: userId } }),
+  ]);
+
+  const { deletedCount } = await User.deleteOne({ _id: userId });
+  return deletedCount === 1;
+};
+
+export const GUEST_RETENTION_DAYS = 90;
+
+/** Delete guests inactive for 90 days. Returns how many were removed. */
+export const cleanupInactiveGuests = async ({ now = new Date(), batchSize = 500 } = {}) => {
+  const cutoff = new Date(now.getTime() - GUEST_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  let removed = 0;
+  for (;;) {
+    const stale = await User.find({ role: 'guest', lastActiveAt: { $lt: cutoff } })
+      .select('_id')
+      .limit(batchSize)
+      .lean();
+    if (!stale.length) break;
+    for (const { _id } of stale) {
+      if (await deleteUserCompletely(_id)) removed += 1;
+    }
+    if (stale.length < batchSize) break;
+  }
+  return removed;
+};

@@ -1,21 +1,38 @@
 import { Router } from 'express';
-import multer from 'multer';
 import authenticate from '../../middlewares/auth.js';
 import validate from '../../middlewares/validate.js';
+import rateLimit from '../../middlewares/rateLimit.js';
 import * as ctrl from './user.controller.js';
-import { updateMeSchema, updateLocationSchema } from '../../validation/userSchema.js';
+import {
+  setLocationSchema,
+  updateMeSchema,
+  usernameQuerySchema,
+} from '../../validation/userSchema.js';
 
 const router = Router();
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024 },
+// Public: sign-up checks the name before any account exists.
+const usernameLimiter = rateLimit({
+  keyFn: (req) => `username:${req.ip}`,
+  limit: 60,
+  windowSec: 60,
 });
+router.get(
+  '/username-available',
+  usernameLimiter,
+  validate(usernameQuerySchema, 'query'),
+  ctrl.usernameAvailable,
+);
 
 router.get('/me', authenticate, ctrl.getMe);
 router.patch('/me', authenticate, validate(updateMeSchema), ctrl.updateMe);
-router.patch('/me/location', authenticate, validate(updateLocationSchema), ctrl.updateLocation);
-router.post('/me/avatar', authenticate, upload.single('avatar'), ctrl.uploadAvatar);
+router.put(
+  '/me/location',
+  authenticate,
+  validate(setLocationSchema, 'body', { stripUnknown: false }),
+  ctrl.setLocation,
+);
+router.delete('/me/location', authenticate, ctrl.clearLocation);
 router.delete('/me', authenticate, ctrl.deleteMe);
 router.get('/:username', authenticate, ctrl.getPublicProfile);
 

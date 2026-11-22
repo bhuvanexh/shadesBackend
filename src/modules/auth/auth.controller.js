@@ -2,22 +2,29 @@ import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
 import * as AuthService from './auth.service.js';
 
-export const register = asyncWrapper(async (req, res) => {
-  const result = await AuthService.register(req.body);
-  res.status(201).json(new ApiResponse(201, result, 'Account created'));
+const send = (res, status, data, message) =>
+  res.status(status).json(new ApiResponse(status, data, message));
+
+export const google = asyncWrapper(async (req, res) => {
+  const result = await AuthService.googleSignIn(req.body);
+  if (result.needsProfile) return send(res, 200, result, 'Finish your profile');
+  return send(res, req.body.profile ? 201 : 200, result, 'Signed in');
 });
 
-export const login = asyncWrapper(async (req, res) => {
-  const result = await AuthService.login(req.body);
-  res.status(200).json(new ApiResponse(200, result, 'Logged in'));
-});
+export const guest = asyncWrapper(async (req, res) =>
+  send(res, 201, await AuthService.guestSignUp(req.body), 'Guest account created'),
+);
 
-export const changePassword = asyncWrapper(async (req, res) => {
-  await AuthService.changePassword(req.user._id, req.body);
-  res.status(200).json(new ApiResponse(200, null, 'Password updated'));
-});
+export const upgrade = asyncWrapper(async (req, res) =>
+  send(res, 200, await AuthService.upgradeGuest(req.user._id, req.body), 'Saved with Google'),
+);
 
-export const logout = asyncWrapper(async (req, res) => {
-  await AuthService.logout();
-  res.status(200).json(new ApiResponse(200, null, 'Logged out'));
-});
+export const logout = asyncWrapper(async (_req, res) => send(res, 200, null, 'Logged out'));
+
+export const devUsers = asyncWrapper(async (_req, res) =>
+  send(res, 200, await AuthService.listDevUsers()),
+);
+
+export const devLogin = asyncWrapper(async (req, res) =>
+  send(res, 200, await AuthService.devLogin(req.body), 'Signed in as demo user'),
+);

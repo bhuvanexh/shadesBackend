@@ -9,7 +9,11 @@ await redis.ping();
 console.log('Redis connected');
 
 await import('./src/workers/index.js');
-console.log('Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate');
+const { scheduleGuestCleanup } = await import('./src/queues/guestCleanup.queue.js');
+await scheduleGuestCleanup();
+console.log(
+  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST)',
+);
 
 // One-line diagnostic per credential. Prints length and last 4 chars so you
 // can compare against the dashboard without exposing the full secret in logs.

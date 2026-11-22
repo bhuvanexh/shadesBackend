@@ -1,12 +1,23 @@
 import 'dotenv/config';
 import { createHash } from 'node:crypto';
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import { latLngToCell } from 'h3-js';
 import User from '../src/models/User.js';
 import Event from '../src/models/Event.js';
 import EventType from '../src/models/EventType.js';
 import UserShade from '../src/models/UserShade.js';
-import { computeAllCells } from '../src/services/geo/h3.js';
+import { AVATAR_IDS } from '../src/constants/profile.js';
+import { H3_PERSON_RESOLUTION } from '../src/constants/ncr.js';
+
+// Demo accounts have no password and no Google identity: they are reachable only through the
+// development "log in as demo user" picker (POST /auth/dev-login), which does not exist in
+// production. They are marked isDemo so production code paths exclude them (spec §18 rule 7).
+// Fixture points become ~1 km cells here, as a real device would do on sign-up.
+const demoLocation = ([lng, lat], area) => ({
+  h3Cell: latLngToCell(lat, lng, H3_PERSON_RESOLUTION),
+  localityName: area,
+  updatedAt: new Date(),
+});
 
 // Deliberately ignores MONGO_URI: demo credentials and fixtures belong locally.
 const uri = process.env.MONGO_LOCAL_URI || 'mongodb://127.0.0.1:27017/shades';
@@ -25,9 +36,7 @@ const idFor = (key) =>
       .digest('hex')
       .slice(0, 24),
   );
-const email = 'admin.demo@shades.dev';
 const username = 'shades_demo_admin';
-const password = 'ShadesDemo!2026';
 const adminId = idFor('admin');
 const types = [
   ['Music', 'music', '🎸', '#8b6bff'],
@@ -242,70 +251,64 @@ const demoPeople = [
 
 try {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
-  const collision = await User.findOne({ $or: [{ email }, { username }, { _id: adminId }] });
-  if (
-    collision &&
-    (String(collision._id) !== String(adminId) ||
-      collision.email !== email ||
-      collision.username !== username)
-  ) {
-    throw new Error('Demo admin conflicts with an existing account. No account was changed.');
-  }
-  for (const [index, profile] of demoPeople.entries()) {
-    const profileEmail = 'demo.person.' + String(index + 1).padStart(2, '0') + '@shades.dev';
-    const profileId = idFor('person-' + index);
-    const existing = await User.findOne({
-      $or: [{ email: profileEmail }, { username: profile.username }, { _id: profileId }],
-    });
-    if (
-      existing &&
-      (String(existing._id) !== String(profileId) ||
-        existing.email !== profileEmail ||
-        existing.username !== profile.username)
-    ) {
-      throw new Error(
-        'Demo profile ' +
-          profile.username +
-          ' conflicts with another account. No profiles were changed.',
-      );
+  // Refuse to take over a username that belongs to a non-demo account.
+  const assertFree = async (_id, name) => {
+    const existing = await User.findOne({ $or: [{ username: name }, { _id }] }).lean();
+    if (existing && (String(existing._id) !== String(_id) || existing.username !== name)) {
+      throw new Error('Demo account ' + name + ' conflicts with another account. Nothing changed.');
     }
+  };
+  await assertFree(adminId, username);
+  for (const [index, profile] of demoPeople.entries()) {
+    await assertFree(idFor('person-' + index), profile.username);
   }
+
+  // Fields from the v1/v2 account model, removed if this database predates migration 002.
+  const LEGACY_UNSET = {
+    email: '',
+    passwordHash: '',
+    locationPlaceName: '',
+    h3Cells: '',
+    avatar: '',
+    socialHandles: '',
+    lastSeenAt: '',
+  };
+  const demoAccount = (index, extra) => ({
+    isDemo: true,
+    isActive: true,
+    avatarId: AVATAR_IDS[index % AVATAR_IDS.length],
+    pronouns: null,
+    ageConfirmedAt: new Date('2026-01-01T00:00:00Z'),
+    lastActiveAt: new Date(),
+    ...extra,
+  });
+
   await User.findOneAndUpdate(
     { _id: adminId },
     {
-      $set: {
-        email,
+      $set: demoAccount(23, {
         username,
-        passwordHash: await bcrypt.hash(password, 10),
         role: 'admin',
-        isActive: true,
-        location: { type: 'Point', coordinates: [77.219, 28.6325] },
-        locationPlaceName: 'Connaught Place, New Delhi (demo)',
-        h3Cells: computeAllCells(28.6325, 77.219),
-      },
+        location: demoLocation([77.219, 28.6325], 'Connaught Place'),
+      }),
+      $unset: LEGACY_UNSET,
     },
     { upsert: true, runValidators: true },
   );
 
-  const demoPasswordHash = await bcrypt.hash('ShadesPeopleDemo!2026', 10);
   for (const [index, profile] of demoPeople.entries()) {
     const profileId = idFor('person-' + index);
-    const profileEmail = 'demo.person.' + String(index + 1).padStart(2, '0') + '@shades.dev';
-    const [lng, lat] = profile.point;
     await User.findOneAndUpdate(
       { _id: profileId },
       {
-        $set: {
-          email: profileEmail,
+        $set: demoAccount(index, {
           username: profile.username,
-          passwordHash: demoPasswordHash,
           role: 'user',
-          isActive: true,
-          location: { type: 'Point', coordinates: [lng, lat] },
-          locationPlaceName: profile.area + ', Delhi NCR (demo)',
-          h3Cells: computeAllCells(lat, lng),
+          pronouns: ['she/her', 'he/him', 'they/them', null][index % 4],
+          location: demoLocation(profile.point, profile.area),
           unlockedShades: Object.keys(profile.shades),
-        },
+        }),
+        $unset: LEGACY_UNSET,
       },
       { upsert: true, runValidators: true },
     );
@@ -416,7 +419,10 @@ try {
       ' filled shades.',
   );
   console.log('Date (IST): ' + new Date(now + istOffset).toISOString().slice(0, 10));
-  console.log('Admin email: ' + email + '\nPassword: ' + password);
+  console.log(
+    'Sign in with "Log in as demo user" on the sign-in sheet (development only). Admin: @' +
+      username,
+  );
   console.log('Rerun npm run seed:demo on another day to refresh the same demo events.');
 } catch (error) {
   console.error('Demo seed failed: ' + error.message);

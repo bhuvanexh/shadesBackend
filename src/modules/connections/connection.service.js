@@ -62,8 +62,16 @@ const listFor = async (userId, key) => {
   const filter = { [key]: userId, status: CONNECTION_STATUS.PENDING };
   return ConnectionRequest.find(filter)
     .sort({ createdAt: -1 })
-    .populate({ path: 'fromUserId', select: 'username locationPlaceName avatar', model: User })
-    .populate({ path: 'toUserId', select: 'username locationPlaceName avatar', model: User })
+    .populate({
+      path: 'fromUserId',
+      select: 'username pronouns avatarId location.localityName',
+      model: User,
+    })
+    .populate({
+      path: 'toUserId',
+      select: 'username pronouns avatarId location.localityName',
+      model: User,
+    })
     .lean();
 };
 

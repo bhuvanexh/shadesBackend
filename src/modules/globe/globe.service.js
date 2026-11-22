@@ -83,6 +83,8 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
   // abstraction (PRODUCT §2.3, §8.4).
   const isDeepResolution = resolution >= 7;
 
+  // v1 clustering read precomputed h3Cells, which v3 no longer stores, so this returns no
+  // clusters until Phase 4 replaces the people globe (DECISIONS.md, Phase 1).
   const cellKey = `h3Cells.res${resolution}`;
   const pipeline = [{ $match: { shade, embedding: { $ne: null } } }];
   if (blockedIds.length) {
@@ -153,22 +155,21 @@ export const getUserShadeAtPoint = async (userId, shade, requesterId) => {
   }
 
   const user = await User.findOne({ _id: userId, isActive: true })
-    .select('username locationPlaceName location avatar')
+    .select('username pronouns avatarId location.localityName')
     .lean();
   if (!user) throw new ApiError(404, 'User not found');
 
   const shadeDoc = await UserShade.findOne({ userId, shade }).select('-embedding').lean();
   if (!shadeDoc) throw new ApiError(404, 'Shade not filled');
 
-  // Coordinates + place name are public after the location overhaul — the
-  // user controls precision via where they drop the pin. See PRODUCT.md §8.4.
+  // v3: people are never pinpointed; only the locality name is returned (spec §4.5).
   return {
     user: {
       _id: user._id,
       username: user.username,
-      locationPlaceName: user.locationPlaceName,
-      location: user.location,
-      avatar: user.avatar,
+      pronouns: user.pronouns,
+      avatarId: user.avatarId,
+      localityName: user.location?.localityName || null,
     },
     shade: {
       shade: shadeDoc.shade,

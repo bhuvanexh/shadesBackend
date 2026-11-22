@@ -9,6 +9,8 @@ const errorHandler = (err, req, res, next) => {
     statusCode,
     message,
     errors: err.errors || [],
+    ...(err.isOperational && err.code && { code: err.code }),
+    ...(err.isOperational && err.details && { details: err.details }),
     ...(nodeEnv === 'development' && { stack: err.stack }),
   });
 };

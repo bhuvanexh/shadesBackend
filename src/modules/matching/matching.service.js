@@ -76,7 +76,7 @@ export const runMatch = async (userId, shadeId) => {
   const top = scored.slice(0, 10);
 
   const users = await User.find({ _id: { $in: top.map((t) => t.userId) }, isActive: true })
-    .select('username locationPlaceName avatar')
+    .select('username pronouns avatarId location.localityName')
     .lean();
   const userMap = new Map(users.map((u) => [String(u._id), u]));
 

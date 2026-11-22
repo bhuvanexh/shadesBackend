@@ -29,7 +29,11 @@ export const unblockUser = async (blockerId, blockedId) => {
 export const listBlocked = (blockerId) =>
   BlockList.find({ blockerId })
     .sort({ createdAt: -1 })
-    .populate({ path: 'blockedId', select: 'username locationPlaceName avatar', model: User })
+    .populate({
+      path: 'blockedId',
+      select: 'username pronouns avatarId location.localityName',
+      model: User,
+    })
     .lean();
 
 export const fileReport = async (reporterId, { targetType, targetId, reason }) => {

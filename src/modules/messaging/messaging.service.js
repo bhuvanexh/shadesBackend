@@ -29,7 +29,11 @@ const isBlockedEitherWay = async (a, b) => {
 export const listConversations = async (userId) => {
   const convos = await Conversation.find({ participants: userId })
     .sort({ lastMessageAt: -1, updatedAt: -1 })
-    .populate({ path: 'participants', select: 'username locationPlaceName avatar', model: User })
+    .populate({
+      path: 'participants',
+      select: 'username pronouns avatarId location.localityName',
+      model: User,
+    })
     .lean();
 
   const enriched = await Promise.all(

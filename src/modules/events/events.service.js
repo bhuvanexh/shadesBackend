@@ -76,7 +76,7 @@ export const listInterested = async (id, viewerId) => {
     String(row.blockerId) === String(viewerId) ? row.blockedId : row.blockerId,
   );
   return User.find({ _id: { $in: event.interested, $nin: blockedIds }, isActive: true })
-    .select('username avatar locationPlaceName')
+    .select('username pronouns avatarId location.localityName')
     .lean();
 };
 

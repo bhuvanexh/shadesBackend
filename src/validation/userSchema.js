@@ -1,31 +1,24 @@
 import Joi from 'joi';
+import { SOCIAL_KEYS } from '../constants/profile.js';
 
-// Per-platform handle validators. The leading `@` is stripped server-side via
-// normalizeSocialHandles BEFORE this schema runs (validate middleware sees the
-// raw body, but the service re-normalises before save — we keep these patterns
-// permissive of the bare-slug shape that the normaliser produces).
-const handle = (pattern) => Joi.string().trim().pattern(pattern).allow('').max(120);
-
-const handles = {
-  instagram: handle(/^[a-zA-Z0-9_.-]{1,30}$/),
-  twitter: handle(/^[a-zA-Z0-9_.-]{1,30}$/),
-  discord: handle(/^[a-z0-9_.]{2,32}$/),
-  linkedin: handle(/^[a-zA-Z0-9-]{3,100}$/),
-  snapchat: handle(/^[a-zA-Z0-9_.-]{1,30}$/),
-  github: handle(/^[a-zA-Z0-9-]{1,40}$/),
-  website: Joi.string()
-    .trim()
-    .uri({ scheme: ['http', 'https'] })
-    .max(200)
-    .allow(''),
-};
+// Shape checks only. The real rules (username, pronouns, socials) live in
+// services/users/profileRules.js so sign-up and PATCH /users/me share them.
 
 export const updateMeSchema = Joi.object({
-  socialHandles: Joi.object(handles).optional(),
+  username: Joi.string().max(40),
+  pronouns: Joi.string().allow('', null).max(40),
+  avatarId: Joi.string().max(10),
+  socials: Joi.object(
+    Object.fromEntries(SOCIAL_KEYS.map((key) => [key, Joi.string().allow('', null).max(300)])),
+  ),
 }).min(1);
 
-export const updateLocationSchema = Joi.object({
-  lng: Joi.number().min(-180).max(180).required(),
-  lat: Joi.number().min(-90).max(90).required(),
-  placeName: Joi.string().trim().max(300).optional().allow(''),
+// ONLY a cell id. Unknown keys are rejected (not stripped), so a client that sends
+// lat/lng gets a 400 instead of the server quietly accepting coordinates (spec §4.5).
+export const setLocationSchema = Joi.object({
+  h3Cell: Joi.string().hex().length(15).required(),
+}).unknown(false);
+
+export const usernameQuerySchema = Joi.object({
+  u: Joi.string().allow('').max(40).required(),
 });

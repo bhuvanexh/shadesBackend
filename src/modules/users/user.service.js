@@ -1,40 +1,33 @@
-import crypto from 'crypto';
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import User from '../../models/User.js';
 import UserShade from '../../models/UserShade.js';
 import ConnectionRequest from '../../models/ConnectionRequest.js';
-import Conversation from '../../models/Conversation.js';
-import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
 import { reverseGeocode } from '../../services/geo/geocoding.js';
-import { computeAllCells } from '../../services/geo/h3.js';
-import { normalizeSocialHandles } from '../../utils/socialHandle.js';
-import { s3 as s3Config } from '../../config/env.js';
+import {
+  isCellInsideNcr,
+  isPersonCell,
+  localityNameForCell,
+} from '../../services/geo/personCell.js';
+import {
+  checkPronouns,
+  checkSocials,
+  checkUsername,
+  normalizeUsername,
+} from '../../services/users/profileRules.js';
+import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
+import { AVATAR_IDS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
 import { CONNECTION_STATUS } from '../../constants/statuses.js';
 
-const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+// Fields other people may see in lists (connections, "who's going", blocks).
+export const PUBLIC_USER_FIELDS = 'username pronouns avatarId location.localityName';
 
-let s3Client = null;
-const getS3 = () => {
-  if (s3Client) return s3Client;
-  if (!s3Config.bucket || !s3Config.region) {
-    throw new ApiError(503, 'Avatar uploads are not configured');
-  }
-  s3Client = new S3Client({
-    region: s3Config.region,
-    credentials:
-      s3Config.accessKeyId && s3Config.secretAccessKey
-        ? { accessKeyId: s3Config.accessKeyId, secretAccessKey: s3Config.secretAccessKey }
-        : undefined,
-  });
-  return s3Client;
-};
-
-const sanitize = (userDoc) => {
+/** The signed-in user's own view of their account. Email only ever appears here. */
+export const toSelf = (userDoc) => {
   const u = userDoc.toObject ? userDoc.toObject() : { ...userDoc };
-  delete u.passwordHash;
+  u.hasGoogle = Boolean(u.googleSub);
+  delete u.googleSub;
+  delete u.__v;
   return u;
 };
 
@@ -51,62 +44,170 @@ const areConnected = async (userIdA, userIdB) => {
   return !!req;
 };
 
+// ── Username ────────────────────────────────────────────────────────────────
+
+/** → { available, username, reason? }. Rules first, then uniqueness. */
+export const checkUsernameAvailability = async (raw, { excludeUserId } = {}) => {
+  const rule = checkUsername(raw);
+  if (!rule.ok) return { available: false, username: normalizeUsername(raw), reason: rule.reason };
+  const taken = await User.exists({
+    username: rule.username,
+    ...(excludeUserId && { _id: { $ne: excludeUserId } }),
+  });
+  return taken
+    ? { available: false, username: rule.username, reason: 'That username is taken.' }
+    : { available: true, username: rule.username };
+};
+
+const requireAvailableUsername = async (raw, opts) => {
+  const result = await checkUsernameAvailability(raw, opts);
+  if (!result.available) throw new ApiError(409, result.reason, [], 'USERNAME_UNAVAILABLE');
+  return result.username;
+};
+
+// ── Location ────────────────────────────────────────────────────────────────
+
+/** Validate a resolution-7 cell inside NCR and name it. Never sees coordinates. */
+export const resolveLocation = async (h3Cell) => {
+  if (!isPersonCell(h3Cell)) {
+    throw new ApiError(400, 'Location must be a valid ~1 km area', [], 'INVALID_CELL');
+  }
+  if (!isCellInsideNcr(h3Cell)) {
+    throw new ApiError(422, 'Shades is Delhi NCR only for now', [], 'OUTSIDE_NCR');
+  }
+  return {
+    h3Cell,
+    localityName: await localityNameForCell(h3Cell, reverseGeocode),
+    updatedAt: new Date(),
+  };
+};
+
+// ── Profile input shared by guest and Google sign-up ──────────────────────
+
+/**
+ * Validates a complete new-account profile and returns the fields to store.
+ * input: { username, pronouns?, avatarId, h3Cell?, ageConfirmed: true }
+ */
+export const prepareNewProfile = async (input = {}) => {
+  if (input.ageConfirmed !== true) {
+    throw new ApiError(400, 'Please confirm you are 18 or older', [], 'AGE_NOT_CONFIRMED');
+  }
+  if (!AVATAR_IDS.includes(input.avatarId)) {
+    throw new ApiError(400, 'Pick one of the avatars', [], 'INVALID_AVATAR');
+  }
+  const pronouns = checkPronouns(input.pronouns);
+  if (!pronouns.ok) throw new ApiError(400, pronouns.reason, [], 'INVALID_PRONOUNS');
+  const username = await requireAvailableUsername(input.username);
+  const fields = {
+    username,
+    pronouns: pronouns.pronouns,
+    avatarId: input.avatarId,
+    ageConfirmedAt: new Date(),
+    lastActiveAt: new Date(),
+  };
+  if (input.h3Cell) fields.location = await resolveLocation(input.h3Cell);
+  return fields;
+};
+
+// ── Me ──────────────────────────────────────────────────────────────────────
+
 export const getMe = async (userId) => {
-  const user = await User.findById(userId);
+  const user = await User.findById(userId).select('+email');
   if (!user) throw new ApiError(404, 'User not found');
-  return sanitize(user);
+  return toSelf(user);
 };
 
 export const updateMe = async (userId, patch) => {
-  const allowed = {};
-  if (patch.socialHandles) {
-    // normalizeSocialHandles strips leading @ on non-website fields. Per-field
-    // regex validation is enforced by Mongoose validators on save.
-    allowed.socialHandles = normalizeSocialHandles(patch.socialHandles);
-  }
-  const user = await User.findByIdAndUpdate(
-    userId,
-    { $set: allowed },
-    {
-      new: true,
-      runValidators: true,
-    },
-  );
+  const user = await User.findById(userId).select('+email');
   if (!user) throw new ApiError(404, 'User not found');
-  return sanitize(user);
+  const $set = {};
+
+  if (patch.username !== undefined && normalizeUsername(patch.username) !== user.username) {
+    const cooldownMs = USERNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+    if (user.usernameChangedAt && Date.now() - user.usernameChangedAt.getTime() < cooldownMs) {
+      const next = new Date(user.usernameChangedAt.getTime() + cooldownMs);
+      throw new ApiError(
+        429,
+        `You can change your username again on ${next.toDateString()}`,
+        [],
+        'USERNAME_COOLDOWN',
+        { nextChangeAt: next.toISOString() },
+      );
+    }
+    $set.username = await requireAvailableUsername(patch.username, { excludeUserId: userId });
+    $set.usernameChangedAt = new Date();
+  }
+  if (patch.pronouns !== undefined) {
+    const pronouns = checkPronouns(patch.pronouns);
+    if (!pronouns.ok) throw new ApiError(400, pronouns.reason, [], 'INVALID_PRONOUNS');
+    $set.pronouns = pronouns.pronouns;
+  }
+  if (patch.avatarId !== undefined) {
+    if (!AVATAR_IDS.includes(patch.avatarId)) {
+      throw new ApiError(400, 'Pick one of the avatars', [], 'INVALID_AVATAR');
+    }
+    $set.avatarId = patch.avatarId;
+  }
+  if (patch.socials !== undefined) {
+    const socials = checkSocials(patch.socials);
+    if (!socials.ok) {
+      throw new ApiError(
+        400,
+        'Some socials need fixing',
+        Object.values(socials.errors),
+        'INVALID_SOCIALS',
+        {
+          fields: socials.errors,
+        },
+      );
+    }
+    for (const [key, value] of Object.entries(socials.socials)) $set[`socials.${key}`] = value;
+  }
+
+  if (!Object.keys($set).length) return toSelf(user);
+  try {
+    const updated = await User.findByIdAndUpdate(
+      userId,
+      { $set },
+      { new: true, runValidators: true },
+    ).select('+email');
+    return toSelf(updated);
+  } catch (err) {
+    if (err.code === 11000)
+      throw new ApiError(409, 'That username is taken.', [], 'USERNAME_UNAVAILABLE');
+    throw err;
+  }
 };
 
-export const updateLocation = async (userId, { lng, lat, placeName }) => {
-  // Same fallback as register — accept either a client-resolved name or do
-  // the reverse lookup server-side.
-  let resolvedName = (placeName || '').trim();
-  if (!resolvedName) {
-    const reverse = await reverseGeocode(lng, lat);
-    resolvedName = reverse?.placeName || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
-  }
+export const setLocation = async (userId, { h3Cell }) => {
+  const location = await resolveLocation(h3Cell);
+  const user = await User.findByIdAndUpdate(userId, { $set: { location } }, { new: true }).select(
+    '+email',
+  );
+  if (!user) throw new ApiError(404, 'User not found');
+  return toSelf(user);
+};
 
-  const h3Cells = computeAllCells(lat, lng);
+export const clearLocation = async (userId) => {
   const user = await User.findByIdAndUpdate(
     userId,
-    {
-      $set: {
-        location: { type: 'Point', coordinates: [lng, lat] },
-        locationPlaceName: resolvedName,
-        h3Cells,
-      },
-    },
+    { $unset: { location: 1 } },
     { new: true },
-  );
+  ).select('+email');
   if (!user) throw new ApiError(404, 'User not found');
-  return sanitize(user);
+  return toSelf(user);
 };
 
-// Public profile. After the location overhaul, the user IS the source of
-// truth for what precision they're sharing — they explicitly picked the pin —
-// so coordinates + place name are returned to all viewers. Social handles
-// remain gated: only self or accepted connections see them.
+export const deleteMe = async (userId) => {
+  await deleteUserCompletely(userId);
+};
+
+// ── Other people ────────────────────────────────────────────────────────────
+
+// Socials are visible only to self and accepted connections (spec §18 rule 2).
+// Phase 5 replaces this with the fist-bump rules and the full-profile gate.
 export const getPublicProfile = async (username, requesterId) => {
-  const user = await User.findOne({ username, isActive: true });
+  const user = await User.findOne({ username: normalizeUsername(username), isActive: true }).lean();
   if (!user) throw new ApiError(404, 'User not found');
 
   if (requesterId && String(requesterId) !== String(user._id)) {
@@ -120,17 +221,16 @@ export const getPublicProfile = async (username, requesterId) => {
   }
 
   const shades = await UserShade.find({ userId: user._id }).select('-embedding').lean();
-
-  const isSelf = requesterId && String(requesterId) === String(user._id);
+  const isSelf = Boolean(requesterId) && String(requesterId) === String(user._id);
   const connected = !isSelf && (await areConnected(requesterId, user._id));
-  const canSeePrivate = isSelf || connected;
 
   const profile = {
     _id: user._id,
     username: user.username,
-    locationPlaceName: user.locationPlaceName,
-    location: user.location,
-    avatar: user.avatar,
+    pronouns: user.pronouns,
+    avatarId: user.avatarId,
+    localityName: user.location?.localityName || null,
+    isGuest: user.role === 'guest',
     unlockedShades: user.unlockedShades,
     shades: shades.map((s) => ({
       shade: s.shade,
@@ -142,68 +242,6 @@ export const getPublicProfile = async (username, requesterId) => {
     isConnected: connected,
     isSelf,
   };
-
-  if (canSeePrivate) {
-    profile.socialHandles = user.socialHandles;
-    if (isSelf) profile.email = user.email;
-  }
-
+  if (isSelf || connected) profile.socials = user.socials;
   return profile;
-};
-
-export const uploadAvatar = async (userId, file) => {
-  if (!file) throw new ApiError(400, 'No file provided');
-  if (!ALLOWED_MIME.has(file.mimetype)) {
-    throw new ApiError(400, 'Avatar must be JPEG, PNG, or WebP');
-  }
-  if (file.size > MAX_AVATAR_BYTES) {
-    throw new ApiError(400, 'Avatar must be 2MB or smaller');
-  }
-
-  const client = getS3();
-  const ext = file.mimetype.split('/')[1];
-  const key = `avatars/${userId}/${crypto.randomUUID()}.${ext}`;
-
-  await client.send(
-    new PutObjectCommand({
-      Bucket: s3Config.bucket,
-      Key: key,
-      Body: file.buffer,
-      ContentType: file.mimetype,
-    }),
-  );
-
-  const url = `https://${s3Config.bucket}.s3.${s3Config.region}.amazonaws.com/${key}`;
-
-  const user = await User.findById(userId);
-  if (!user) throw new ApiError(404, 'User not found');
-
-  const oldKey = user.avatar?.key;
-  user.avatar = { url, key };
-  await user.save();
-
-  if (oldKey && oldKey !== key) {
-    try {
-      await client.send(new DeleteObjectCommand({ Bucket: s3Config.bucket, Key: oldKey }));
-    } catch (_) {
-      // best-effort cleanup
-    }
-  }
-
-  return sanitize(user);
-};
-
-export const deleteMe = async (userId) => {
-  const conversations = await Conversation.find({ participants: userId }).select('_id').lean();
-  const conversationIds = conversations.map((c) => c._id);
-
-  await Promise.all([
-    UserShade.deleteMany({ userId }),
-    ConnectionRequest.deleteMany({ $or: [{ fromUserId: userId }, { toUserId: userId }] }),
-    BlockList.deleteMany({ $or: [{ blockerId: userId }, { blockedId: userId }] }),
-    Message.deleteMany({ conversationId: { $in: conversationIds } }),
-    Conversation.deleteMany({ _id: { $in: conversationIds } }),
-  ]);
-
-  await User.deleteOne({ _id: userId });
 };

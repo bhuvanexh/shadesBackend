@@ -1,97 +1,133 @@
-import bcrypt from 'bcryptjs';
+// v3 auth (spec §4.1–4.3): Google sign-in and guest accounts. No passwords.
+// Accounts are created only once the profile sheet is complete (DECISIONS.md, Phase 1), so
+// there are no half-made users.
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
 import { signToken } from '../../utils/jwt.js';
-import { reverseGeocode } from '../../services/geo/geocoding.js';
-import { computeAllCells } from '../../services/geo/h3.js';
+import { verifyGoogleIdToken } from '../../services/auth/google.js';
+import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
+import { prepareNewProfile, toSelf } from '../users/user.service.js';
 
-const BCRYPT_ROUNDS = 10;
+export const issueSession = (user) => ({
+  user: toSelf(user),
+  token: signToken({ id: String(user._id) }, { guest: user.role === 'guest' }),
+});
 
-const sanitize = (userDoc) => {
-  const u = userDoc.toObject ? userDoc.toObject() : userDoc;
-  delete u.passwordHash;
-  return u;
-};
-
-// Resolve the place name. The frontend's LocationPicker calls
-// /api/v1/geo/reverse on every pin drop and POSTs the resolved name with the
-// registration — server-side reverse is the fallback for clients that don't,
-// or for the rare case where the client request beat the reverse-geocode race.
-const resolvePlaceName = async (lng, lat, placeNameFromClient) => {
-  if (placeNameFromClient && placeNameFromClient.trim()) return placeNameFromClient.trim();
-  const reverse = await reverseGeocode(lng, lat);
-  return reverse?.placeName || `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
-};
-
-export const register = async (payload) => {
-  const { email, password, username, location } = payload;
-  const { lng, lat, placeName } = location;
-
-  const existing = await User.findOne({ $or: [{ email }, { username }] }).lean();
-  if (existing) {
-    if (existing.email === email) throw new ApiError(409, 'Email already in use');
-    throw new ApiError(409, 'Username already taken');
-  }
-
-  const locationPlaceName = await resolvePlaceName(lng, lat, placeName);
-  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-  const h3Cells = computeAllCells(lat, lng);
-
-  let user;
+const createUser = async (fields) => {
   try {
-    user = await User.create({
-      email,
-      username,
-      passwordHash,
-      location: { type: 'Point', coordinates: [lng, lat] },
-      locationPlaceName,
-      h3Cells,
-    });
+    const user = await User.create(fields);
+    return User.findById(user._id).select('+email');
   } catch (err) {
     if (err.code === 11000) {
-      const field = Object.keys(err.keyPattern || {})[0] || 'field';
-      throw new ApiError(409, `${field} already in use`);
+      const field = Object.keys(err.keyPattern || {})[0];
+      if (field === 'googleSub') {
+        throw new ApiError(
+          409,
+          'This Google account already has a Shades dot. Sign in instead.',
+          [],
+          'GOOGLE_ACCOUNT_EXISTS',
+        );
+      }
+      throw new ApiError(409, 'That username is taken.', [], 'USERNAME_UNAVAILABLE');
     }
     throw err;
   }
-
-  const token = signToken({ id: user._id.toString() });
-  return { user: sanitize(user), token };
 };
 
-export const login = async ({ email, password }) => {
-  const user = await User.findOne({ email });
-  if (!user) throw new ApiError(401, 'Invalid credentials');
-  if (!user.isActive) throw new ApiError(401, 'Account disabled');
-
-  const ok = await bcrypt.compare(password, user.passwordHash);
-  if (!ok) throw new ApiError(401, 'Invalid credentials');
-
-  // Use updateOne instead of user.save() to avoid running full-document
-  // validation. save() re-validates every required field on the document,
-  // which fails for users created before locationPlaceName became required.
-  // Stamping lastSeenAt has nothing to do with the rest of the schema.
+const touch = async (user) => {
   const now = new Date();
-  await User.updateOne({ _id: user._id }, { $set: { lastSeenAt: now } });
-  user.lastSeenAt = now; // keep the in-memory doc in sync for sanitize()
-
-  const token = signToken({ id: user._id.toString() });
-  return { user: sanitize(user), token };
+  await User.updateOne({ _id: user._id }, { $set: { lastActiveAt: now } });
+  user.lastActiveAt = now;
+  return user;
 };
 
-export const changePassword = async (userId, { oldPassword, newPassword }) => {
-  const user = await User.findById(userId);
-  if (!user) throw new ApiError(404, 'User not found');
-
-  const ok = await bcrypt.compare(oldPassword, user.passwordHash);
-  if (!ok) throw new ApiError(401, 'Old password is incorrect');
-
-  const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-  // updateOne avoids full-document validation (same reason as login above).
-  await User.updateOne({ _id: userId }, { $set: { passwordHash: newHash } });
+/**
+ * Existing Google user → session. New Google user without a profile → { needsProfile: true }
+ * (the client runs the profile sheet and calls again with `profile`).
+ */
+export const googleSignIn = async ({ idToken, profile }) => {
+  const { sub, email } = await verifyGoogleIdToken(idToken);
+  const existing = await User.findOne({ googleSub: sub }).select('+email');
+  if (existing) {
+    if (!existing.isActive)
+      throw new ApiError(403, 'This account is disabled', [], 'ACCOUNT_DISABLED');
+    return issueSession(await touch(existing));
+  }
+  if (!profile) return { needsProfile: true };
+  const fields = await prepareNewProfile(profile);
+  const user = await createUser({ ...fields, role: 'user', googleSub: sub, email });
+  return issueSession(user);
 };
 
-export const logout = async () => {
-  // Stateless v1 — frontend discards the token.
-  return { ok: true };
+export const guestSignUp = async ({ profile }) => {
+  const fields = await prepareNewProfile(profile);
+  return issueSession(await createUser({ ...fields, role: 'guest' }));
+};
+
+/**
+ * Guest → Google (spec §4.2). Links Google to the same user so everything is kept.
+ * If that Google account already has a user: 409 GOOGLE_ACCOUNT_EXISTS, unless the client
+ * confirms the switch, in which case the guest is deleted and the existing user signs in.
+ */
+export const upgradeGuest = async (guestId, { idToken, confirmSwitch = false }) => {
+  const guest = await User.findById(guestId);
+  if (!guest) throw new ApiError(404, 'User not found');
+  if (guest.role !== 'guest') {
+    throw new ApiError(400, 'This account is already saved with Google', [], 'ALREADY_GOOGLE');
+  }
+  const { sub, email } = await verifyGoogleIdToken(idToken);
+
+  const existing = await User.findOne({ googleSub: sub }).select('+email');
+  if (existing) {
+    if (!confirmSwitch) {
+      throw new ApiError(
+        409,
+        `That Google account already has a dot (@${existing.username}).`,
+        [],
+        'GOOGLE_ACCOUNT_EXISTS',
+        { username: existing.username },
+      );
+    }
+    if (!existing.isActive)
+      throw new ApiError(403, 'This account is disabled', [], 'ACCOUNT_DISABLED');
+    await deleteUserCompletely(guest._id);
+    return { ...issueSession(await touch(existing)), switched: true };
+  }
+
+  let linked;
+  try {
+    // Conditional on still being a guest, so two racing upgrades can't both succeed.
+    linked = await User.findOneAndUpdate(
+      { _id: guest._id, role: 'guest' },
+      { $set: { role: 'user', googleSub: sub, email, lastActiveAt: new Date() } },
+      { new: true },
+    ).select('+email');
+  } catch (err) {
+    if (err.code === 11000) {
+      throw new ApiError(
+        409,
+        'That Google account was just linked to another dot.',
+        [],
+        'GOOGLE_ACCOUNT_EXISTS',
+      );
+    }
+    throw err;
+  }
+  if (!linked)
+    throw new ApiError(409, 'This account is already saved with Google', [], 'ALREADY_GOOGLE');
+  return { ...issueSession(linked), switched: false };
+};
+
+// ── Development only (routes are not registered in production) ───────────────
+
+export const listDevUsers = () =>
+  User.find({ isDemo: true, isActive: true })
+    .select('username role avatarId location.localityName')
+    .sort({ role: 1, username: 1 })
+    .lean();
+
+export const devLogin = async ({ userId }) => {
+  const user = await User.findOne({ _id: userId, isDemo: true, isActive: true }).select('+email');
+  if (!user) throw new ApiError(404, 'Demo user not found');
+  return issueSession(await touch(user));
 };
