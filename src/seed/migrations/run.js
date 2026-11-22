@@ -7,9 +7,7 @@ import migration001 from './001-location-overhaul.js';
 // each is idempotent so re-running is safe. We don't track a `migrations`
 // collection yet — the project is pre-launch and the migrations themselves
 // short-circuit on already-migrated docs.
-const MIGRATIONS = [
-  ['001-location-overhaul', migration001],
-];
+const MIGRATIONS = [['001-location-overhaul', migration001]];
 
 const run = async () => {
   console.log(`Connecting to ${mongoUri.split('@').pop() || mongoUri}…`);

@@ -1,6 +1,4 @@
-const requiredEnvVars = [
-  'MONGO_URI', 'REDIS_URL', 'JWT_SECRET',
-];
+const requiredEnvVars = ['MONGO_URI', 'REDIS_URL', 'JWT_SECRET'];
 
 requiredEnvVars.forEach((key) => {
   if (!process.env[key]) {
@@ -20,12 +18,11 @@ const PLACEHOLDER_SECRETS = new Set([
 const MIN_JWT_SECRET_LENGTH = 32;
 
 const validateJwtSecret = (secret) => {
-  const hint = 'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"';
+  const hint =
+    "Generate one with: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"";
 
   if (PLACEHOLDER_SECRETS.has(secret.trim().toLowerCase())) {
-    throw new Error(
-      `JWT_SECRET is still the placeholder value from .env.example. ${hint}`,
-    );
+    throw new Error(`JWT_SECRET is still the placeholder value from .env.example. ${hint}`);
   }
   if (secret.length < MIN_JWT_SECRET_LENGTH) {
     throw new Error(

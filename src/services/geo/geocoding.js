@@ -6,8 +6,8 @@ import { maptiler } from '../../config/env.js';
 // limited by the OSM public server and required a User-Agent header. MapTiler's
 // free tier covers 100K geocoding requests/month with no credit card.
 
-const FORWARD_TTL_SEC = 24 * 60 * 60;        // 1 day
-const REVERSE_TTL_SEC = 30 * 24 * 60 * 60;   // 30 days
+const FORWARD_TTL_SEC = 24 * 60 * 60; // 1 day
+const REVERSE_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 
 const BASE = 'https://api.maptiler.com/geocoding';
 

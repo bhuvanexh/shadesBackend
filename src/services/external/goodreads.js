@@ -33,12 +33,17 @@ export const fetchUserShelf = async (goodreadsUserId, shelf = 'read') => {
     return items;
   } catch (err) {
     // Goodreads RSS is marked beta in PRODUCT.md §6.3 — graceful failure is the default.
-    throw new Error("Couldn't fetch your Goodreads feed — Goodreads's public RSS is unreliable. Please fill manually.");
+    throw new Error(
+      "Couldn't fetch your Goodreads feed — Goodreads's public RSS is unreliable. Please fill manually.",
+    );
   }
 };
 
 export const extractTopBooks = (items, limit = 10) =>
-  items.slice(0, limit).map((i) => i.title).filter(Boolean);
+  items
+    .slice(0, limit)
+    .map((i) => i.title)
+    .filter(Boolean);
 
 export const extractTopAuthors = (items, limit = 10) => {
   const counts = {};

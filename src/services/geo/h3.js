@@ -52,13 +52,15 @@ export const cellsInBoundingBox = (bbox, resolution) => {
     return [];
   }
 
-  const polygon = [[
-    [minLat, minLng],
-    [minLat, maxLng],
-    [maxLat, maxLng],
-    [maxLat, minLng],
-    [minLat, minLng],
-  ]];
+  const polygon = [
+    [
+      [minLat, minLng],
+      [minLat, maxLng],
+      [maxLat, maxLng],
+      [maxLat, minLng],
+      [minLat, minLng],
+    ],
+  ];
 
   try {
     return polygonToCells(polygon, resolution);

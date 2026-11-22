@@ -37,13 +37,15 @@ const migrateOne = (doc) => {
   if (doc.locationVisibleToAll !== undefined) $unset.locationVisibleToAll = '';
 
   const oldSocial = doc.socialLinks || {};
-  const hasOldSocial = oldSocial.instagram || oldSocial.twitter || oldSocial.website || oldSocial.other;
+  const hasOldSocial =
+    oldSocial.instagram || oldSocial.twitter || oldSocial.website || oldSocial.other;
   if (hasOldSocial && !doc.socialHandles) {
     $set.socialHandles = {
       instagram: extractHandleFromUrl(oldSocial.instagram, 'instagram\\.com'),
-      twitter:   extractHandleFromUrl(oldSocial.twitter, 'twitter\\.com')
-                  || extractHandleFromUrl(oldSocial.twitter, 'x\\.com'),
-      website:   oldSocial.website || '',
+      twitter:
+        extractHandleFromUrl(oldSocial.twitter, 'twitter\\.com') ||
+        extractHandleFromUrl(oldSocial.twitter, 'x\\.com'),
+      website: oldSocial.website || '',
     };
   }
   if (doc.socialLinks !== undefined) $unset.socialLinks = '';
@@ -69,7 +71,10 @@ export default async function migrate() {
   let skipped = 0;
   for await (const doc of cursor) {
     const ops = migrateOne(doc);
-    if (!Object.keys(ops).length) { skipped++; continue; }
+    if (!Object.keys(ops).length) {
+      skipped++;
+      continue;
+    }
     await users.updateOne({ _id: doc._id }, ops);
     touched++;
   }

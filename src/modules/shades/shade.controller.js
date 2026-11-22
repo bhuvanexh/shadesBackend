@@ -28,9 +28,10 @@ export const fillFromLink = asyncWrapper(async (req, res) => {
   const definition = shadeDefinitions[shadeId];
   if (!definition) throw new ApiError(400, 'Unknown shade');
   if (!definition.hasExternalLink) {
-    const msg = shadeId === 'music'
-      ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
-      : 'This shade does not support link analysis. Fill it manually.';
+    const msg =
+      shadeId === 'music'
+        ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
+        : 'This shade does not support link analysis. Fill it manually.';
     throw new ApiError(400, msg);
   }
 
@@ -38,7 +39,12 @@ export const fillFromLink = asyncWrapper(async (req, res) => {
   if (!schema) throw new ApiError(500, `No link input schema registered for ${shadeId}`);
 
   const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-  if (error) throw new ApiError(400, 'Validation failed', error.details.map((d) => d.message));
+  if (error)
+    throw new ApiError(
+      400,
+      'Validation failed',
+      error.details.map((d) => d.message),
+    );
 
   const inputField = definition.linkInputField || 'url';
   const data = await ShadeService.fillFromLink(req.user._id, shadeId, {

@@ -16,7 +16,10 @@ const markFailed = async (userShadeId, message) => {
       { analysisStatus: ANALYSIS_STATUS.FAILED, analysisError: message },
     );
   } catch (writeErr) {
-    console.error(`[${NAME}] CRITICAL: could not write failure state for ${userShadeId}:`, writeErr);
+    console.error(
+      `[${NAME}] CRITICAL: could not write failure state for ${userShadeId}:`,
+      writeErr,
+    );
   }
 };
 
@@ -28,10 +31,7 @@ const worker = makeWorker(NAME, async (job) => {
     const shade = await UserShade.findById(userShadeId);
     if (!shade) throw new Error(`UserShade ${userShadeId} not found`);
 
-    await UserShade.updateOne(
-      { _id: userShadeId },
-      { analysisStatus: ANALYSIS_STATUS.ANALYZING },
-    );
+    await UserShade.updateOne({ _id: userShadeId }, { analysisStatus: ANALYSIS_STATUS.ANALYZING });
 
     const goodreadsUserId = goodreads.parseUserId(url);
     const items = await goodreads.fetchUserShelf(goodreadsUserId, 'read');
@@ -46,13 +46,16 @@ const worker = makeWorker(NAME, async (job) => {
     const definition = shadeDefinitions.books;
     const labelPool = definition.buildLabelPool(data);
 
-    await UserShade.updateOne({ _id: userShadeId }, {
-      data,
-      labelPool,
-      'externalSource.lastFetchedAt': new Date(),
-      analysisStatus: ANALYSIS_STATUS.READY,
-      analysisError: null,
-    });
+    await UserShade.updateOne(
+      { _id: userShadeId },
+      {
+        data,
+        labelPool,
+        'externalSource.lastFetchedAt': new Date(),
+        analysisStatus: ANALYSIS_STATUS.READY,
+        analysisError: null,
+      },
+    );
 
     await embeddingGenerateQueue.add('embed', { userShadeId });
     console.log(`[${NAME}] done ${job.id}`);
@@ -72,10 +75,12 @@ const worker = makeWorker(NAME, async (job) => {
   }
 });
 
-worker.on('ready',     ()         => console.log(`[${NAME}] ready — listening for jobs`));
-worker.on('active',    (job)      => console.log(`[${NAME}] active: ${job.id}`));
-worker.on('completed', (job)      => console.log(`[${NAME}] completed: ${job.id}`));
-worker.on('failed',    (job, err) => console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`));
-worker.on('error',     (err)      => console.error(`[${NAME}] worker error:`, err));
+worker.on('ready', () => console.log(`[${NAME}] ready — listening for jobs`));
+worker.on('active', (job) => console.log(`[${NAME}] active: ${job.id}`));
+worker.on('completed', (job) => console.log(`[${NAME}] completed: ${job.id}`));
+worker.on('failed', (job, err) =>
+  console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`),
+);
+worker.on('error', (err) => console.error(`[${NAME}] worker error:`, err));
 
 export default worker;

@@ -48,7 +48,8 @@ const getAccessToken = async () => {
     return data.access_token;
   } catch (err) {
     const status = err?.response?.status;
-    const body = err?.response?.data?.error_description || err?.response?.data?.error || err?.message;
+    const body =
+      err?.response?.data?.error_description || err?.response?.data?.error || err?.message;
     throw new Error(`Spotify auth failed (HTTP ${status || '?'}): ${body || 'unknown error'}`);
   }
 };
@@ -63,7 +64,9 @@ const apiCall = async (url) => {
     // is still inside the 50min TTL). Drop the cache and retry exactly once
     // with a fresh token before propagating.
     if (err?.response?.status === 401) {
-      console.warn('[spotify] resource call returned 401 — dropping cached token and retrying once');
+      console.warn(
+        '[spotify] resource call returned 401 — dropping cached token and retrying once',
+      );
       await redis.del(TOKEN_KEY);
       const fresh = await getAccessToken();
       return axios.get(url, { headers: { Authorization: `Bearer ${fresh}` } });
@@ -75,10 +78,12 @@ const apiCall = async (url) => {
 export const fetchArtists = async (artistIds) => {
   const batches = [];
   for (let i = 0; i < artistIds.length; i += 50) batches.push(artistIds.slice(i, i + 50));
-  const results = await Promise.all(batches.map(async (batch) => {
-    const { data } = await apiCall(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`);
-    return data.artists;
-  }));
+  const results = await Promise.all(
+    batches.map(async (batch) => {
+      const { data } = await apiCall(`https://api.spotify.com/v1/artists?ids=${batch.join(',')}`);
+      return data.artists;
+    }),
+  );
   return results.flat();
 };
 

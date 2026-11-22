@@ -6,8 +6,8 @@ import { tmdb } from '../../config/env.js';
 // fact that a single Letterboxd fetch can fan out into 50+ /search/movie hits.
 
 const GENRE_MAP_TTL_SEC = 30 * 24 * 60 * 60; // 30d — TMDb's genre list barely changes
-const HIT_TTL_SEC = 30 * 24 * 60 * 60;       // 30d for hits
-const MISS_TTL_SEC = 24 * 60 * 60;           // 1d for misses (so typos get retried)
+const HIT_TTL_SEC = 30 * 24 * 60 * 60; // 30d for hits
+const MISS_TTL_SEC = 24 * 60 * 60; // 1d for misses (so typos get retried)
 
 let httpClient = null;
 const client = () => {

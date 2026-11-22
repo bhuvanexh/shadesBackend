@@ -18,11 +18,9 @@ export default {
   }),
 
   buildEmbeddingText(data) {
-    return [
-      ...(data.books || []),
-      ...(data.authors || []),
-      ...(data.genres || []),
-    ].filter(Boolean).join(' • ');
+    return [...(data.books || []), ...(data.authors || []), ...(data.genres || [])]
+      .filter(Boolean)
+      .join(' • ');
   },
 
   buildLabelPool(data) {

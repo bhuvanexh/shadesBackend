@@ -18,13 +18,17 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Global rate limit
-app.use(rateLimit({
-  // Redis is optional for local development. The in-memory store is sufficient
-  // for a single local API process; production keeps the shared Redis store.
-  ...(nodeEnv === 'production' ? { store: new RedisStore({ sendCommand: (...args) => redis.call(...args) }) } : {}),
-  windowMs: 60 * 1000,
-  max: 300,
-}));
+app.use(
+  rateLimit({
+    // Redis is optional for local development. The in-memory store is sufficient
+    // for a single local API process; production keeps the shared Redis store.
+    ...(nodeEnv === 'production'
+      ? { store: new RedisStore({ sendCommand: (...args) => redis.call(...args) }) }
+      : {}),
+    windowMs: 60 * 1000,
+    max: 300,
+  }),
+);
 
 app.get('/api/v1/health', (req, res) => {
   res.status(200).json({ status: 'ok' });

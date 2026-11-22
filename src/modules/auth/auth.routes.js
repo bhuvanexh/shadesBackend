@@ -2,11 +2,7 @@ import { Router } from 'express';
 import authenticate from '../../middlewares/auth.js';
 import validate from '../../middlewares/validate.js';
 import * as ctrl from './auth.controller.js';
-import {
-  registerSchema,
-  loginSchema,
-  changePasswordSchema,
-} from '../../validation/authSchema.js';
+import { registerSchema, loginSchema, changePasswordSchema } from '../../validation/authSchema.js';
 
 const router = Router();
 

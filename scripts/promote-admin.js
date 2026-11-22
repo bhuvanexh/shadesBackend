@@ -11,7 +11,11 @@ if (!username || process.argv.length !== 3) {
   process.exit(1);
 }
 await connectDB();
-const user = await User.findOneAndUpdate({ username }, { $set: { role: 'admin' } }, { new: true }).select('username role');
+const user = await User.findOneAndUpdate(
+  { username },
+  { $set: { role: 'admin' } },
+  { new: true },
+).select('username role');
 if (!user) {
   console.error(`No account found for ${username}`);
   process.exitCode = 1;

@@ -23,7 +23,9 @@ export default {
       ...(data.directors || []),
       ...(data.genres || []),
       data.line || '',
-    ].filter(Boolean).join(' • ');
+    ]
+      .filter(Boolean)
+      .join(' • ');
   },
 
   buildLabelPool(data) {

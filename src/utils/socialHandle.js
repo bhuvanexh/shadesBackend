@@ -7,8 +7,13 @@ export const normalizeHandle = (value) => {
 };
 
 const PLATFORM_KEYS = [
-  'instagram', 'twitter', 'discord', 'linkedin',
-  'snapchat', 'github', 'website',
+  'instagram',
+  'twitter',
+  'discord',
+  'linkedin',
+  'snapchat',
+  'github',
+  'website',
 ];
 
 // Pass-through normaliser for a whole socialHandles object. Strips @ on every

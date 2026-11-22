@@ -16,8 +16,8 @@ import { ANALYSIS_STATUS } from '../../constants/statuses.js';
 // Nov 2024 / Feb 2026 Web API restrictions blocked /v1/playlists/* for new
 // Client Credentials apps. See definitions/music.js.
 const queueByLink = {
-  'letterboxd': letterboxdFetchQueue,
-  'goodreads': goodreadsFetchQueue,
+  letterboxd: letterboxdFetchQueue,
+  goodreads: goodreadsFetchQueue,
 };
 
 const ARTIST_SEARCH_CACHE_TTL_SEC = 60 * 60; // 1 hour
@@ -37,8 +37,7 @@ const definitionSummary = (def) => ({
   aiMatchEnabled: def.aiMatchEnabled,
 });
 
-export const listDefinitions = () =>
-  Object.values(shadeDefinitions).map(definitionSummary);
+export const listDefinitions = () => Object.values(shadeDefinitions).map(definitionSummary);
 
 export const getMyShades = async (userId) => {
   const shades = await UserShade.find({ userId }).select('-embedding').lean();
@@ -49,8 +48,16 @@ export const fillShade = async (userId, shadeId, data) => {
   const definition = shadeDefinitions[shadeId];
   if (!definition) throw new ApiError(400, 'Unknown shade');
 
-  const { error, value } = definition.schema.validate(data, { abortEarly: false, stripUnknown: true });
-  if (error) throw new ApiError(400, 'Validation failed', error.details.map((d) => d.message));
+  const { error, value } = definition.schema.validate(data, {
+    abortEarly: false,
+    stripUnknown: true,
+  });
+  if (error)
+    throw new ApiError(
+      400,
+      'Validation failed',
+      error.details.map((d) => d.message),
+    );
 
   const labelPool = definition.buildLabelPool(value);
   const embeddingText = definition.buildEmbeddingText(value);
@@ -82,9 +89,10 @@ export const fillFromLink = async (userId, shadeId, { field, value }) => {
   const definition = shadeDefinitions[shadeId];
   if (!definition) throw new ApiError(400, 'Unknown shade');
   if (!definition.hasExternalLink) {
-    const msg = shadeId === 'music'
-      ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
-      : 'This shade does not support link analysis. Fill it manually.';
+    const msg =
+      shadeId === 'music'
+        ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
+        : 'This shade does not support link analysis. Fill it manually.';
     throw new ApiError(400, msg);
   }
 
@@ -149,8 +157,16 @@ export const updateShade = async (userId, shadeId, data) => {
   const existing = await UserShade.findOne({ userId, shade: shadeId });
   if (!existing) throw new ApiError(404, 'Shade not found');
 
-  const { error, value } = definition.schema.validate(data, { abortEarly: false, stripUnknown: true });
-  if (error) throw new ApiError(400, 'Validation failed', error.details.map((d) => d.message));
+  const { error, value } = definition.schema.validate(data, {
+    abortEarly: false,
+    stripUnknown: true,
+  });
+  if (error)
+    throw new ApiError(
+      400,
+      'Validation failed',
+      error.details.map((d) => d.message),
+    );
 
   existing.data = value;
   existing.labelPool = definition.buildLabelPool(value);

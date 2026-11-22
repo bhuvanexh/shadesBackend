@@ -18,11 +18,9 @@ export default {
   }),
 
   buildEmbeddingText(data) {
-    return [
-      ...(data.artists || []),
-      ...(data.genres || []),
-      data.moodDescription || '',
-    ].filter(Boolean).join(' • ');
+    return [...(data.artists || []), ...(data.genres || []), data.moodDescription || '']
+      .filter(Boolean)
+      .join(' • ');
   },
 
   buildLabelPool(data) {

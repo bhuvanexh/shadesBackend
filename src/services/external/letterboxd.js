@@ -3,7 +3,10 @@ import redis from '../../config/redis.js';
 
 const parser = new Parser({
   customFields: {
-    item: [['letterboxd:filmYear', 'filmYear'], ['letterboxd:memberRating', 'rating']],
+    item: [
+      ['letterboxd:filmYear', 'filmYear'],
+      ['letterboxd:memberRating', 'rating'],
+    ],
   },
 });
 

@@ -39,10 +39,12 @@ const worker = makeWorker(NAME, async (job) => {
   }
 });
 
-worker.on('ready',     ()         => console.log(`[${NAME}] ready — listening for jobs`));
-worker.on('active',    (job)      => console.log(`[${NAME}] active: ${job.id}`));
-worker.on('completed', (job)      => console.log(`[${NAME}] completed: ${job.id}`));
-worker.on('failed',    (job, err) => console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`));
-worker.on('error',     (err)      => console.error(`[${NAME}] worker error:`, err));
+worker.on('ready', () => console.log(`[${NAME}] ready — listening for jobs`));
+worker.on('active', (job) => console.log(`[${NAME}] active: ${job.id}`));
+worker.on('completed', (job) => console.log(`[${NAME}] completed: ${job.id}`));
+worker.on('failed', (job, err) =>
+  console.error(`[${NAME}] failed: ${job?.id} ${err?.message || err}`),
+);
+worker.on('error', (err) => console.error(`[${NAME}] worker error:`, err));
 
 export default worker;

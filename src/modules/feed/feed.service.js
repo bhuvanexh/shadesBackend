@@ -10,7 +10,10 @@ const PAGE_SIZE = 30;
 const toArr = (val) => {
   if (val === undefined || val === null || val === '') return [];
   if (Array.isArray(val)) return val;
-  return String(val).split(',').map((s) => s.trim()).filter(Boolean);
+  return String(val)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 };
 
 const blockedUserIds = async (requesterId) => {

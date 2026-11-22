@@ -5,7 +5,9 @@ import * as geocoding from '../../services/geo/geocoding.js';
 
 const parseProximity = (raw) => {
   if (!raw) return undefined;
-  const parts = String(raw).split(',').map((s) => Number(s.trim()));
+  const parts = String(raw)
+    .split(',')
+    .map((s) => Number(s.trim()));
   if (parts.length !== 2 || !parts.every(Number.isFinite)) return undefined;
   return parts;
 };

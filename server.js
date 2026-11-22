@@ -40,7 +40,7 @@ await Promise.all([
 ]);
 console.log('Indexes synced');
 
-if (await EventType.estimatedDocumentCount() === 0) {
+if ((await EventType.estimatedDocumentCount()) === 0) {
   await EventType.insertMany([
     { name: 'Music', slug: 'music', emoji: '🎸', color: '#8b6bff', sortOrder: 10 },
     { name: 'Comedy', slug: 'comedy', emoji: '🎤', color: '#ff7a3d', sortOrder: 20 },

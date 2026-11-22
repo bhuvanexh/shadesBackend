@@ -20,7 +20,9 @@ export default {
       ...(data.placesVisited || []),
       ...(data.bucketList || []),
       data.oneLiner || '',
-    ].filter(Boolean).join(' • ');
+    ]
+      .filter(Boolean)
+      .join(' • ');
   },
 
   buildLabelPool(data) {

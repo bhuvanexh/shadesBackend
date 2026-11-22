@@ -84,14 +84,19 @@ export const getClusters = async ({ shade, zoom, bbox, requesterId }) => {
   const isDeepResolution = resolution >= 7;
 
   const cellKey = `h3Cells.res${resolution}`;
-  const pipeline = [
-    { $match: { shade, embedding: { $ne: null } } },
-  ];
+  const pipeline = [{ $match: { shade, embedding: { $ne: null } } }];
   if (blockedIds.length) {
     pipeline.push({ $match: { userId: { $nin: blockedIds } } });
   }
   pipeline.push(
-    { $lookup: { from: User.collection.name, localField: 'userId', foreignField: '_id', as: 'user' } },
+    {
+      $lookup: {
+        from: User.collection.name,
+        localField: 'userId',
+        foreignField: '_id',
+        as: 'user',
+      },
+    },
     { $unwind: '$user' },
     { $match: { [`user.${cellKey}`]: { $in: cellIds }, 'user.isActive': true } },
     {

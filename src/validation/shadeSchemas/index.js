@@ -12,7 +12,10 @@ export const shadeDataSchemas = { music, cinema, books, hobbies, mood };
 // its link flow was retired with Spotify's playlist-API restrictions.
 export const linkInputSchemas = {
   cinema: Joi.object({
-    username: Joi.string().trim().pattern(/^[a-zA-Z0-9_-]{1,30}$/).required(),
+    username: Joi.string()
+      .trim()
+      .pattern(/^[a-zA-Z0-9_-]{1,30}$/)
+      .required(),
   }),
   books: Joi.object({
     url: Joi.string().trim().uri().required(),

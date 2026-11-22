@@ -27,8 +27,12 @@ const fakeVec = (text) => {
 };
 
 const embeddingService = {
-  async embed(text) { return fakeVec(text); },
-  async embedBatch(texts) { return texts.map((t) => fakeVec(t)); },
+  async embed(text) {
+    return fakeVec(text);
+  },
+  async embedBatch(texts) {
+    return texts.map((t) => fakeVec(t));
+  },
 };
 
 export default embeddingService;

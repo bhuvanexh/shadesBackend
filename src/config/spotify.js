@@ -21,7 +21,7 @@ export const getAccessToken = async () => {
         Authorization: `Basic ${credentials}`,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-    }
+    },
   );
 
   await redis.set(TOKEN_KEY, data.access_token, 'EX', 50 * 60);

@@ -24,9 +24,10 @@ const getS3 = () => {
   }
   s3Client = new S3Client({
     region: s3Config.region,
-    credentials: s3Config.accessKeyId && s3Config.secretAccessKey
-      ? { accessKeyId: s3Config.accessKeyId, secretAccessKey: s3Config.secretAccessKey }
-      : undefined,
+    credentials:
+      s3Config.accessKeyId && s3Config.secretAccessKey
+        ? { accessKeyId: s3Config.accessKeyId, secretAccessKey: s3Config.secretAccessKey }
+        : undefined,
   });
   return s3Client;
 };
@@ -63,10 +64,14 @@ export const updateMe = async (userId, patch) => {
     // regex validation is enforced by Mongoose validators on save.
     allowed.socialHandles = normalizeSocialHandles(patch.socialHandles);
   }
-  const user = await User.findByIdAndUpdate(userId, { $set: allowed }, {
-    new: true,
-    runValidators: true,
-  });
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: allowed },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
   if (!user) throw new ApiError(404, 'User not found');
   return sanitize(user);
 };
@@ -114,12 +119,10 @@ export const getPublicProfile = async (username, requesterId) => {
     if (blocked) throw new ApiError(404, 'User not found');
   }
 
-  const shades = await UserShade.find({ userId: user._id })
-    .select('-embedding')
-    .lean();
+  const shades = await UserShade.find({ userId: user._id }).select('-embedding').lean();
 
   const isSelf = requesterId && String(requesterId) === String(user._id);
-  const connected = !isSelf && await areConnected(requesterId, user._id);
+  const connected = !isSelf && (await areConnected(requesterId, user._id));
   const canSeePrivate = isSelf || connected;
 
   const profile = {
@@ -161,12 +164,14 @@ export const uploadAvatar = async (userId, file) => {
   const ext = file.mimetype.split('/')[1];
   const key = `avatars/${userId}/${crypto.randomUUID()}.${ext}`;
 
-  await client.send(new PutObjectCommand({
-    Bucket: s3Config.bucket,
-    Key: key,
-    Body: file.buffer,
-    ContentType: file.mimetype,
-  }));
+  await client.send(
+    new PutObjectCommand({
+      Bucket: s3Config.bucket,
+      Key: key,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+    }),
+  );
 
   const url = `https://${s3Config.bucket}.s3.${s3Config.region}.amazonaws.com/${key}`;
 

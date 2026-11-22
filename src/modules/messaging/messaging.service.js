@@ -32,20 +32,22 @@ export const listConversations = async (userId) => {
     .populate({ path: 'participants', select: 'username locationPlaceName avatar', model: User })
     .lean();
 
-  const enriched = await Promise.all(convos.map(async (c) => {
-    const last = await Message.findOne({ conversationId: c._id })
-      .sort({ createdAt: -1 })
-      .select('body senderId createdAt')
-      .lean();
-    return {
-      _id: c._id,
-      participants: c.participants,
-      otherParticipant: c.participants.find((p) => String(p._id) !== String(userId)),
-      lastMessage: last,
-      lastMessageAt: c.lastMessageAt,
-      updatedAt: c.updatedAt,
-    };
-  }));
+  const enriched = await Promise.all(
+    convos.map(async (c) => {
+      const last = await Message.findOne({ conversationId: c._id })
+        .sort({ createdAt: -1 })
+        .select('body senderId createdAt')
+        .lean();
+      return {
+        _id: c._id,
+        participants: c.participants,
+        otherParticipant: c.participants.find((p) => String(p._id) !== String(userId)),
+        lastMessage: last,
+        lastMessageAt: c.lastMessageAt,
+        updatedAt: c.updatedAt,
+      };
+    }),
+  );
   return enriched;
 };
 
@@ -55,7 +57,7 @@ export const listMessages = async (userId, conversationId, { before, limit } = {
   assertParticipant(conversation, userId);
 
   const other = otherParticipant(conversation, userId);
-  if (other && await isBlockedEitherWay(userId, other)) {
+  if (other && (await isBlockedEitherWay(userId, other))) {
     throw new ApiError(403, 'Conversation unavailable');
   }
 
@@ -67,10 +69,7 @@ export const listMessages = async (userId, conversationId, { before, limit } = {
     filter.createdAt = { $lt: cursor };
   }
 
-  const messages = await Message.find(filter)
-    .sort({ createdAt: -1 })
-    .limit(lim)
-    .lean();
+  const messages = await Message.find(filter).sort({ createdAt: -1 }).limit(lim).lean();
   return { items: messages, hasMore: messages.length === lim };
 };
 
@@ -80,7 +79,7 @@ export const sendMessage = async (userId, conversationId, { body }) => {
   assertParticipant(conversation, userId);
 
   const other = otherParticipant(conversation, userId);
-  if (other && await isBlockedEitherWay(userId, other)) {
+  if (other && (await isBlockedEitherWay(userId, other))) {
     throw new ApiError(403, 'Cannot send messages in this conversation');
   }
 
