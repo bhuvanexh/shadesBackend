@@ -7,7 +7,7 @@ import RedisStore from 'rate-limit-redis';
 import redis from './config/redis.js';
 import routes from './routes/index.js';
 import errorHandler from './middlewares/errorHandler.js';
-import { corsOrigin } from './config/env.js';
+import { corsOrigin, nodeEnv } from './config/env.js';
 
 const app = express();
 
@@ -19,7 +19,9 @@ app.use(express.urlencoded({ extended: true }));
 
 // Global rate limit
 app.use(rateLimit({
-  store: new RedisStore({ sendCommand: (...args) => redis.call(...args) }),
+  // Redis is optional for local development. The in-memory store is sufficient
+  // for a single local API process; production keeps the shared Redis store.
+  ...(nodeEnv === 'production' ? { store: new RedisStore({ sendCommand: (...args) => redis.call(...args) }) } : {}),
   windowMs: 60 * 1000,
   max: 300,
 }));

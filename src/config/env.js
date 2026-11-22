@@ -1,7 +1,5 @@
 const requiredEnvVars = [
   'MONGO_URI', 'REDIS_URL', 'JWT_SECRET',
-  'GEMINI_API_KEY', 'SPOTIFY_CLIENT_ID', 'SPOTIFY_CLIENT_SECRET',
-  'MAPTILER_API_KEY', 'TMDB_ACCESS_TOKEN',
 ];
 
 requiredEnvVars.forEach((key) => {
