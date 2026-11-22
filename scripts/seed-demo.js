@@ -213,6 +213,9 @@ try {
           avatarId: profile.avatarId,
           location: { h3Cell: profile.h3Cell, localityName: profile.area, updatedAt: new Date() },
           unlockedShades: Object.keys(profile.shades),
+          // A dozen founding badges so the marker can be seen locally. Demo numbers never count
+          // towards the real 100 (the unique index and the counter cover real users only).
+          foundingNumber: index < 12 ? index + 1 : null,
         }),
         $unset: LEGACY_UNSET,
       },

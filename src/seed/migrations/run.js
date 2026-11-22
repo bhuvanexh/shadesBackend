@@ -4,6 +4,7 @@ import { mongoUri } from '../../config/env.js';
 import migration001 from './001-location-overhaul.js';
 import migration002 from './002-v3-accounts.js';
 import migration003 from './003-v3-shades.js';
+import migration004 from './004-founding.js';
 
 // Migration runner. Add new migrations to the array below in numeric order; each is
 // idempotent so re-running is safe.
@@ -11,6 +12,7 @@ const MIGRATIONS = [
   ['001-location-overhaul', migration001],
   ['002-v3-accounts', migration002],
   ['003-v3-shades', migration003],
+  ['004-founding', migration004],
 ];
 
 const LOOPBACK = /^mongodb:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//;

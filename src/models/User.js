@@ -50,6 +50,8 @@ const userSchema = new mongoose.Schema(
     lastActiveAt: { type: Date, default: () => new Date() },
     isDemo: { type: Boolean, default: false, index: true },
     foundingNumber: { type: Number, default: null },
+    // Set while a founding number is being claimed, so one user can't take two (services/people/founding.js).
+    foundingClaimAt: { type: Date, default: null, select: false },
 
     unlockedShades: { type: [{ type: String, enum: SHADE_IDS }], default: [] },
     savedEvents: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }], default: [] },
@@ -64,6 +66,11 @@ userSchema.index(
   { unique: true, partialFilterExpression: { googleSub: { $type: 'string' } } },
 );
 userSchema.index({ 'location.h3Cell': 1 }, { sparse: true });
+// Founding numbers 1–100 are unique among real users (demo users may reuse them in development).
+userSchema.index(
+  { foundingNumber: 1 },
+  { unique: true, partialFilterExpression: { foundingNumber: { $type: 'number' }, isDemo: false } },
+);
 // Guest cleanup (90 days inactive) and the 14-day hide rule in Phase 4.
 userSchema.index({ role: 1, lastActiveAt: 1 });
 
