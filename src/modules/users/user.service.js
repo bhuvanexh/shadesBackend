@@ -16,6 +16,7 @@ import {
   normalizeUsername,
 } from '../../services/users/profileRules.js';
 import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
+import { invalidatePeople } from '../people/people.service.js';
 import { AVATAR_IDS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
 import { CONNECTION_STATUS } from '../../constants/statuses.js';
 
@@ -171,6 +172,8 @@ export const updateMe = async (userId, patch) => {
       { $set },
       { new: true, runValidators: true },
     ).select('+email');
+    // Username, pronouns and avatar are on the People globe.
+    if ($set.username || $set.pronouns !== undefined || $set.avatarId) await invalidatePeople();
     return toSelf(updated);
   } catch (err) {
     if (err.code === 11000)
@@ -185,6 +188,7 @@ export const setLocation = async (userId, { h3Cell }) => {
     '+email',
   );
   if (!user) throw new ApiError(404, 'User not found');
+  await invalidatePeople();
   return toSelf(user);
 };
 
@@ -195,11 +199,13 @@ export const clearLocation = async (userId) => {
     { new: true },
   ).select('+email');
   if (!user) throw new ApiError(404, 'User not found');
+  await invalidatePeople();
   return toSelf(user);
 };
 
 export const deleteMe = async (userId) => {
   await deleteUserCompletely(userId);
+  await invalidatePeople();
 };
 
 // ── Other people ────────────────────────────────────────────────────────────

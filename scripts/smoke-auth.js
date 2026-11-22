@@ -254,14 +254,30 @@ const empty = await request
 if (empty.status !== 400) fail('saving an empty shade is refused', empty.body);
 ok('Shared catalogue item counts both users (userCount 2); empty shade refused');
 
-// --- GET /api/v1/globe — v1 clustering is retired until Phase 4 (people globe). It must still
-// answer, and it must not expose anyone: v3 users have no precomputed h3Cells.
-const sGlobe = await request
-  .get('/api/v1/globe?shade=music&zoom=0&bbox=0,0,100,60')
-  .set('Authorization', `Bearer ${aliceToken}`);
-if (sGlobe.status !== 200 || !Array.isArray(sGlobe.body.data))
-  fail('GET /globe → 200', sGlobe.body);
-ok(`GET /globe?shade=music → 200 (${sGlobe.body.data.length} clusters; v1 clustering retired)`);
+// --- GET /api/v1/people/* — the People globe (Phase 4). Public; nothing more precise than a
+// dot's pos inside the ~1 km cell; the old v1 /globe is unmounted.
+const sDots = await request.get('/api/v1/people/dots');
+if (sDots.status !== 200 || !Array.isArray(sDots.body.data.people))
+  fail('GET /people/dots → 200', sDots.body);
+const aliceRow = sDots.body.data.people.find((row) => row[1] === 'alice_42');
+if (!aliceRow)
+  fail(
+    'alice (location + a shade) has a dot',
+    sDots.body.data.people.map((r) => r[1]),
+  );
+if (/h3Cell|"location"|"lat"|"lng"|email/.test(JSON.stringify(sDots.body)))
+  fail('dots payload carries no cells, coordinates or emails', sDots.body);
+const sAreas = await request.get('/api/v1/people/areas?shade=music');
+if (sAreas.status !== 200 || !sAreas.body.data.areas.length)
+  fail('GET /people/areas → 200', sAreas.body);
+const sStats = await request.get('/api/v1/people/stats');
+if (sStats.status !== 200 || sStats.body.data.dotsLit < 1)
+  fail('GET /people/stats → 200', sStats.body);
+if ((await request.get('/api/v1/globe')).status !== 404) fail('/globe is unmounted');
+ok(
+  `GET /people/dots, /areas, /stats → 200 without an account (${sStats.body.data.dotsLit} dot(s) lit, ` +
+    `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
+);
 
 // --- POST /api/v1/connections — Alice → Bob ---
 const sConn = await request

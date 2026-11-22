@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import redis from './config/redis.js';
@@ -14,6 +15,8 @@ const app = express();
 app.use(helmet());
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(morgan('dev'));
+// gzip responses over 1 kB: the People dots payload is mostly repeated text (spec §17 budget).
+app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 

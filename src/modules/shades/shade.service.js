@@ -19,6 +19,8 @@ import {
   toPublicItem,
 } from '../../services/catalog/index.js';
 import { dispatchJob } from '../../services/jobs/dispatch.js';
+import { assignFoundingNumber } from '../../services/people/founding.js';
+import { invalidatePeople } from '../people/people.service.js';
 import { catalogEnrichQueue, embeddingGenerateQueue } from '../../queues/index.js';
 
 export const listDefinitions = () => ({
@@ -127,6 +129,9 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
   const changed = [...before, ...after].filter((id) => before.has(id) !== after.has(id));
   await recountItems(changed);
   await User.updateOne({ _id: userId }, { $addToSet: { unlockedShades: shadeId } });
+  // A filled shade lights the dot (spec §7.3) and may earn a founding number.
+  await assignFoundingNumber(userId);
+  await invalidatePeople();
 
   const toEnrich = items.filter((item) => !item.enrichedAt && item.provider !== 'text');
   if (toEnrich.length) {
@@ -147,6 +152,7 @@ export const deleteShade = async (userId, shadeId) => {
   if (!doc) throw new ApiError(404, 'Shade not found');
   await recountItems(doc.itemIds);
   await User.updateOne({ _id: userId }, { $pull: { unlockedShades: shadeId } });
+  await invalidatePeople();
 };
 
 /** Number of shades with at least one item: the profile gate (spec §5.1). */

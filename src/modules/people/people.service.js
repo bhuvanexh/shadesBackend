@@ -1,0 +1,274 @@
+import User from '../../models/User.js';
+import UserShade from '../../models/UserShade.js';
+import CatalogItem from '../../models/CatalogItem.js';
+import BlockList from '../../models/BlockList.js';
+import redis from '../../config/redis.js';
+import { SHADES, SHADE_IDS } from '../../constants/shades.js';
+import { areaOf, dotPosition } from '../../services/people/position.js';
+import { groupAreas } from '../../services/people/areas.js';
+import { nextMilestone, visibleUserFilter } from '../../services/people/visibility.js';
+import { FOUNDING_MAX, foundingCount } from '../../services/people/founding.js';
+
+// The People globe (spec §7.2–7.3). One shared "base" snapshot of every visible person is built
+// from the database and cached briefly; the dots, areas and stats responses are derived from it.
+// Blocks are per viewer, so they are applied AFTER the shared caches.
+//
+// Nothing more precise than a dot's `pos` (a deterministic point inside the ~1 km cell) ever
+// leaves this module; the cell itself is not sent.
+
+const BASE_KEY = 'people:base:v1';
+const DOTS_KEY = (shade) => `people:dots:v1:${shade}`;
+const AREAS_KEY = (shade) => `people:areas:v1:${shade}`;
+const BASE_TTL = 60;
+const DOTS_TTL = 60;
+const AREAS_TTL = 5 * 60;
+
+export const PEOPLE_SHADES = ['all', ...SHADE_IDS];
+// Bit per shade in a dot's `shadesFilled`.
+export const SHADE_BIT = Object.fromEntries(SHADE_IDS.map((id, i) => [id, 1 << i]));
+
+// Read at call time (not import time) so the production rule is testable.
+const isProduction = () => (process.env.NODE_ENV || 'development') === 'production';
+
+const readCache = async (key) => {
+  try {
+    const raw = await redis.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null; // a cache failure is a miss, never an error
+  }
+};
+const writeCache = async (key, value, ttl) => {
+  try {
+    await redis.set(key, JSON.stringify(value), 'EX', ttl);
+  } catch {
+    /* non-fatal */
+  }
+};
+
+/** #1 item of a shade: rank 1 of its first non-empty list, in definition order. */
+const topItemOf = (shadeId, lists) => {
+  for (const { id } of SHADES[shadeId].lists) {
+    const entries = lists?.[id] || [];
+    if (entries.length) return String([...entries].sort((a, b) => a.rank - b.rank)[0].itemId);
+  }
+  return null;
+};
+
+const buildBase = async () => {
+  const users = await User.find(visibleUserFilter({ production: isProduction() }))
+    .select('username avatarId pronouns location role foundingNumber isDemo')
+    .lean();
+  const byId = new Map(users.map((u) => [String(u._id), u]));
+
+  const shadeDocs = await UserShade.find({
+    userId: { $in: users.map((u) => u._id) },
+    'itemIds.0': { $exists: true },
+  })
+    .select('userId shade lists itemIds')
+    .lean();
+
+  const shadesOf = new Map();
+  const itemIds = new Set();
+  for (const doc of shadeDocs) {
+    if (!SHADES[doc.shade]) continue;
+    const id = String(doc.userId);
+    if (!shadesOf.has(id)) shadesOf.set(id, {});
+    const items = doc.itemIds.map(String);
+    items.forEach((itemId) => itemIds.add(itemId));
+    shadesOf.get(id)[doc.shade] = { top: topItemOf(doc.shade, doc.lists), items };
+  }
+
+  const items = {};
+  const catalog = await CatalogItem.find({ _id: { $in: [...itemIds] } })
+    .select('title kind')
+    .lean();
+  catalog.forEach((item) => {
+    items[String(item._id)] = [item.title, item.kind];
+  });
+
+  const people = [];
+  for (const [id, shades] of shadesOf) {
+    const user = byId.get(id);
+    if (!user) continue;
+    const cell = user.location.h3Cell;
+    people.push({
+      id,
+      username: user.username,
+      avatarId: user.avatarId,
+      pronouns: user.pronouns || '',
+      locality: user.location.localityName || 'Delhi NCR',
+      founding: user.foundingNumber || 0,
+      guest: user.role === 'guest',
+      demo: Boolean(user.isDemo),
+      pos: dotPosition(id, cell),
+      area: areaOf(cell),
+      shades,
+    });
+  }
+  // Stable order (by id) so payloads and tests are deterministic.
+  people.sort((a, b) => a.id.localeCompare(b.id));
+  return { builtAt: new Date().toISOString(), people, items };
+};
+
+// Concurrent misses share one build.
+let building = null;
+export const loadBase = async () => {
+  const cached = await readCache(BASE_KEY);
+  if (cached) return cached;
+  if (!building) {
+    building = buildBase()
+      .then(async (base) => {
+        await writeCache(BASE_KEY, base, BASE_TTL);
+        return base;
+      })
+      .finally(() => {
+        building = null;
+      });
+  }
+  return building;
+};
+
+/** Drop the short-lived caches after a change that adds, moves or removes a dot. */
+export const invalidatePeople = async () => {
+  try {
+    await redis.del(BASE_KEY, ...PEOPLE_SHADES.map(DOTS_KEY));
+  } catch {
+    /* non-fatal */
+  }
+};
+
+/** Ids of people the viewer blocked or was blocked by. */
+export const blockedIdsFor = async (viewerId) => {
+  if (!viewerId) return new Set();
+  const blocks = await BlockList.find({ $or: [{ blockerId: viewerId }, { blockedId: viewerId }] })
+    .select('blockerId blockedId')
+    .lean();
+  return new Set(
+    blocks.map((b) => String(String(b.blockerId) === String(viewerId) ? b.blockedId : b.blockerId)),
+  );
+};
+
+const inShade = (shade) => (person) => shade === 'all' || Boolean(person.shades[shade]);
+
+/** Interning table: value → index, for the compact payloads. */
+const table = () => {
+  const index = new Map();
+  const values = [];
+  return {
+    values,
+    of(value) {
+      if (!index.has(value)) {
+        index.set(value, values.length);
+        values.push(value);
+      }
+      return index.get(value);
+    },
+  };
+};
+
+/**
+ * Dots payload. Each row:
+ *   [id, username, avatarId, lng, lat, shadesFilled (bit per shade), tops (item index per shade,
+ *    -1 if none, in SHADE_IDS order), foundingNumber (0 = none), isGuest (0/1), pronouns,
+ *    locality index, area index]
+ */
+const buildDots = (base, shade) => {
+  const items = table();
+  const localities = table();
+  const areas = table();
+  const people = base.people.filter(inShade(shade)).map((p) => {
+    let mask = 0;
+    const tops = SHADE_IDS.map((id) => {
+      const s = p.shades[id];
+      if (!s) return -1;
+      mask |= SHADE_BIT[id];
+      return s.top && base.items[s.top] ? items.of(s.top) : -1;
+    });
+    return [
+      p.id,
+      p.username,
+      p.avatarId,
+      p.pos[0],
+      p.pos[1],
+      mask,
+      tops,
+      p.founding,
+      p.guest ? 1 : 0,
+      p.pronouns,
+      localities.of(p.locality),
+      areas.of(p.area),
+    ];
+  });
+  return {
+    v: 1,
+    shade,
+    shades: SHADE_IDS,
+    items: items.values.map((id) => base.items[id]),
+    localities: localities.values,
+    areas: areas.values,
+    people,
+  };
+};
+
+export const getDots = async (shade, viewerId) => {
+  let dots = await readCache(DOTS_KEY(shade));
+  if (!dots) {
+    dots = buildDots(await loadBase(), shade);
+    await writeCache(DOTS_KEY(shade), dots, DOTS_TTL);
+  }
+  const blocked = await blockedIdsFor(viewerId);
+  if (blocked.size) dots.people = dots.people.filter((row) => !blocked.has(row[0]));
+  return dots;
+};
+
+const buildAreas = (base, shade, blocked) => {
+  const members = base.people
+    .filter((p) => !blocked.has(p.id))
+    .filter(inShade(shade))
+    .map((p) => ({
+      id: p.id,
+      pos: p.pos,
+      area: p.area,
+      locality: p.locality,
+      items: (shade === 'all' ? SHADE_IDS : [shade]).flatMap((id) => p.shades[id]?.items || []),
+    }));
+  const items = table();
+  const areas = groupAreas(members).map((group) => ({
+    id: group.id,
+    center: group.center,
+    count: group.count,
+    locality: group.locality,
+    items: group.items.filter((id) => base.items[id]).map((id) => items.of(id)),
+  }));
+  return { v: 1, shade, items: items.values.map((id) => base.items[id]), areas };
+};
+
+export const getAreas = async (shade, viewerId) => {
+  const blocked = await blockedIdsFor(viewerId);
+  if (blocked.size) return buildAreas(await loadBase(), shade, blocked);
+  let areas = await readCache(AREAS_KEY(shade));
+  if (!areas) {
+    areas = buildAreas(await loadBase(), shade, blocked);
+    await writeCache(AREAS_KEY(shade), areas, AREAS_TTL);
+  }
+  return areas;
+};
+
+/**
+ * HUD numbers (spec §7.3). Counts are real people only; in development demo users are added
+ * to `dotsLit` and reported separately in `demoIncluded` so the HUD can say so (DECISIONS).
+ */
+export const getStats = async () => {
+  const base = await loadBase();
+  const real = base.people.filter((p) => !p.demo).length;
+  const demo = isProduction() ? 0 : base.people.length - real;
+  const dotsLit = real + demo;
+  return {
+    dotsLit,
+    demoIncluded: demo,
+    founding: await foundingCount(),
+    foundingMax: FOUNDING_MAX,
+    nextMilestone: nextMilestone(dotsLit),
+  };
+};

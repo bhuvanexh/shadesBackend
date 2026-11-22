@@ -7,6 +7,9 @@ import { signToken } from '../../utils/jwt.js';
 import { verifyGoogleIdToken } from '../../services/auth/google.js';
 import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
 import { prepareNewProfile, toSelf } from '../users/user.service.js';
+import { filledShadeCount } from '../shades/shade.service.js';
+import { assignFoundingNumber } from '../../services/people/founding.js';
+import { invalidatePeople } from '../people/people.service.js';
 
 export const issueSession = (user) => ({
   user: toSelf(user),
@@ -115,6 +118,12 @@ export const upgradeGuest = async (guestId, { idToken, confirmSwitch = false }) 
   }
   if (!linked)
     throw new ApiError(409, 'This account is already saved with Google', [], 'ALREADY_GOOGLE');
+  // A guest who already has a shade gets the next founding number while any remain (spec §7.3).
+  if ((await filledShadeCount(linked._id)) > 0) {
+    const number = await assignFoundingNumber(linked._id);
+    if (number) linked.foundingNumber = number;
+  }
+  await invalidatePeople();
   return { ...issueSession(linked), switched: false };
 };
 
