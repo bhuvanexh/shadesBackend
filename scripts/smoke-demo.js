@@ -59,7 +59,10 @@ for (const person of demoPeople) {
 }
 assert(demoShadeCount >= 100, 'Expected 100+ demo shades, got ' + demoShadeCount);
 const catalogHit = await request('/catalog/search?kind=artist&q=prateek', { auth: true });
-assert(catalogHit.some((item) => item.title === 'Prateek Kuhad'), 'catalogue search finds a seeded artist first');
+assert(
+  catalogHit.some((item) => item.title === 'Prateek Kuhad'),
+  'catalogue search finds a seeded artist first',
+);
 const types = await request('/events/admin/types', { auth: true });
 assert(types.length >= 8);
 const original = await request('/events/' + event._id, { auth: true });
