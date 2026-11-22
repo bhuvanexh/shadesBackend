@@ -11,13 +11,18 @@ if (!username || process.argv.length !== 3) {
   process.exit(1);
 }
 await connectDB();
+// Admins are Google users (spec §4.1). Guests must save their dot with Google first.
 const user = await User.findOneAndUpdate(
-  { username },
+  {
+    username: username.trim().toLowerCase(),
+    role: { $ne: 'guest' },
+    $or: [{ googleSub: { $type: 'string' } }, { isDemo: true }],
+  },
   { $set: { role: 'admin' } },
   { new: true },
 ).select('username role');
 if (!user) {
-  console.error(`No account found for ${username}`);
+  console.error(`No Google account found for ${username} (guests must sign in with Google first)`);
   process.exitCode = 1;
 } else {
   console.log(`${user.username} is now an admin.`);

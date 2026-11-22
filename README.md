@@ -1,12 +1,13 @@
 # Shades — Backend
 
-Backend API and background workers for **Shades**, a social platform that shows the world through category lenses (Music, Cinema, Books, Hobbies & Travel, Mood).
+Backend API and background workers for **Shades**, a live globe of Delhi NCR where people with niche
+taste in music, films and books find each other.
 
 ## Docs
 
-- [Product specification](../docs/PRODUCT.md)
-- [Backend architecture](../docs/BACKEND_ARCHITECTURE.md)
-- [Frontend architecture](../docs/FRONTEND_ARCHITECTURE.md)
+- [v3 spec (source of truth)](../docs/v3/SHADES_V3_SPEC.md)
+- [Agent rules](../docs/v3/AGENT_RULES.md) · [Decisions](../docs/v3/DECISIONS.md) · [Changelog](../docs/v3/CHANGELOG.md)
+- Older v1/v2 docs are history only: [archive](../docs/archive/)
 
 ## Getting Started
 
@@ -52,7 +53,19 @@ does not need them.
 file intentionally points at a shared database. `dev:local` overrides only the
 process environment and leaves `.env` unchanged.
 
-To grant the first admin locally, register the account, then run:
+### Accounts (v3)
+
+Sign-in is Google or a guest account; there are no passwords. Locally you can either:
+
+- set `GOOGLE_AUTH_MOCK=true` (development only) to test Google sign-in without a real OAuth client, or
+- set `GOOGLE_CLIENT_ID` to a real "Web application" OAuth client id.
+
+`npm run seed:demo` creates demo accounts (`isDemo`) that sign in only through the development
+"Log in as demo user" picker (`POST /api/v1/auth/dev-login`, which does not exist in production).
+After pulling Phase 1, run `npm run migrate:local` once to convert older local accounts.
+Migrations refuse non-local databases unless you pass `--allow-remote`.
+
+To grant the first admin locally, sign in with Google, then run:
 
 ```bash
 npm run admin:promote -- your_username

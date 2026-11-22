@@ -30,43 +30,29 @@ await request('/events/' + event._id + '/people', { status: 401 });
 await request('/events/' + event._id + '/save', { method: 'POST', status: 401 });
 await request('/events/admin/types', { method: 'POST', body: { name: 'Forbidden' }, status: 401 });
 
-const session = await request('/auth/login', {
-  method: 'POST',
-  body: { email: 'admin.demo@shades.dev', password: 'ShadesDemo!2026' },
-});
+// v3: demo accounts sign in through the development-only dev-login (no passwords).
+const devUsers = await request('/auth/dev-users');
+const byName = new Map(devUsers.map((user) => [user.username, user]));
+const devLogin = (username) => {
+  assert(byName.has(username), 'Missing demo account @' + username + '; run npm run seed:demo');
+  return request('/auth/dev-login', { method: 'POST', body: { userId: byName.get(username)._id } });
+};
+const session = await devLogin('shades_demo_admin');
 token = session.token;
 assert.equal(session.user.role, 'admin');
-await request('/globe?shade=mood&zoom=4&bbox=77.0,28.45,77.4,28.75', { status: 401 });
-const demoUserIds = new Set();
+assert.equal(session.user.isDemo, true);
+
+// Ten demo people with 23 filled shades, each placed by a ~1 km cell (never coordinates).
+const demoPeople = devUsers.filter((user) => user.role === 'user');
+assert.equal(demoPeople.length, 10, 'Expected ten demo people');
 let demoShadeCount = 0;
-for (const shade of ['music', 'cinema', 'books', 'hobbies', 'mood']) {
-  const clusters = await request('/globe?shade=' + shade + '&zoom=4&bbox=77.0,28.45,77.4,28.75', {
-    auth: true,
-  });
-  assert(clusters.length > 0, 'Missing demo clusters for ' + shade);
-  const people = clusters.filter((item) => item.userId);
-  for (const cluster of clusters.filter((item) => !item.userId)) {
-    const { lng, lat } = cluster.centroid;
-    const bbox = [lng - 0.03, lat - 0.03, lng + 0.03, lat + 0.03].join(',');
-    const closeUp = await request('/globe?shade=' + shade + '&zoom=5&bbox=' + bbox, { auth: true });
-    people.push(...closeUp.filter((item) => item.userId));
-  }
-  const seenInShade = new Set();
-  for (const cluster of people) {
-    if (seenInShade.has(cluster.userId)) continue;
-    seenInShade.add(cluster.userId);
-    const person = await request('/globe/user/' + cluster.userId + '?shade=' + shade, {
-      auth: true,
-    });
-    if (!person.user.locationPlaceName.endsWith('(demo)')) continue;
-    demoUserIds.add(person.user._id);
-    demoShadeCount++;
-    assert(person.shade.labelPool.length > 0);
-    assert(Object.keys(person.shade.data).length > 1);
-    assert(!('embedding' in person.shade));
-  }
+for (const person of demoPeople) {
+  assert(person.location?.localityName, 'Demo person without a locality: @' + person.username);
+  const profile = await request('/users/' + person.username, { auth: true });
+  assert(!JSON.stringify(profile).match(/coordinates|"lat"|"lng"|h3Cell/));
+  demoShadeCount += profile.shades.length;
+  for (const shade of profile.shades) assert(shade.labelPool.length > 0);
 }
-assert.equal(demoUserIds.size, 10, 'Expected all ten demo people across the shades');
 assert.equal(demoShadeCount, 23, 'Expected all twenty-three demo shades');
 const types = await request('/events/admin/types', { auth: true });
 assert(types.length >= 8);
@@ -113,14 +99,11 @@ try {
   if (current.isInterested !== original.isInterested)
     await request('/events/' + event._id + '/interest', { method: 'POST', auth: true });
 }
-const personSession = await request('/auth/login', {
-  method: 'POST',
-  body: { email: 'demo.person.01@shades.dev', password: 'ShadesPeopleDemo!2026' },
-});
+const personSession = await devLogin('sana_sketches');
 assert.equal(personSession.user.role, 'user');
 assert.equal(personSession.user.username, 'sana_sketches');
 token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
 console.log(
-  'PASS: 24 public demo events, 8 types, ongoing/upcoming, privacy gates, admin login/access/edit, wishlist, interest, 10 demo people with 23 filled shades, and regular demo login with no admin access.',
+  'PASS: 24 public demo events, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 10 demo people with 23 filled shades placed by ~1 km cells, and a regular demo user with no admin access.',
 );

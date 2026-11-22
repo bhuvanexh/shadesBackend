@@ -1,12 +1,15 @@
 /*
  * Smoke test: spins up an in-memory MongoDB + a mock Redis (via the ESM loader
- * in test-loader.mjs), mounts the real Express app, and exercises the
- * register/login/me/public-profile flow.
+ * in test-loader.mjs), mounts the real Express app, and exercises v3 accounts
+ * (guest, Google with the dev mock, ~1 km location) plus the retained v1/v2 modules.
  *
  * Not used in production — one-shot validation script.
  */
 import 'dotenv/config';
 import { register } from 'node:module';
+
+// Google sign-in is exercised through the development mock (tokens "mock:<sub>:<email>").
+process.env.GOOGLE_AUTH_MOCK = 'true';
 
 // Register the loader BEFORE we import anything that should be mocked.
 register('./test-loader.mjs', import.meta.url);
@@ -14,6 +17,7 @@ register('./test-loader.mjs', import.meta.url);
 const { MongoMemoryServer } = await import('mongodb-memory-server');
 const { default: mongoose } = await import('mongoose');
 const { default: supertest } = await import('supertest');
+const { latLngToCell } = await import('h3-js');
 const { default: User } = await import('../src/models/User.js');
 
 const ok = (label) => console.log(`PASS  ${label}`);
@@ -29,61 +33,66 @@ await mongoose.connect(mongod.getUri());
 const { default: app } = await import('../src/app.js');
 const request = supertest(app);
 
-// New post-overhaul shape: the LocationPicker resolves coordinates client-side
-// (via MapTiler) and POSTs them directly. The smoke mock just echoes a
-// canned reverse-geocode name, so we send `placeName` explicitly.
-const regBody = {
-  email: 'alice@example.com',
-  password: 'hunter2hunter',
-  username: 'alice_42',
-  location: { lng: 72.8777, lat: 19.076, placeName: 'Mumbai (mocked)' },
-};
+// The device snaps a location to a ~1 km cell; only the cell id is ever sent.
+const SAKET = latLngToCell(28.5245, 77.2066, 7);
+const NOIDA = latLngToCell(28.57, 77.326, 7);
+const MUMBAI = latLngToCell(19.076, 72.8777, 7);
+const profile = (username, h3Cell) => ({ username, avatarId: 'av03', h3Cell, ageConfirmed: true });
 
-// --- a. POST /api/v1/auth/register ---
-const r1 = await request.post('/api/v1/auth/register').send(regBody);
-if (r1.status !== 201) fail('register → 201', r1.body);
-if (!r1.body?.data?.token) fail('register returns token', r1.body);
-if (!r1.body?.data?.user?._id) fail('register returns user', r1.body);
-if (r1.body.data.user.passwordHash)
-  fail('register MUST NOT return passwordHash', r1.body.data.user);
-if (!r1.body.data.user.h3Cells?.res5) fail('register populates h3Cells', r1.body.data.user.h3Cells);
-ok('POST /auth/register → 201 with { user, token } and populated h3Cells (no passwordHash)');
+// --- a. Google sign-in: new user → needsProfile → create with profile ---
+const g1 = await request
+  .post('/api/v1/auth/google')
+  .send({ idToken: 'mock:alice:alice@example.com' });
+if (g1.status !== 200 || g1.body.data?.needsProfile !== true)
+  fail('new Google user → needsProfile', g1.body);
+const r1 = await request
+  .post('/api/v1/auth/google')
+  .send({ idToken: 'mock:alice:alice@example.com', profile: profile('alice_42', SAKET) });
+if (r1.status !== 201) fail('Google sign-up → 201', r1.body);
+if (!r1.body?.data?.token || r1.body.data.user.role !== 'user')
+  fail('Google sign-up returns a user session', r1.body);
+if (r1.body.data.user.location?.h3Cell !== SAKET)
+  fail('sign-up stores the cell', r1.body.data.user);
+ok('POST /auth/google → needsProfile, then 201 with { user, token } and a ~1 km cell');
 
 const token = r1.body.data.token;
 
-// --- b. POST /api/v1/auth/login ---
+// --- b. Google sign-in again (existing user) ---
 const r2 = await request
-  .post('/api/v1/auth/login')
-  .send({ email: regBody.email, password: regBody.password });
-if (r2.status !== 200) fail('login → 200', r2.body);
-if (!r2.body?.data?.token) fail('login returns token', r2.body);
-if (r2.body.data.user.passwordHash) fail('login MUST NOT return passwordHash', r2.body.data.user);
-ok('POST /auth/login → 200 with { user, token } (no passwordHash)');
+  .post('/api/v1/auth/google')
+  .send({ idToken: 'mock:alice:alice@example.com' });
+if (r2.status !== 200 || r2.body.data.user.username !== 'alice_42')
+  fail('existing Google user signs in', r2.body);
+ok('POST /auth/google (existing user) → 200');
 
 // --- c. GET /api/v1/users/me ---
 const r3 = await request.get('/api/v1/users/me').set('Authorization', `Bearer ${token}`);
 if (r3.status !== 200) fail('GET /users/me → 200', r3.body);
-if (r3.body.data.username !== regBody.username)
-  fail('GET /users/me returns current user', r3.body.data);
-if (r3.body.data.passwordHash) fail('GET /users/me MUST NOT return passwordHash', r3.body.data);
-ok('GET /users/me → 200 with current user (no passwordHash)');
+if (r3.body.data.username !== 'alice_42' || r3.body.data.email !== 'alice@example.com')
+  fail('GET /users/me returns current user with own email', r3.body.data);
+if (r3.body.data.googleSub || r3.body.data.passwordHash)
+  fail('GET /users/me leaks identity fields', r3.body.data);
+ok('GET /users/me → 200 with current user (email to self only, no googleSub)');
 
 // --- d. GET /api/v1/users/:username ---
-const r4 = await request
-  .get(`/api/v1/users/${regBody.username}`)
-  .set('Authorization', `Bearer ${token}`);
+const r4 = await request.get('/api/v1/users/alice_42').set('Authorization', `Bearer ${token}`);
 if (r4.status !== 200) fail('GET /users/:username → 200', r4.body);
-if (!r4.body.data?.username) fail('public profile has username', r4.body.data);
-if (r4.body.data.passwordHash) fail('public profile MUST NOT return passwordHash', r4.body.data);
 if (r4.body.data.isSelf !== true)
   fail('public profile flags isSelf when requester == owner', r4.body.data);
 ok('GET /users/:username → 200 with public profile shape');
 
-// --- e. duplicate register ---
-const r5 = await request.post('/api/v1/auth/register').send(regBody);
-if (r5.status !== 409 && r5.status !== 400)
-  fail('duplicate register rejected', { status: r5.status, body: r5.body });
-ok(`duplicate POST /auth/register → ${r5.status} (rejected)`);
+// --- e. guest sign-up: duplicate name rejected, coordinates rejected, outside NCR rejected ---
+const dup = await request.post('/api/v1/auth/guest').send({ profile: profile('Alice_42', SAKET) });
+if (dup.status !== 409) fail('duplicate username rejected', { status: dup.status, body: dup.body });
+const coords = await request
+  .post('/api/v1/auth/guest')
+  .send({ profile: { ...profile('coord_guy', SAKET), lat: 28.5, lng: 77.2 } });
+if (coords.status !== 400) fail('coordinates in sign-up rejected', coords.body);
+const mumbai = await request
+  .post('/api/v1/auth/guest')
+  .send({ profile: profile('mumbai_guy', MUMBAI) });
+if (mumbai.status !== 422) fail('outside NCR rejected', mumbai.body);
+ok('POST /auth/guest rejects duplicate names (409), coordinates (400) and cells outside NCR (422)');
 
 // --- f. GET /api/v1/health ---
 const r6 = await request.get('/api/v1/health');
@@ -108,34 +117,34 @@ if (!Object.values(flags).every((value) => typeof value === 'boolean'))
   fail('GET /api/v1/config flags are booleans', flags);
 ok('GET /api/v1/config → 200 with boolean feature flags');
 
-// --- DB sanity ---
-const stored = await User.findOne({ email: regBody.email }).lean();
+// --- DB sanity: no coordinates for people, anywhere ---
+const stored = await User.findOne({ username: 'alice_42' }).select('+email').lean();
 if (!stored) fail('User stored in MongoDB');
-if (!stored.h3Cells?.res1 || !stored.h3Cells?.res9)
-  fail('h3Cells populated across all resolutions', stored.h3Cells);
-if (stored.location?.coordinates?.length !== 2)
-  fail('location.coordinates stored', stored.location);
-ok('MongoDB: User document persisted with h3Cells (res1..res9) and location.coordinates');
+if (stored.location?.h3Cell !== SAKET || !stored.location?.localityName)
+  fail('location stored as { h3Cell, localityName }', stored.location);
+if (/coordinates|"lat"|"lng"|passwordHash/.test(JSON.stringify(stored)))
+  fail('no coordinates or password stored for a person', stored);
+ok('MongoDB: User persisted with location { h3Cell, localityName } and no coordinates');
 
 // =================================================================
-// Prompt 3 / Prompt 4 modules: shades, globe, connections, messaging, moderation
+// Retained modules: events, shades, connections, messaging, moderation
 // =================================================================
 
-// Register a second user (Bob in Berlin)
-const bobBody = {
-  email: 'bob@example.com',
-  password: 'sunsetsAreNice',
-  username: 'bob_99',
-  location: { lng: 13.405, lat: 52.52, placeName: 'Berlin (mocked)' },
-};
-const r7 = await request.post('/api/v1/auth/register').send(bobBody);
-if (r7.status !== 201) fail('register Bob → 201', r7.body);
-const bobToken = r7.body.data.token;
+// Second user: Bob, a guest in Noida, then saved with Google (upgrade keeps the same user).
+const r7 = await request.post('/api/v1/auth/guest').send({ profile: profile('bob_99', NOIDA) });
+if (r7.status !== 201 || r7.body.data.user.role !== 'guest') fail('guest Bob → 201', r7.body);
 const bobId = r7.body.data.user._id;
-ok('Second user registered (Bob in Berlin)');
+const up = await request
+  .post('/api/v1/auth/upgrade')
+  .set('Authorization', `Bearer ${r7.body.data.token}`)
+  .send({ idToken: 'mock:bob:bob@example.com' });
+if (up.status !== 200 || up.body.data.user._id !== bobId || up.body.data.user.role !== 'user')
+  fail('guest → Google upgrade keeps the same user', up.body);
+const bobToken = up.body.data.token;
+ok('Guest Bob created in Noida, then upgraded to Google (same user id)');
 
 // --- Events + admin role flow ---
-await User.updateOne({ email: regBody.email }, { $set: { role: 'admin' } });
+await User.updateOne({ username: 'alice_42' }, { $set: { role: 'admin' } });
 const deniedType = await request
   .post('/api/v1/events/admin/types')
   .set('Authorization', `Bearer ${bobToken}`)
@@ -191,7 +200,7 @@ if (savedRes.status !== 200 || savedRes.body.data.length !== 1)
   fail('wishlist returns saved event', savedRes.body);
 ok('RSVP, attendees, and wishlist work for signed-in users');
 
-// Alice's token + id were saved by the earlier register
+// Alice's token + id were saved by the earlier sign-up
 const aliceToken = token;
 const aliceId = r1.body.data.user._id;
 
@@ -242,16 +251,14 @@ const bobFill = await request
 if (bobFill.status !== 201) fail('Bob fills music → 201', bobFill.body);
 ok('Bob fills music shade');
 
-// --- GET /api/v1/globe — clusters world-wide should include both users ---
+// --- GET /api/v1/globe — v1 clustering is retired until Phase 4 (people globe). It must still
+// answer, and it must not expose anyone: v3 users have no precomputed h3Cells.
 const sGlobe = await request
   .get('/api/v1/globe?shade=music&zoom=0&bbox=0,0,100,60')
   .set('Authorization', `Bearer ${aliceToken}`);
-if (sGlobe.status !== 200) fail('GET /globe → 200', sGlobe.body);
-const totalDots = sGlobe.body.data.reduce((acc, c) => acc + c.count, 0);
-if (totalDots < 2) fail('globe clusters should sum to >= 2 dots', sGlobe.body.data);
-ok(
-  `GET /globe?shade=music (world bbox) → ${sGlobe.body.data.length} cluster(s), ${totalDots} dot(s)`,
-);
+if (sGlobe.status !== 200 || !Array.isArray(sGlobe.body.data))
+  fail('GET /globe → 200', sGlobe.body);
+ok(`GET /globe?shade=music → 200 (${sGlobe.body.data.length} clusters; v1 clustering retired)`);
 
 // --- POST /api/v1/connections — Alice → Bob ---
 const sConn = await request
@@ -329,18 +336,6 @@ const sBlock = await request
   .set('Authorization', `Bearer ${aliceToken}`);
 if (sBlock.status !== 201) fail('block → 201', sBlock.body);
 ok('POST /moderation/block/:userId → 201');
-
-// --- Globe must now exclude Bob from Alice's view ---
-const sGlobe2 = await request
-  .get('/api/v1/globe?shade=music&zoom=0&bbox=0,0,100,60')
-  .set('Authorization', `Bearer ${aliceToken}`);
-const totalAfterBlock = sGlobe2.body.data.reduce((acc, c) => acc + c.count, 0);
-if (totalAfterBlock !== 1)
-  fail(
-    `after block, globe should show 1 dot (Alice only), got ${totalAfterBlock}`,
-    sGlobe2.body.data,
-  );
-ok('Block list enforced on globe — blocked user excluded from clusters');
 
 // --- Public profile blocked → 404 ---
 const sPubBlocked = await request
