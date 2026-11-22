@@ -1,5 +1,5 @@
 import User from '../../models/User.js';
-import UserShade from '../../models/UserShade.js';
+import { getShadesFor } from '../shades/shade.service.js';
 import ConnectionRequest from '../../models/ConnectionRequest.js';
 import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
@@ -220,7 +220,7 @@ export const getPublicProfile = async (username, requesterId) => {
     if (blocked) throw new ApiError(404, 'User not found');
   }
 
-  const shades = await UserShade.find({ userId: user._id }).select('-embedding').lean();
+  const shades = await getShadesFor(user._id);
   const isSelf = Boolean(requesterId) && String(requesterId) === String(user._id);
   const connected = !isSelf && (await areConnected(requesterId, user._id));
 
@@ -232,13 +232,8 @@ export const getPublicProfile = async (username, requesterId) => {
     localityName: user.location?.localityName || null,
     isGuest: user.role === 'guest',
     unlockedShades: user.unlockedShades,
-    shades: shades.map((s) => ({
-      shade: s.shade,
-      data: s.data,
-      labelPool: s.labelPool,
-      analysisStatus: s.analysisStatus,
-      updatedAt: s.updatedAt,
-    })),
+    // Phase 5 applies the full-profile gate (canViewFullProfile) here.
+    shades,
     isConnected: connected,
     isSelf,
   };

@@ -8,6 +8,7 @@ vi.mock('../src/queues/index.js', () => {
     goodreadsFetchQueue: stub(),
     embeddingGenerateQueue: stub(),
     guestCleanupQueue: stub(),
+    catalogEnrichQueue: stub(),
     scheduleGuestCleanup: vi.fn(async () => null),
   };
 });

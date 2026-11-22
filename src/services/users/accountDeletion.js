@@ -11,10 +11,14 @@ import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
 import Report from '../../models/Report.js';
 import Event from '../../models/Event.js';
+import { recountItems } from '../catalog/index.js';
 
 export const deleteUserCompletely = async (userId) => {
   const conversations = await Conversation.find({ participants: userId }).select('_id').lean();
   const conversationIds = conversations.map((c) => c._id);
+  // Their picks stop counting towards catalogue counts (spec §18 rule 6).
+  const shades = await UserShade.find({ userId }).select('itemIds').lean();
+  const itemIds = shades.flatMap((s) => s.itemIds || []);
 
   await Promise.all([
     UserShade.deleteMany({ userId }),
@@ -27,6 +31,7 @@ export const deleteUserCompletely = async (userId) => {
   ]);
 
   const { deletedCount } = await User.deleteOne({ _id: userId });
+  await recountItems(itemIds);
   return deletedCount === 1;
 };
 

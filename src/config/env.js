@@ -51,4 +51,13 @@ export const spotify = {
 };
 export const maptiler = { apiKey: process.env.MAPTILER_API_KEY };
 export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
+// Shade catalogues (spec §5.2). MusicBrainz and Open Library require a contact in the User-Agent.
+// CATALOG_PROVIDER_MOCK=true serves scripts/fixtures/catalog.json instead (tests, offline dev).
+export const catalog = {
+  contact: process.env.CATALOG_CONTACT || '',
+  mock: process.env.CATALOG_PROVIDER_MOCK === 'true',
+};
+// Gemini embeddings of shades are off by default: provider terms (Spotify, TMDb) restrict feeding
+// their data to AI models (DECISIONS, Phase 2). "Same corner" uses genres/tags/era/language.
+export const shadeEmbeddings = process.env.SHADE_EMBEDDINGS === 'true';
 export const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';

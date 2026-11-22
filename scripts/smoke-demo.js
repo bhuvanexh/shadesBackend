@@ -42,18 +42,24 @@ token = session.token;
 assert.equal(session.user.role, 'admin');
 assert.equal(session.user.isDemo, true);
 
-// Ten demo people with 23 filled shades, each placed by a ~1 km cell (never coordinates).
+// About 60 demo people with v3 shades (ranked catalogue items), placed by ~1 km cells.
 const demoPeople = devUsers.filter((user) => user.role === 'user');
-assert.equal(demoPeople.length, 10, 'Expected ten demo people');
+assert.equal(demoPeople.length, 60, 'Expected sixty demo people (npm run seed:demo)');
 let demoShadeCount = 0;
 for (const person of demoPeople) {
   assert(person.location?.localityName, 'Demo person without a locality: @' + person.username);
   const profile = await request('/users/' + person.username, { auth: true });
   assert(!JSON.stringify(profile).match(/coordinates|"lat"|"lng"|h3Cell/));
   demoShadeCount += profile.shades.length;
-  for (const shade of profile.shades) assert(shade.labelPool.length > 0);
+  assert(profile.shades.length >= 1, '@' + person.username + ' has no shade');
+  for (const shade of profile.shades) {
+    const entries = Object.values(shade.lists).flat();
+    assert(entries.length >= 1 && entries.every((e) => e.item?.title && e.rank >= 1));
+  }
 }
-assert.equal(demoShadeCount, 23, 'Expected all twenty-three demo shades');
+assert(demoShadeCount >= 100, 'Expected 100+ demo shades, got ' + demoShadeCount);
+const catalogHit = await request('/catalog/search?kind=artist&q=prateek', { auth: true });
+assert(catalogHit.some((item) => item.title === 'Prateek Kuhad'), 'catalogue search finds a seeded artist first');
 const types = await request('/events/admin/types', { auth: true });
 assert(types.length >= 8);
 const original = await request('/events/' + event._id, { auth: true });
@@ -105,5 +111,5 @@ assert.equal(personSession.user.username, 'sana_sketches');
 token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
 console.log(
-  'PASS: 24 public demo events, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 10 demo people with 23 filled shades placed by ~1 km cells, and a regular demo user with no admin access.',
+  'PASS: 24 public demo events, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
 );

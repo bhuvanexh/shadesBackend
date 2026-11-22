@@ -1,211 +1,154 @@
+// Shades v3 (spec §5): ranked lists of catalogue items per shade.
 import UserShade from '../../models/UserShade.js';
+import CatalogItem from '../../models/CatalogItem.js';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
-import redis from '../../config/redis.js';
-import shadeDefinitions from './definitions/index.js';
 import {
-  letterboxdFetchQueue,
-  goodreadsFetchQueue,
-  embeddingGenerateQueue,
-} from '../../queues/index.js';
-import embeddingService from '../../services/embedding/index.js';
-import * as spotifyService from '../../services/external/spotify.js';
-import { ANALYSIS_STATUS } from '../../constants/statuses.js';
+  COMING_SOON_SHADES,
+  LIST_MAX,
+  SHADE_IDS,
+  SHADE_MIN_ITEMS,
+  SHADES,
+} from '../../constants/shades.js';
+import { shadeEmbeddings } from '../../config/env.js';
+import { isRedisMock } from '../../config/redis.js';
+import {
+  enrichItems,
+  recountItems,
+  resolveEntry,
+  toPublicItem,
+} from '../../services/catalog/index.js';
+import { dispatchJob } from '../../services/jobs/dispatch.js';
+import { catalogEnrichQueue, embeddingGenerateQueue } from '../../queues/index.js';
 
-// No spotify-playlist entry — Music is manual-fill only since Spotify's
-// Nov 2024 / Feb 2026 Web API restrictions blocked /v1/playlists/* for new
-// Client Credentials apps. See definitions/music.js.
-const queueByLink = {
-  letterboxd: letterboxdFetchQueue,
-  goodreads: goodreadsFetchQueue,
-};
-
-const ARTIST_SEARCH_CACHE_TTL_SEC = 60 * 60; // 1 hour
-
-const stripEmbedding = (doc) => {
-  const obj = doc.toObject ? doc.toObject() : { ...doc };
-  delete obj.embedding;
-  return obj;
-};
-
-const definitionSummary = (def) => ({
-  id: def.id,
-  name: def.name,
-  hasExternalLink: def.hasExternalLink,
-  externalLinkType: def.externalLinkType,
-  linkInputField: def.linkInputField,
-  aiMatchEnabled: def.aiMatchEnabled,
+export const listDefinitions = () => ({
+  minItems: SHADE_MIN_ITEMS,
+  shades: SHADE_IDS.map((id) => ({
+    id,
+    name: SHADES[id].name,
+    lists: SHADES[id].lists.map((list) => ({ ...list, max: LIST_MAX })),
+  })),
+  comingSoon: COMING_SOON_SHADES,
 });
 
-export const listDefinitions = () => Object.values(shadeDefinitions).map(definitionSummary);
+const listsAsObject = (lists) => (lists instanceof Map ? Object.fromEntries(lists) : lists || {});
 
-export const getMyShades = async (userId) => {
-  const shades = await UserShade.find({ userId }).select('-embedding').lean();
-  return shades;
+/** Shade documents → { shade, version, updatedAt, itemCount, lists: { list: [{ rank, item }] } }. */
+export const populateShades = async (docs) => {
+  const ids = docs.flatMap((doc) => doc.itemIds || []);
+  const items = await CatalogItem.find({ _id: { $in: ids } }).lean();
+  const byId = new Map(items.map((item) => [String(item._id), toPublicItem(item)]));
+  return docs
+    .map((doc) => {
+      const lists = listsAsObject(doc.lists);
+      return {
+        shade: doc.shade,
+        version: doc.version,
+        updatedAt: doc.updatedAt,
+        itemCount: (doc.itemIds || []).length,
+        lists: Object.fromEntries(
+          (SHADES[doc.shade]?.lists || []).map(({ id }) => [
+            id,
+            [...(lists[id] || [])]
+              .sort((a, b) => a.rank - b.rank)
+              .map(({ itemId, rank }) => ({ rank, item: byId.get(String(itemId)) }))
+              .filter((entry) => entry.item),
+          ]),
+        ),
+      };
+    })
+    .sort((a, b) => SHADE_IDS.indexOf(a.shade) - SHADE_IDS.indexOf(b.shade));
 };
 
-export const fillShade = async (userId, shadeId, data) => {
-  const definition = shadeDefinitions[shadeId];
-  if (!definition) throw new ApiError(400, 'Unknown shade');
+export const getShadesFor = async (userId) =>
+  populateShades(await UserShade.find({ userId }).lean());
 
-  const { error, value } = definition.schema.validate(data, {
-    abortEarly: false,
-    stripUnknown: true,
-  });
-  if (error)
+const assertShade = (shadeId) => {
+  if (!SHADES[shadeId]) {
+    const soon = COMING_SOON_SHADES.some((s) => s.id === shadeId);
     throw new ApiError(
       400,
-      'Validation failed',
-      error.details.map((d) => d.message),
+      soon ? 'That shade is coming soon' : 'Unknown shade',
+      [],
+      soon ? 'SHADE_COMING_SOON' : 'UNKNOWN_SHADE',
     );
-
-  const labelPool = definition.buildLabelPool(value);
-  const embeddingText = definition.buildEmbeddingText(value);
-  const embedding = await embeddingService.embed(embeddingText);
-
-  const shade = await UserShade.findOneAndUpdate(
-    { userId, shade: shadeId },
-    {
-      data: value,
-      labelPool,
-      embedding,
-      analysisStatus: ANALYSIS_STATUS.READY,
-      analysisError: null,
-    },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
-  );
-
-  await User.updateOne({ _id: userId }, { $addToSet: { unlockedShades: shadeId } });
-
-  return stripEmbedding(shade);
+  }
 };
 
-// fillFromLink accepts the controller's normalized `{ field, value }` —
-// `field` matches the shade definition's `linkInputField` (e.g. 'username'
-// for cinema, 'url' for books). We persist a canonical `externalSource.url`
-// (the full RSS feed URL) so the model stays consistent across shades; for
-// cinema we also stash the raw `handle` for re-fetch convenience.
-export const fillFromLink = async (userId, shadeId, { field, value }) => {
-  const definition = shadeDefinitions[shadeId];
-  if (!definition) throw new ApiError(400, 'Unknown shade');
-  if (!definition.hasExternalLink) {
-    const msg =
-      shadeId === 'music'
-        ? 'Music no longer supports playlist links. Fill it manually — the artist field has Spotify autocomplete.'
-        : 'This shade does not support link analysis. Fill it manually.';
-    throw new ApiError(400, msg);
+/**
+ * Replace one shade's lists. body.lists: { <listId>: [entry, …] } in rank order, where an entry is
+ * { provider, providerId } (a catalogue pick) or { text } ("Can't find it? Add as text").
+ */
+export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
+  assertShade(shadeId);
+  const definition = SHADES[shadeId];
+  const known = new Set(definition.lists.map((l) => l.id));
+  const unknown = Object.keys(lists).filter((id) => !known.has(id));
+  if (unknown.length) {
+    throw new ApiError(400, `Unknown list: ${unknown.join(', ')}`, [], 'UNKNOWN_LIST');
+  }
+  const total = definition.lists.reduce((n, l) => n + (lists[l.id]?.length || 0), 0);
+  if (total < SHADE_MIN_ITEMS) {
+    throw new ApiError(400, 'Add at least one item to save this shade', [], 'SHADE_EMPTY');
   }
 
-  const queue = queueByLink[definition.externalLinkType];
-  if (!queue) throw new ApiError(500, 'No queue registered for this external source');
-
-  // Build canonical externalSource + per-shade worker payload.
-  let externalSource;
-  let jobPayload;
-  if (shadeId === 'cinema') {
-    const username = String(value || '').trim();
-    externalSource = {
-      type: definition.externalLinkType,
-      url: `https://letterboxd.com/${username}/rss/`,
-      handle: username,
-    };
-    jobPayload = { username };
-  } else {
-    // Default: store the URL as-is, forward as `{ url }` to the worker.
-    externalSource = { type: definition.externalLinkType, url: value };
-    jobPayload = { url: value };
+  const resolvedLists = {};
+  const items = [];
+  for (const { id, kind, label } of definition.lists) {
+    const entries = lists[id] || [];
+    if (entries.length > LIST_MAX) {
+      throw new ApiError(400, `${label}: up to ${LIST_MAX}`, [], 'LIST_TOO_LONG');
+    }
+    const seen = new Set();
+    resolvedLists[id] = [];
+    // Sequential: provider lookups are paced, and most picks are already cached.
+    for (const entry of entries) {
+      const item = await resolveEntry(kind, entry);
+      if (seen.has(String(item._id))) {
+        throw new ApiError(400, `${item.title} is in ${label} twice`, [], 'DUPLICATE_ITEM');
+      }
+      seen.add(String(item._id));
+      items.push(item);
+      resolvedLists[id].push({ itemId: item._id, rank: resolvedLists[id].length + 1 });
+    }
   }
+  const itemIds = items.map((item) => item._id);
 
-  const shade = await UserShade.findOneAndUpdate(
+  const previous = await UserShade.findOne({ userId, shade: shadeId }).select('itemIds').lean();
+  const doc = await UserShade.findOneAndUpdate(
     { userId, shade: shadeId },
-    {
-      externalSource,
-      analysisStatus: ANALYSIS_STATUS.PENDING,
-      analysisError: null,
-      $setOnInsert: { data: {}, labelPool: [] },
-    },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
-  );
+    { $set: { lists: resolvedLists, itemIds }, $inc: { version: 1 } },
+    { upsert: true, new: true },
+  ).lean();
 
+  // userCount changes only for items added or removed; a reorder changes nothing.
+  const before = new Set((previous?.itemIds || []).map(String));
+  const after = new Set(itemIds.map(String));
+  const changed = [...before, ...after].filter((id) => before.has(id) !== after.has(id));
+  await recountItems(changed);
   await User.updateOne({ _id: userId }, { $addToSet: { unlockedShades: shadeId } });
 
-  const job = await queue.add('analyze', { userShadeId: shade._id.toString(), ...jobPayload });
-  console.log(
-    `[${queue.name}] enqueued job ${job.id} for UserShade ${shade._id} (next line should appear on the worker terminal)`,
-  );
+  const toEnrich = items.filter((item) => !item.enrichedAt && item.provider !== 'text');
+  if (toEnrich.length) {
+    const ids = toEnrich.map((item) => String(item._id));
+    await dispatchJob(catalogEnrichQueue, 'enrich', { itemIds: ids }, () => enrichItems(ids));
+  }
+  if (shadeEmbeddings && !isRedisMock) {
+    await embeddingGenerateQueue.add('embed', { userShadeId: String(doc._id) });
+  }
 
-  return { jobId: shade._id.toString(), status: ANALYSIS_STATUS.PENDING };
-};
-
-export const getAnalysisStatus = async (userId, shadeId) => {
-  const shade = await UserShade.findOne({ userId, shade: shadeId })
-    .select('analysisStatus analysisError externalSource.lastFetchedAt updatedAt')
-    .lean();
-  if (!shade) throw new ApiError(404, 'Shade not found');
-  return {
-    shade: shadeId,
-    analysisStatus: shade.analysisStatus,
-    analysisError: shade.analysisError || null,
-    lastFetchedAt: shade.externalSource?.lastFetchedAt || null,
-    updatedAt: shade.updatedAt,
-  };
-};
-
-export const updateShade = async (userId, shadeId, data) => {
-  const definition = shadeDefinitions[shadeId];
-  if (!definition) throw new ApiError(400, 'Unknown shade');
-  const existing = await UserShade.findOne({ userId, shade: shadeId });
-  if (!existing) throw new ApiError(404, 'Shade not found');
-
-  const { error, value } = definition.schema.validate(data, {
-    abortEarly: false,
-    stripUnknown: true,
-  });
-  if (error)
-    throw new ApiError(
-      400,
-      'Validation failed',
-      error.details.map((d) => d.message),
-    );
-
-  existing.data = value;
-  existing.labelPool = definition.buildLabelPool(value);
-  existing.analysisStatus = ANALYSIS_STATUS.READY;
-  existing.analysisError = null;
-  await existing.save();
-
-  // Re-embed asynchronously
-  await embeddingGenerateQueue.add('embed', { userShadeId: existing._id.toString() });
-
-  return stripEmbedding(existing);
+  const [populated] = await populateShades([doc]);
+  return populated;
 };
 
 export const deleteShade = async (userId, shadeId) => {
-  const result = await UserShade.deleteOne({ userId, shade: shadeId });
-  if (!result.deletedCount) throw new ApiError(404, 'Shade not found');
+  assertShade(shadeId);
+  const doc = await UserShade.findOneAndDelete({ userId, shade: shadeId }).lean();
+  if (!doc) throw new ApiError(404, 'Shade not found');
+  await recountItems(doc.itemIds);
   await User.updateOne({ _id: userId }, { $pull: { unlockedShades: shadeId } });
 };
 
-// Powers the Music shade's "Top artists" autocomplete. Strips Spotify's
-// verbose artist object down to what the frontend renders. Cached in Redis
-// for an hour per query — the same handful of popular searches account for
-// most traffic, and Spotify rate-limits us shared across the platform.
-export const searchArtists = async (q) => {
-  const term = String(q || '').trim();
-  if (term.length < 2) return [];
-
-  const cacheKey = `spotify:artist-search:${term.toLowerCase()}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
-
-  const items = await spotifyService.searchArtists(term);
-  const stripped = items.map((a) => ({
-    id: a.id,
-    name: a.name,
-    genres: a.genres || [],
-    image: a.images?.[2]?.url || a.images?.[1]?.url || a.images?.[0]?.url || null,
-  }));
-
-  await redis.set(cacheKey, JSON.stringify(stripped), 'EX', ARTIST_SEARCH_CACHE_TTL_SEC);
-  return stripped;
-};
+/** Number of shades with at least one item: the profile gate (spec §5.1). */
+export const filledShadeCount = (userId) =>
+  UserShade.countDocuments({ userId, 'itemIds.0': { $exists: true } });

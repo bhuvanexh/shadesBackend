@@ -15,3 +15,4 @@ export const goodreadsFetchQueue = makeQueueStub('goodreads-fetch');
 export const embeddingGenerateQueue = makeQueueStub('embedding-generate');
 export const guestCleanupQueue = makeQueueStub('guest-cleanup');
 export const scheduleGuestCleanup = async () => null;
+export const catalogEnrichQueue = makeQueueStub('catalog-enrich');

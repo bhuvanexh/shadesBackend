@@ -5,3 +5,4 @@ import './letterboxdFetch.worker.js';
 import './goodreadsFetch.worker.js';
 import './embeddingGenerate.worker.js';
 import './guestCleanup.worker.js';
+import './catalogEnrich.worker.js';

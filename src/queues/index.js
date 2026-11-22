@@ -2,3 +2,4 @@ export { default as letterboxdFetchQueue } from './letterboxdFetch.queue.js';
 export { default as goodreadsFetchQueue } from './goodreadsFetch.queue.js';
 export { default as embeddingGenerateQueue } from './embeddingGenerate.queue.js';
 export { default as guestCleanupQueue, scheduleGuestCleanup } from './guestCleanup.queue.js';
+export { default as catalogEnrichQueue } from './catalogEnrich.queue.js';

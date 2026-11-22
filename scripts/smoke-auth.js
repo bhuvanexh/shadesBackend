@@ -10,6 +10,8 @@ import { register } from 'node:module';
 
 // Google sign-in is exercised through the development mock (tokens "mock:<sub>:<email>").
 process.env.GOOGLE_AUTH_MOCK = 'true';
+// Shade catalogue served from scripts/fixtures/catalog.json (real provider ids, no network).
+process.env.CATALOG_PROVIDER_MOCK = 'true';
 
 // Register the loader BEFORE we import anything that should be mocked.
 register('./test-loader.mjs', import.meta.url);
@@ -204,52 +206,53 @@ ok('RSVP, attendees, and wishlist work for signed-in users');
 const aliceToken = token;
 const aliceId = r1.body.data.user._id;
 
-// --- GET /api/v1/shades — list definitions ---
-const sDefs = await request.get('/api/v1/shades').set('Authorization', `Bearer ${aliceToken}`);
-if (sDefs.status !== 200) fail('GET /shades → 200', sDefs.body);
-if (!Array.isArray(sDefs.body.data) || sDefs.body.data.length !== 5)
-  fail('5 shade definitions', sDefs.body.data);
-const musicDef = sDefs.body.data.find((d) => d.id === 'music');
-// Music is manual-fill only since Spotify's Nov 2024 / Feb 2026 Web API
-// restrictions retired the playlist flow — hasExternalLink must be false.
-if (!musicDef || musicDef.aiMatchEnabled !== true || musicDef.hasExternalLink !== false)
-  fail('music definition shape', musicDef);
-ok('GET /shades → 5 definitions returned with correct flags');
+// --- Shades v3: definitions, catalogue search, save, shared items, exact counts ---
+const auth = (t) => ({ Authorization: `Bearer ${t}` });
+const sDefs = await request.get('/api/v1/shades');
+if (sDefs.status !== 200 || sDefs.body.data.shades.map((x) => x.id).join() !== 'music,film,books')
+  fail('GET /shades → music, film, books', sDefs.body);
+ok('GET /shades → Music, Film, Books (+ Other coming soon), public');
 
-// --- POST /api/v1/shades/music/fill — Alice fills music ---
-const fillBody = {
-  artists: ['Bon Iver', 'Mitski', 'Phoebe Bridgers'],
-  songs: ['Holocene'],
-  genres: ['indie folk', 'slowcore'],
-  moodDescription: 'late-night drives',
+const search = async (token, kind, q) => {
+  const r = await request
+    .get(`/api/v1/catalog/search?kind=${kind}&q=${encodeURIComponent(q)}`)
+    .set(auth(token));
+  if (r.status !== 200 || !r.body.data.length) fail(`search ${kind} "${q}"`, r.body);
+  return r.body.data[0];
 };
+const pick = (hit) => ({ provider: hit.provider, providerId: hit.providerId });
+const prateek = await search(aliceToken, 'artist', 'prateek');
+const bonIver = await search(aliceToken, 'artist', 'bon iver');
+const holocene = await search(aliceToken, 'song', 'holocene');
+ok(`GET /catalog/search → ${prateek.title}, ${bonIver.title}, ${holocene.title}`);
+
 const sFill = await request
-  .post('/api/v1/shades/music/fill')
-  .set('Authorization', `Bearer ${aliceToken}`)
-  .send(fillBody);
-if (sFill.status !== 201) fail('POST /shades/music/fill → 201', sFill.body);
-if (sFill.body.data.passwordHash) fail('fill response leaks passwordHash');
-if (sFill.body.data.embedding) fail('fill response should strip embedding', sFill.body.data);
-ok('POST /shades/music/fill → 201 (embedding stripped from response)');
+  .put('/api/v1/users/me/shades/music')
+  .set(auth(aliceToken))
+  .send({ lists: { artists: [pick(prateek), pick(bonIver)], songs: [pick(holocene)] } });
+if (sFill.status !== 200 || sFill.body.data.itemCount !== 3)
+  fail('PUT music shade → 200', sFill.body);
+if (sFill.body.data.lists.artists[0].item.title !== prateek.title)
+  fail('rank order kept', sFill.body.data);
+ok('PUT /users/me/shades/music → 200 with ranked lists');
 
-// --- GET /api/v1/shades/me — Alice's shades ---
-const sMine = await request.get('/api/v1/shades/me').set('Authorization', `Bearer ${aliceToken}`);
-if (sMine.status !== 200) fail('GET /shades/me → 200', sMine.body);
-if (!sMine.body.data.length) fail('GET /shades/me returns shades');
-if (sMine.body.data[0].embedding) fail('GET /shades/me must strip embedding');
-ok('GET /shades/me → 200 with embedding stripped');
-
-// Bob also fills music so we have something to cluster + match against
 const bobFill = await request
-  .post('/api/v1/shades/music/fill')
-  .set('Authorization', `Bearer ${bobToken}`)
-  .send({
-    artists: ['Bon Iver', 'Big Thief', 'Sufjan Stevens'],
-    genres: ['indie folk'],
-    moodDescription: 'late-night drives',
-  });
-if (bobFill.status !== 201) fail('Bob fills music → 201', bobFill.body);
-ok('Bob fills music shade');
+  .put('/api/v1/users/me/shades/music')
+  .set(auth(bobToken))
+  .send({ lists: { artists: [pick(bonIver)] } });
+if (bobFill.status !== 200) fail('Bob saves music → 200', bobFill.body);
+const sMine = await request.get('/api/v1/users/me/shades').set(auth(bobToken));
+if (sMine.status !== 200 || sMine.body.data[0].lists.artists[0].item.title !== bonIver.title)
+  fail('GET /users/me/shades → Bob’s list', sMine.body);
+const { default: CatalogItem } = await import('../src/models/CatalogItem.js');
+const shared = await CatalogItem.findOne({ providerId: bonIver.providerId }).lean();
+if (shared.userCount !== 2) fail('Bon Iver userCount === 2', shared);
+const empty = await request
+  .put('/api/v1/users/me/shades/books')
+  .set(auth(bobToken))
+  .send({ lists: {} });
+if (empty.status !== 400) fail('saving an empty shade is refused', empty.body);
+ok('Shared catalogue item counts both users (userCount 2); empty shade refused');
 
 // --- GET /api/v1/globe — v1 clustering is retired until Phase 4 (people globe). It must still
 // answer, and it must not expose anyone: v3 users have no precomputed h3Cells.
@@ -311,24 +314,10 @@ if (sMsgList.status !== 200 || sMsgList.body.data.items.length !== 1)
   fail('Bob reads messages', sMsgList.body);
 ok('GET /conversations + /conversations/:id/messages → 200');
 
-// --- GET /api/v1/matching/usage ---
-const sUsage = await request
-  .get('/api/v1/matching/usage')
-  .set('Authorization', `Bearer ${aliceToken}`);
-if (sUsage.status !== 200) fail('matching usage → 200', sUsage.body);
-if (sUsage.body.data.music?.limit !== 5) fail('usage shape', sUsage.body.data);
-ok('GET /matching/usage → 200 with per-shade quotas');
-
-// --- POST /api/v1/matching/music — Alice runs AI Match ---
-const sMatch = await request
-  .post('/api/v1/matching/music')
-  .set('Authorization', `Bearer ${aliceToken}`);
-if (sMatch.status !== 200) fail('runMatch → 200', sMatch.body);
-if (!Array.isArray(sMatch.body.data) || sMatch.body.data.length < 1)
-  fail('match returns top users', sMatch.body);
-if (String(sMatch.body.data[0].user._id) !== String(bobId))
-  fail('Bob is the top match', sMatch.body.data);
-ok(`POST /matching/music → 200, top match is Bob (similarity ${sMatch.body.data[0].similarity})`);
+// --- Parked AI Match is unmounted (DECISIONS, Phase 2) ---
+const sMatch = await request.post('/api/v1/matching/music').set(auth(aliceToken));
+if (sMatch.status !== 404) fail('POST /matching/music → 404 (unmounted)', sMatch.body);
+ok('Parked /matching and /feed routes are unmounted');
 
 // --- POST /api/v1/moderation/block/:userId — Alice blocks Bob ---
 const sBlock = await request
@@ -357,18 +346,12 @@ const sReport = await request
 if (sReport.status !== 201) fail('file report → 201', sReport.body);
 ok('POST /moderation/reports → 201');
 
-// --- AI Match rate limit: hit it 4 more times then expect 429 on the 6th call (5 allowed total) ---
-let lastStatus = 200;
-for (let i = 0; i < 5; i++) {
-  const r = await request
-    .post('/api/v1/matching/music')
-    .set('Authorization', `Bearer ${aliceToken}`);
-  lastStatus = r.status;
-}
-if (lastStatus !== 429) fail(`6th matching call should be 429, got ${lastStatus}`);
-ok('AI Match rate limit: 6th call returned 429');
+// --- Deleting an account stops its picks counting ---
+await request.delete('/api/v1/users/me').set(auth(bobToken));
+const afterDelete = await CatalogItem.findOne({ providerId: bonIver.providerId }).lean();
+if (afterDelete.userCount !== 1)
+  fail('Bon Iver userCount back to 1 after Bob deletes his account', afterDelete);
+ok('Account deletion recounts catalogue items');
 
-await mongoose.disconnect();
-await mongod.stop();
 console.log('\nALL CHECKS PASSED');
 process.exit(0);

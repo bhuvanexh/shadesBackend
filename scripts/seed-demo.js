@@ -6,6 +6,11 @@ import User from '../src/models/User.js';
 import Event from '../src/models/Event.js';
 import EventType from '../src/models/EventType.js';
 import UserShade from '../src/models/UserShade.js';
+import CatalogItem, { catalogKey } from '../src/models/CatalogItem.js';
+import { normalizeText } from '../src/services/catalog/normalize.js';
+import { recountItems } from '../src/services/catalog/index.js';
+import { buildDemoPeople } from './seed/demoPeople.js';
+import { readFileSync } from 'node:fs';
 import { AVATAR_IDS } from '../src/constants/profile.js';
 import { H3_PERSON_RESOLUTION } from '../src/constants/ncr.js';
 
@@ -75,179 +80,14 @@ const plans = [
   ['Photo Walk', 'walks', 'India Gate', 77.2295, 28.6129, 0],
   ['Birdsong Trail', 'walks', 'Okhla', 77.309, 28.552, 0],
 ];
-const demoPeople = [
-  {
-    username: 'sana_sketches',
-    area: 'Hauz Khas',
-    point: [77.1943, 28.5535],
-    shades: {
-      music: {
-        artists: ['Prateek Kuhad', 'The Local Train'],
-        genres: ['indie', 'acoustic'],
-        moodDescription: 'soft songs for a long walk',
-      },
-      mood: {
-        mood: 'Open to new things',
-        description: 'Looking for a low-key plan and kind people.',
-      },
-      hobbies: {
-        hobbies: ['sketching', 'slow walks'],
-        placesVisited: ['Lodhi Garden'],
-        bucketList: ['old Delhi food walk'],
-        oneLiner: 'Usually carrying a sketchbook.',
-      },
-    },
-  },
-  {
-    username: 'arjun_afterhours',
-    area: 'Connaught Place',
-    point: [77.219, 28.6325],
-    shades: {
-      music: {
-        artists: ['A.R. Rahman', 'FKJ'],
-        genres: ['electronic', 'film scores'],
-        moodDescription: 'one more song before heading home',
-      },
-      cinema: {
-        films: ['The Lunchbox', 'Her'],
-        directors: ['Ritesh Batra', 'Sofia Coppola'],
-        genres: ['indie', 'romance'],
-        line: 'Big feelings, quiet films.',
-      },
-      mood: { mood: 'Curious', description: 'Always up for a good conversation.' },
-    },
-  },
-  {
-    username: 'mira_reads',
-    area: 'Khan Market',
-    point: [77.2273, 28.6003],
-    shades: {
-      books: {
-        books: ['The Namesake', 'Tomorrow, and Tomorrow, and Tomorrow'],
-        authors: ['Jhumpa Lahiri', 'Gabrielle Zevin'],
-        genres: ['literary fiction'],
-        currentlyReading: 'A book I promised to return',
-      },
-      mood: { mood: 'Cozy', description: 'Tea, a corner table, and no rush.' },
-    },
-  },
-  {
-    username: 'kabir_onfilm',
-    area: 'Saket',
-    point: [77.2066, 28.5245],
-    shades: {
-      cinema: {
-        films: ['Piku', 'Before Sunrise'],
-        directors: ['Shoojit Sircar', 'Richard Linklater'],
-        genres: ['drama', 'slice of life'],
-        line: 'I like films that feel like a good chat.',
-      },
-      hobbies: {
-        hobbies: ['street photography', 'movie nights'],
-        placesVisited: ['India Gate'],
-        bucketList: ['film club'],
-        oneLiner: 'Photographs the chai break too.',
-      },
-    },
-  },
-  {
-    username: 'leena_latebrunch',
-    area: 'Greater Kailash',
-    point: [77.243, 28.549],
-    shades: {
-      music: {
-        artists: ['Lifafa', 'Ritviz'],
-        genres: ['indie', 'electronic'],
-        moodDescription: 'bright beats and late brunches',
-      },
-      books: {
-        books: ['Crying in H Mart', 'The God of Small Things'],
-        authors: ['Michelle Zauner', 'Arundhati Roy'],
-        genres: ['memoir', 'literary fiction'],
-        currentlyReading: 'A story with complicated sisters',
-      },
-      mood: { mood: 'Sunny', description: 'Here for food recs and friendly faces.' },
-    },
-  },
-  {
-    username: 'dev_builds',
-    area: 'Sector 62',
-    point: [77.365, 28.62],
-    shades: {
-      music: {
-        artists: ['Nucleya', 'Daft Punk'],
-        genres: ['dance', 'electronic'],
-        moodDescription: 'shipping a side project, taking a dance break',
-      },
-      hobbies: {
-        hobbies: ['tiny apps', 'badminton'],
-        placesVisited: ['Noida'],
-        bucketList: ['build night with strangers'],
-        oneLiner: 'Mostly here to make something together.',
-      },
-    },
-  },
-  {
-    username: 'nisha_nature',
-    area: 'Lodhi Garden',
-    point: [77.219, 28.593],
-    shades: {
-      books: {
-        books: ['Braiding Sweetgrass', 'A Field Guide to Getting Lost'],
-        authors: ['Robin Wall Kimmerer', 'Rebecca Solnit'],
-        genres: ['nature writing'],
-        currentlyReading: 'Something borrowed from a friend',
-      },
-      mood: { mood: 'Grounded', description: 'An outdoor plan is usually a yes.' },
-    },
-  },
-  {
-    username: 'rohan_cooks',
-    area: 'Cyber Hub',
-    point: [77.088, 28.495],
-    shades: {
-      hobbies: {
-        hobbies: ['cooking', 'finding small cafes'],
-        placesVisited: ['Old Delhi', 'Gurugram'],
-        bucketList: ['host a supper club'],
-        oneLiner: 'I bring too much food.',
-      },
-      mood: { mood: 'Social', description: 'New friends welcome, spice tolerance negotiable.' },
-    },
-  },
-  {
-    username: 'tara_tunes',
-    area: 'Mayur Vihar',
-    point: [77.295, 28.608],
-    shades: {
-      music: {
-        artists: ['Arooj Aftab', 'Anuv Jain'],
-        genres: ['indie', 'jazz'],
-        moodDescription: 'something gentle playing in the background',
-      },
-      cinema: {
-        films: ['Past Lives', 'The Farewell'],
-        directors: ['Celine Song', 'Lulu Wang'],
-        genres: ['drama'],
-        line: 'The walk home after a film is part of the film.',
-      },
-    },
-  },
-  {
-    username: 'iman_wanders',
-    area: 'Mehrauli',
-    point: [77.1855, 28.5183],
-    shades: {
-      hobbies: {
-        hobbies: ['heritage walks', 'film photography'],
-        placesVisited: ['Mehrauli Archaeological Park'],
-        bucketList: ['see the city before it gets hot'],
-        oneLiner: 'Slow walking speed, many photo stops.',
-      },
-      mood: { mood: 'Unhurried', description: 'One nice plan is enough.' },
-    },
-  },
-];
+// About 60 demo people with v3 shades built from real catalogue fixtures (no network).
+const fixtures = JSON.parse(
+  readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'),
+).items;
+const demoPeople = buildDemoPeople(fixtures, { count: 60 });
+// The first ten keep the ids they had in the earlier demo; the rest are keyed by username.
+const personId = (index, profile) =>
+  idFor(index < 10 ? 'person-' + index : 'person-' + profile.username);
 
 try {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
@@ -260,7 +100,7 @@ try {
   };
   await assertFree(adminId, username);
   for (const [index, profile] of demoPeople.entries()) {
-    await assertFree(idFor('person-' + index), profile.username);
+    await assertFree(personId(index, profile), profile.username);
   }
 
   // Fields from the v1/v2 account model, removed if this database predates migration 002.
@@ -296,50 +136,114 @@ try {
     { upsert: true, runValidators: true },
   );
 
+  // Catalogue items the demo uses, with their real provider ids (already enriched).
+  const itemIdFor = new Map();
+  for (const item of fixtures) {
+    const key = catalogKey(item.provider, item.kind, item.providerId);
+    const doc = await CatalogItem.findOneAndUpdate(
+      { key },
+      {
+        $set: {
+          key,
+          kind: item.kind,
+          provider: item.provider,
+          providerId: item.providerId,
+          title: item.title,
+          subtitle: item.subtitle || '',
+          year: item.year ?? null,
+          language: item.language || null,
+          genres: item.genres || [],
+          tags: item.tags || [],
+          creatorIds: item.creatorIds || [],
+          creatorNames: item.creatorNames || [],
+          thumbUrl: item.thumbUrl || null,
+          matchKey: item.matchKey || null,
+          verified: true,
+          enrichedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true },
+    );
+    itemIdFor.set(key, doc._id);
+  }
+  const resolveRef = async (kind, ref) => {
+    if (ref.text) {
+      const norm = normalizeText(ref.text);
+      const key = catalogKey('text', kind, norm);
+      const doc = await CatalogItem.findOneAndUpdate(
+        { key },
+        {
+          $setOnInsert: {
+            key,
+            kind,
+            provider: 'text',
+            providerId: norm,
+            title: ref.text,
+            verified: false,
+            enrichedAt: new Date(),
+          },
+        },
+        { upsert: true, new: true },
+      );
+      return doc._id;
+    }
+    return itemIdFor.get(catalogKey(ref.provider, kind, ref.providerId));
+  };
+  const LIST_KIND = {
+    artists: 'artist',
+    albums: 'album',
+    songs: 'song',
+    films: 'film',
+    directors: 'director',
+    books: 'book',
+    authors: 'author',
+  };
+
+  let shadeCount = 0;
+  const touchedItems = new Set();
   for (const [index, profile] of demoPeople.entries()) {
-    const profileId = idFor('person-' + index);
+    const profileId = personId(index, profile);
     await User.findOneAndUpdate(
       { _id: profileId },
       {
         $set: demoAccount(index, {
           username: profile.username,
           role: 'user',
-          pronouns: ['she/her', 'he/him', 'they/them', null][index % 4],
-          location: demoLocation(profile.point, profile.area),
+          pronouns: profile.pronouns,
+          avatarId: profile.avatarId,
+          location: { h3Cell: profile.h3Cell, localityName: profile.area, updatedAt: new Date() },
           unlockedShades: Object.keys(profile.shades),
         }),
         $unset: LEGACY_UNSET,
       },
       { upsert: true, runValidators: true },
     );
-    for (const [shade, data] of Object.entries(profile.shades)) {
-      const labelPool =
-        shade === 'music'
-          ? data.artists
-          : shade === 'cinema'
-            ? data.films
-            : shade === 'books'
-              ? data.books
-              : shade === 'hobbies'
-                ? data.hobbies
-                : [data.mood];
+    // Replace this demo person's shades (and drop any older-format ones).
+    const old = await UserShade.find({ userId: profileId }).select('itemIds').lean();
+    old.forEach((doc) => (doc.itemIds || []).forEach((id) => touchedItems.add(String(id))));
+    await UserShade.deleteMany({ userId: profileId, shade: { $nin: Object.keys(profile.shades) } });
+    for (const [shade, lists] of Object.entries(profile.shades)) {
+      const stored = {};
+      const itemIds = [];
+      for (const [listId, refs] of Object.entries(lists)) {
+        stored[listId] = [];
+        for (const ref of refs) {
+          const itemId = await resolveRef(LIST_KIND[listId], ref);
+          if (!itemId || itemIds.some((id) => String(id) === String(itemId))) continue;
+          itemIds.push(itemId);
+          stored[listId].push({ itemId, rank: stored[listId].length + 1 });
+        }
+      }
+      itemIds.forEach((id) => touchedItems.add(String(id)));
       await UserShade.findOneAndUpdate(
         { userId: profileId, shade },
-        {
-          $set: {
-            data,
-            labelPool,
-            analysisStatus: 'ready',
-            // These local fixtures need a non-null vector for the people globe. A
-            // compact marked demo vector intentionally won't match real embedding
-            // dimensions, so AI matching naturally skips these demo-only profiles.
-            embedding: [0.001, 0.002, 0.003],
-          },
-        },
-        { upsert: true, runValidators: true },
+        { $set: { lists: stored, itemIds }, $inc: { version: 1 } },
+        { upsert: true },
       );
+      shadeCount += 1;
     }
   }
+  await recountItems([...touchedItems]);
 
   const typeIds = new Map();
   for (const [index, [name, slug, emoji, color]] of types.entries()) {
@@ -415,7 +319,7 @@ try {
       ' upcoming), 8 event types, ' +
       demoPeople.length +
       ' demo people with ' +
-      demoPeople.reduce((count, person) => count + Object.keys(person.shades).length, 0) +
+      shadeCount +
       ' filled shades.',
   );
   console.log('Date (IST): ' + new Date(now + istOffset).toISOString().slice(0, 10));

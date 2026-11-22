@@ -12,3 +12,6 @@ if (typeof r.call !== 'function') {
 }
 
 export default r;
+
+// The smoke harness always runs on the in-memory mock, so background jobs run inline.
+export const isRedisMock = true;
