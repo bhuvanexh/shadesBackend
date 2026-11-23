@@ -12,6 +12,8 @@ import UserShade from './src/models/UserShade.js';
 import FistBump from './src/models/FistBump.js';
 import Notification from './src/models/Notification.js';
 import Counter from './src/models/Counter.js';
+import BaseMessage from './src/models/BaseMessage.js';
+import Setting from './src/models/Setting.js';
 import Conversation from './src/models/Conversation.js';
 import Message from './src/models/Message.js';
 import BlockList from './src/models/BlockList.js';
@@ -37,6 +39,8 @@ await Promise.all([
   FistBump.createIndexes(),
   Notification.createIndexes(),
   Counter.createIndexes(),
+  BaseMessage.createIndexes(),
+  Setting.createIndexes(),
   Conversation.createIndexes(),
   Message.createIndexes(),
   BlockList.createIndexes(),

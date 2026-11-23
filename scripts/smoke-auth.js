@@ -291,6 +291,26 @@ if (sMyCard.status !== 200 || sMyCard.headers['content-type'] !== 'image/png')
   fail('own shade card → PNG', sMyCard.status);
 ok('Cards: OG image, own shade card (PNG); /u/:username serves og tags');
 
+// --- Base chat (Phase 7, spec §12): visitors read, accounts post ---
+const sCfg = await request.get('/api/v1/config');
+if (sCfg.body.data.features.baseChat) {
+  const sPost = await request
+    .post('/api/v1/base/messages')
+    .set(auth(aliceToken))
+    .send({ text: 'hello Base' });
+  if (sPost.status !== 201) fail('an account can post in Base', sPost.body);
+  const sRead = await request.get('/api/v1/base/messages');
+  if (sRead.status !== 200 || sRead.body.data.items[0]?.text !== 'hello Base')
+    fail('visitors can read Base', sRead.body);
+  if ((await request.post('/api/v1/base/messages').send({ text: 'x' })).status !== 401)
+    fail('visitors cannot post');
+  ok('Base: account posts, visitor reads, visitor cannot post');
+} else {
+  if ((await request.get('/api/v1/base/messages')).status !== 404)
+    fail('/base hidden while the flag is off');
+  ok('Base hidden while FEATURE_BASE_CHAT is off');
+}
+
 // --- Fist bumps (Phase 5, spec §9): Alice (admin, Google) → Bob (upgraded to Google) ---
 const sNoSocial = await request
   .post('/api/v1/fistbumps')

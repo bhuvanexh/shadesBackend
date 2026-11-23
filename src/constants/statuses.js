@@ -16,6 +16,7 @@ export const REPORT_STATUS_VALUES = Object.values(REPORT_STATUS);
 export const REPORT_TARGET_TYPE = {
   USER: 'user',
   MESSAGE: 'message',
+  BASE_MESSAGE: 'base_message', // Base chat (Phase 7)
 };
 export const REPORT_TARGET_TYPE_VALUES = Object.values(REPORT_TARGET_TYPE);
 

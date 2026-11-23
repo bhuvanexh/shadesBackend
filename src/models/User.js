@@ -60,6 +60,11 @@ const userSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    // Base chat mute (spec §12): until a date (24 h) or permanent. Set by admins.
+    baseMute: {
+      until: { type: Date, default: null },
+      permanent: { type: Boolean, default: false },
+    },
     // Email types this person unsubscribed from (spec §10). Google users only receive email.
     emailOptOut: { type: [String], default: [] },
 

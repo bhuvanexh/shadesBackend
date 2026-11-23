@@ -7,6 +7,7 @@ import User from '../../models/User.js';
 import UserShade from '../../models/UserShade.js';
 import FistBump from '../../models/FistBump.js';
 import Notification from '../../models/Notification.js';
+import BaseMessage from '../../models/BaseMessage.js';
 import Conversation from '../../models/Conversation.js';
 import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
@@ -25,6 +26,7 @@ export const deleteUserCompletely = async (userId) => {
     UserShade.deleteMany({ userId }),
     FistBump.deleteMany({ $or: [{ fromUserId: userId }, { toUserId: userId }] }),
     Notification.deleteMany({ $or: [{ userId }, { actorId: userId }] }),
+    BaseMessage.deleteMany({ userId }),
     User.updateMany({ 'bumpAttempts.userId': userId }, { $pull: { bumpAttempts: { userId } } }),
     BlockList.deleteMany({ $or: [{ blockerId: userId }, { blockedId: userId }] }),
     Message.deleteMany({ conversationId: { $in: conversationIds } }),
