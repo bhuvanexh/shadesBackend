@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import { latLngToCell } from 'h3-js';
 import User from '../src/models/User.js';
 import Event from '../src/models/Event.js';
-import EventType from '../src/models/EventType.js';
+import EventType, { defaultShadeFor } from '../src/models/EventType.js';
 import UserShade from '../src/models/UserShade.js';
 import CatalogItem, { catalogKey } from '../src/models/CatalogItem.js';
 import { normalizeText } from '../src/services/catalog/normalize.js';
@@ -54,6 +54,13 @@ const types = [
   ['Walks', 'walks', '🏛️', '#e0a060'],
 ];
 // Fictional gatherings at plausible map positions; these are not real listings.
+// [title, type slug, area, lng, lat, IST weekdays (0 = Sun), start hour, end hour]
+const series = [
+  ['Demo Jazz Tuesdays & Saturdays', 'music', 'Hauz Khas', 77.1947, 28.5535, [2, 6], 20, 22.5],
+  ['Demo Sunday Heritage Walk', 'walks', 'Mehrauli', 77.1855, 28.5183, [0], 7, 9],
+  ['Demo Weekday Book Club', 'books', 'Khan Market', 77.2273, 28.6003, [1, 3, 5], 18.5, 20],
+  ['Demo Late Film Club', 'film-art', 'Lodhi', 77.2253, 28.5893, [4, 6], 21, 23.5],
+];
 const plans = [
   ['Rooftop Jam', 'music', 'Hauz Khas', 77.1945, 28.553, 350],
   ['Indie Unplugged', 'music', 'Connaught Place', 77.219, 28.6325, 250],
@@ -253,7 +260,17 @@ try {
     // Preserve admin edits to existing master data.
     const type = await EventType.findOneAndUpdate(
       { slug },
-      { $setOnInsert: { name, slug, emoji, color, sortOrder: (index + 1) * 10, active: true } },
+      {
+        $setOnInsert: {
+          name,
+          slug,
+          emoji,
+          color,
+          shade: defaultShadeFor(slug),
+          sortOrder: (index + 1) * 10,
+          active: true,
+        },
+      },
       { upsert: true, returnDocument: 'after', runValidators: true },
     );
     if (!type.active)
@@ -306,6 +323,44 @@ try {
           price: { kind: amount ? 'paid' : 'free', amountInr: amount || null },
           sourceUrl: '',
           status: 'published',
+          origin: 'admin',
+          recurrence: null,
+          exceptions: [],
+          createdBy: adminId,
+        },
+      },
+      { upsert: true, runValidators: true },
+    );
+  }
+
+  // Weekly demo series (Phase 8): something on Tomorrow and This weekend whatever the day.
+  // Their descriptions start "Demo series" so the smoke test can tell them from today's plans.
+  const firstDay = new Date(midnight - 7 * 86_400_000); // started a week ago (IST midnight)
+  const atIst = (hours) => new Date(firstDay.getTime() + hours * 3_600_000);
+  for (const [index, [title, slug, area, lng, lat, weekdays, from, to]] of series.entries()) {
+    const _id = idFor('series-' + index);
+    const existing = await Event.findById(_id);
+    if (existing && String(existing.createdBy) !== String(adminId))
+      throw new Error('Demo event ID collision; refusing to replace another author’s event.');
+    await Event.findOneAndUpdate(
+      { _id },
+      {
+        $set: {
+          title,
+          type: typeIds.get(slug),
+          area,
+          description:
+            'Demo series — a fictional weekly meetup for exploring Shades. This is sample data.',
+          venueName: 'Demo Social Space · ' + area,
+          startsAt: atIst(from),
+          endsAt: atIst(to),
+          recurrence: { weekdays, until: null },
+          exceptions: [],
+          location: { type: 'Point', coordinates: [lng, lat] },
+          price: { kind: 'free', amountInr: null },
+          sourceUrl: '',
+          status: 'published',
+          origin: 'admin',
           createdBy: adminId,
         },
       },
@@ -319,7 +374,9 @@ try {
       ongoing +
       ' ongoing, ' +
       (plans.length - ongoing) +
-      ' upcoming), 8 event types, ' +
+      ' upcoming), ' +
+      series.length +
+      ' weekly series, 8 event types, ' +
       demoPeople.length +
       ' demo people with ' +
       shadeCount +
@@ -330,7 +387,7 @@ try {
     'Sign in with "Log in as demo user" on the sign-in sheet (development only). Admin: @' +
       username,
   );
-  console.log('Rerun npm run seed:demo on another day to refresh the same demo events.');
+  console.log('Rerun npm run seed:demo on another day to refresh today’s demo events.');
 } catch (error) {
   console.error('Demo seed failed: ' + error.message);
   process.exitCode = 1;

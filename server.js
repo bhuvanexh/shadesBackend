@@ -19,7 +19,9 @@ import Message from './src/models/Message.js';
 import BlockList from './src/models/BlockList.js';
 import Report from './src/models/Report.js';
 import Event from './src/models/Event.js';
-import EventType from './src/models/EventType.js';
+import EventType, { defaultShadeFor } from './src/models/EventType.js';
+import EventGoing from './src/models/EventGoing.js';
+import Venue from './src/models/Venue.js';
 
 await connectDB();
 console.log('DB connected');
@@ -47,20 +49,24 @@ await Promise.all([
   Report.createIndexes(),
   Event.createIndexes(),
   EventType.createIndexes(),
+  EventGoing.createIndexes(),
+  Venue.createIndexes(),
 ]);
 console.log('Indexes synced');
 
 if ((await EventType.estimatedDocumentCount()) === 0) {
-  await EventType.insertMany([
-    { name: 'Music', slug: 'music', emoji: '🎸', color: '#8b6bff', sortOrder: 10 },
-    { name: 'Comedy', slug: 'comedy', emoji: '🎤', color: '#ff7a3d', sortOrder: 20 },
-    { name: 'Film & Art', slug: 'film-art', emoji: '🎨', color: '#ff4fa3', sortOrder: 30 },
-    { name: 'Books', slug: 'books', emoji: '📚', color: '#1fc7b0', sortOrder: 40 },
-    { name: 'Food', slug: 'food', emoji: '🍜', color: '#ffcf1f', sortOrder: 50 },
-    { name: 'Move', slug: 'move', emoji: '🏃', color: '#2fcf6a', sortOrder: 60 },
-    { name: 'Tech', slug: 'tech', emoji: '💻', color: '#2fa8ff', sortOrder: 70 },
-    { name: 'Walks', slug: 'walks', emoji: '🏛️', color: '#e0a060', sortOrder: 80 },
-  ]);
+  await EventType.insertMany(
+    [
+      { name: 'Music', slug: 'music', emoji: '🎸', color: '#8b6bff', sortOrder: 10 },
+      { name: 'Comedy', slug: 'comedy', emoji: '🎤', color: '#ff7a3d', sortOrder: 20 },
+      { name: 'Film & Art', slug: 'film-art', emoji: '🎨', color: '#ff4fa3', sortOrder: 30 },
+      { name: 'Books', slug: 'books', emoji: '📚', color: '#1fc7b0', sortOrder: 40 },
+      { name: 'Food', slug: 'food', emoji: '🍜', color: '#ffcf1f', sortOrder: 50 },
+      { name: 'Move', slug: 'move', emoji: '🏃', color: '#2fcf6a', sortOrder: 60 },
+      { name: 'Tech', slug: 'tech', emoji: '💻', color: '#2fa8ff', sortOrder: 70 },
+      { name: 'Walks', slug: 'walks', emoji: '🏛️', color: '#e0a060', sortOrder: 80 },
+    ].map((type) => ({ ...type, shade: defaultShadeFor(type.slug) })),
+  );
   console.log('Seeded initial event type master data');
 }
 

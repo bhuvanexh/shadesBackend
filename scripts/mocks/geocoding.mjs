@@ -19,3 +19,6 @@ export const reverseGeocode = async (lng, lat) => ({
   coordinates: { lng, lat },
   context: { country: 'India', region: 'Maharashtra', place: 'Mumbai' },
 });
+
+export const GEOCODING_ATTRIBUTION = '© MapTiler © OpenStreetMap contributors';
+export const geocodingProvider = () => 'mock';

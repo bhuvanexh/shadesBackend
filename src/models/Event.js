@@ -1,5 +1,43 @@
 import mongoose from 'mongoose';
 
+// Events (spec §13). A recurring event is one document (a weekly series); its occurrences are
+// expanded at query time (services/events/recurrence.js). startsAt/endsAt are the first
+// occurrence. "Who's going" lives in EventGoing, per occurrence.
+
+export const EVENT_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  PUBLISHED: 'published',
+  REJECTED: 'rejected',
+  CANCELLED: 'cancelled',
+});
+export const EVENT_ORIGIN = Object.freeze({
+  ADMIN: 'admin',
+  SUBMISSION: 'submission',
+  IMPORT: 'import',
+});
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+const recurrenceSchema = new mongoose.Schema(
+  {
+    // IST weekdays, 0 = Sunday … 6 = Saturday
+    weekdays: {
+      type: [{ type: Number, min: 0, max: 6 }],
+      validate: (v) => v.length > 0 && v.length <= 7,
+    },
+    until: { type: String, match: DAY, default: null }, // last IST date, inclusive
+  },
+  { _id: false },
+);
+
+const reviewSchema = new mongoose.Schema(
+  {
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    at: { type: Date },
+    reason: { type: String, maxlength: 300, default: '' },
+  },
+  { _id: false },
+);
+
 const eventSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 120 },
@@ -7,6 +45,10 @@ const eventSchema = new mongoose.Schema(
     type: { type: mongoose.Schema.Types.ObjectId, ref: 'EventType', required: true, index: true },
     startsAt: { type: Date, required: true, index: true },
     endsAt: { type: Date, required: true, index: true },
+    recurrence: { type: recurrenceSchema, default: null },
+    exceptions: { type: [{ type: String, match: DAY }], default: [] }, // cancelled IST dates
+    // Where: a saved venue when there is one, and always a copy for the map.
+    venue: { type: mongoose.Schema.Types.ObjectId, ref: 'Venue', default: null },
     venueName: { type: String, required: true, trim: true, maxlength: 150 },
     area: { type: String, required: true, trim: true, maxlength: 100 },
     location: {
@@ -18,13 +60,25 @@ const eventSchema = new mongoose.Schema(
       amountInr: { type: Number, min: 0, default: null },
     },
     sourceUrl: { type: String, default: '', maxlength: 500 },
-    status: { type: String, enum: ['published', 'cancelled'], default: 'published', index: true },
-    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-    interested: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    status: {
+      type: String,
+      enum: Object.values(EVENT_STATUS),
+      default: EVENT_STATUS.PUBLISHED,
+      index: true,
+    },
+    origin: { type: String, enum: Object.values(EVENT_ORIGIN), default: EVENT_ORIGIN.ADMIN },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // Submissions (spec §13)
+    submittedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    submitterNote: { type: String, default: '', maxlength: 500 },
+    review: { type: reviewSchema, default: null },
   },
   { timestamps: true },
 );
 eventSchema.index({ location: '2dsphere' });
-eventSchema.index({ startsAt: 1, endsAt: 1, status: 1 });
+eventSchema.index({ status: 1, startsAt: 1, endsAt: 1 });
+eventSchema.index({ status: 1, 'recurrence.until': 1 });
+eventSchema.index({ submittedBy: 1, createdAt: -1 });
+eventSchema.index({ status: 1, origin: 1, createdAt: 1 });
 
 export default mongoose.model('Event', eventSchema);
