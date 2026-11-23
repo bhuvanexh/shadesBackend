@@ -9,10 +9,19 @@ import redis from './config/redis.js';
 import routes from './routes/index.js';
 import errorHandler from './middlewares/errorHandler.js';
 import { corsOrigin, nodeEnv } from './config/env.js';
+import { mountPreviews } from './modules/previews/previews.js';
 
 const app = express();
 
-app.use(helmet());
+// Card images are shown cross-origin by the web app, so CORP must allow it. CSP is off: the API
+// serves JSON and PNGs, and the built SPA (when served from here) loads Mapbox workers and tiles.
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }),
+);
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(morgan('dev'));
 // gzip responses over 1 kB: the People dots payload is mostly repeated text (spec §17 budget).
@@ -38,6 +47,8 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1', routes);
+// Link previews for /u, /i, /e (and, in production, the built frontend). Spec §11.4.
+mountPreviews(app);
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
 app.use(errorHandler);

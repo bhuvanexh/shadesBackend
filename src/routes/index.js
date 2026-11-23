@@ -7,6 +7,8 @@ import { connectionRoutes, fistBumpRoutes } from '../modules/fistbumps/fistbump.
 import matchRoutes from '../modules/match/match.routes.js';
 import notificationRoutes from '../modules/notifications/notification.routes.js';
 import emailRoutes from '../modules/email/email.routes.js';
+import cardRoutes from '../modules/cards/cards.routes.js';
+import interlinkedRoutes from '../modules/interlinked/interlinked.routes.js';
 import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
 import geoRoutes from '../modules/geo/geo.routes.js';
@@ -32,6 +34,8 @@ router.use('/connections', connectionRoutes);
 router.use('/match', matchRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/email', emailRoutes);
+router.use('/cards', cardRoutes);
+router.use('/interlinked', requireFeature('interlinkedTest'), interlinkedRoutes);
 // 1:1 chat stays behind FEATURE_CHAT_1TO1 (off): the UI shows 'Chat · coming soon' (spec §9).
 router.use('/conversations', requireFeature('chat1to1'), messagingRoutes);
 router.use('/moderation', moderationRoutes);
