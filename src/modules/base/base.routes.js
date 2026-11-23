@@ -17,6 +17,7 @@ const router = Router();
 
 router.get('/messages', optionalAuthenticate, validate(baseListSchema, 'query'), ctrl.list);
 router.get('/state', optionalAuthenticate, ctrl.state);
+router.get('/latest', ctrl.latest);
 router.post('/messages', authenticate, validate(basePostSchema), ctrl.post);
 router.post('/messages/:id/report', authenticate, validate(baseReportSchema), ctrl.report);
 

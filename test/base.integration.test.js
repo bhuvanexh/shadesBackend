@@ -76,6 +76,9 @@ describe('access (spec §4.1, §12)', () => {
       canPost: false,
       mute: null,
     });
+    expect((await request.get('/api/v1/base/latest')).body.data.latestAt).toBe(
+      sent.body.data.createdAt,
+    );
   });
 });
 

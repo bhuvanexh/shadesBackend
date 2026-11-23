@@ -114,10 +114,31 @@ export const listMessages = async (viewer, { before } = {}) => {
 
 const dropVisitorCache = async () => {
   try {
-    await redis.del(VISITOR_KEY);
+    await redis.del(VISITOR_KEY, 'base:latestAt:v1');
   } catch {
     /* non-fatal */
   }
+};
+
+/** GET /base/latest — only the newest message's time, for unread dots (cached, no content). */
+export const latest = async () => {
+  try {
+    const hit = await redis.get('base:latestAt:v1');
+    if (hit) return JSON.parse(hit);
+  } catch {
+    /* fall through */
+  }
+  const doc = await BaseMessage.findOne({ room: 'base', deletedAt: null })
+    .sort({ createdAt: -1 })
+    .select('createdAt')
+    .lean();
+  const result = { latestAt: doc?.createdAt || null };
+  try {
+    await redis.set('base:latestAt:v1', JSON.stringify(result), 'EX', LIMITS.visitorCacheSeconds);
+  } catch {
+    /* non-fatal */
+  }
+  return result;
 };
 
 /** GET /base/state — what the composer needs: slow mode, and the viewer's mute. */

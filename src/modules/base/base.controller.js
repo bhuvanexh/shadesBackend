@@ -7,6 +7,7 @@ const ok = (res, data, status = 200) => res.status(status).json(new ApiResponse(
 export const list = asyncWrapper(async (req, res) =>
   ok(res, await Base.listMessages(req.user, { before: req.query.before })),
 );
+export const latest = asyncWrapper(async (_req, res) => ok(res, await Base.latest()));
 export const state = asyncWrapper(async (req, res) => ok(res, await Base.getState(req.user)));
 export const post = asyncWrapper(async (req, res) =>
   ok(res, await Base.post(req.user, req.body.text), 201),
