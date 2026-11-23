@@ -60,6 +60,8 @@ export const search = async ({ q }) => {
       }));
   } catch (err) {
     // Saved venues still work when the geocoder is down; the client shows a note.
+    if (process.env.NODE_ENV !== 'test')
+      console.warn(`[venues] place search failed: ${err?.message || err}`);
     placesError = err?.code === 'GEOCODING_UNAVAILABLE' ? err.message : 'Place search failed';
   }
   return {
