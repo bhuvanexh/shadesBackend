@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
+import rateLimit from '../../middlewares/rateLimit.js';
+import requireFeature from '../../middlewares/feature.js';
+import asyncWrapper from '../../utils/asyncWrapper.js';
+import * as Cards from '../../services/cards/index.js';
+
+// Card images (spec §11). PNG responses. Your own shade cards need your account; OG images and
+// Interlinked result cards are public (preview-level information, unguessable result ids).
+const router = Router();
+
+const send = (res, { png, cached }, { isPublic }) => {
+  res
+    .status(200)
+    .type('png')
+    .set('Cache-Control', isPublic ? 'public, max-age=3600' : 'private, no-store')
+    .set('X-Card-Cache', cached ? 'hit' : 'miss')
+    .send(png);
+};
+const renderLimit = rateLimit({ keyFn: (req) => `cards:${req.ip}`, limit: 120, windowSec: 60 });
+const strip = (s) => String(s).replace(/\.png$/i, '');
+
+router.get(
+  '/me/:shade',
+  authenticate,
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.myCard(req.user, strip(req.params.shade)), { isPublic: false }),
+  ),
+);
+router.get(
+  '/og/u/:username',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogProfile(strip(req.params.username)), { isPublic: true }),
+  ),
+);
+router.get(
+  '/og/i/:code',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogTest(strip(req.params.code)), { isPublic: true }),
+  ),
+);
+router.get(
+  '/og/e/:id',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogEvent(strip(req.params.id)), { isPublic: true }),
+  ),
+);
+router.get(
+  '/og/default',
+  renderLimit,
+  asyncWrapper(async (_req, res) => send(res, await Cards.ogDefault(), { isPublic: true })),
+);
+router.get(
+  '/interlinked/:slug',
+  requireFeature('interlinkedTest'),
+  optionalAuthenticate,
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.interlinkedResultCard(strip(req.params.slug), req.user?._id), {
+      isPublic: true,
+    }),
+  ),
+);
+
+export default router;
