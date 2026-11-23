@@ -1,88 +1,99 @@
-import mongoose from 'mongoose';
-import Event from '../../models/Event.js';
+import Event, { EVENT_STATUS } from '../../models/Event.js';
 import EventType from '../../models/EventType.js';
+import EventGoing from '../../models/EventGoing.js';
 import User from '../../models/User.js';
-import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
+import { DAY_MS, dayKey, windowFor } from '../../services/events/time.js';
+import { nextOccurrence } from '../../services/events/recurrence.js';
+import { blockedIdsFor } from '../people/people.service.js';
+import {
+  findOccurrence,
+  goingFor,
+  occurrencesBetween,
+  toPublicOccurrence,
+  TYPE_FIELDS,
+} from './events.query.js';
+
+// Public events (spec §7.4, §13): occurrences in a window, one occurrence, I'm in, Save.
+
+export const MAX_RANGE_DAYS = 31;
 
 export const listTypes = () =>
   EventType.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean();
 
-export const listEvents = async ({ type, from, to } = {}, viewer) => {
-  const start = from ? new Date(from) : new Date();
-  const end = to
-    ? new Date(to)
-    : new Date(
-        new Intl.DateTimeFormat('en-CA', {
-          timeZone: 'Asia/Kolkata',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(start) + 'T18:29:59.999Z',
-      );
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()))
-    throw new ApiError(400, 'Invalid date range');
-  const filter = { status: 'published', startsAt: { $lte: end }, endsAt: { $gt: start } };
-  if (type) filter.type = type;
-  const items = await Event.find(filter)
-    .populate('type', 'name slug emoji color')
-    .sort({ startsAt: 1 })
-    .lean();
-  const savedIds = new Set((viewer?.savedEvents || []).map(String));
-  return items.map((event) => ({
-    ...event,
-    interestCount: viewer ? event.interested.length : undefined,
-    isInterested: viewer
-      ? event.interested.some((uid) => String(uid) === String(viewer._id))
-      : false,
-    isSaved: savedIds.has(String(event._id)),
-    interested: undefined,
-  }));
+/** The requested range: a named window, or from/to (default: today, IST). */
+export const rangeOf = ({ window, from, to } = {}, now = new Date()) => {
+  if (window || (!from && !to)) {
+    const w = windowFor(window || 'today', now);
+    return { from: w.from, to: w.to, days: w.days, window: window || 'today' };
+  }
+  const start = from ? new Date(from) : now;
+  const end = to ? new Date(to) : new Date(start.getTime() + DAY_MS);
+  if (end <= start) throw new ApiError(400, '`to` must be after `from`');
+  if (end - start > MAX_RANGE_DAYS * DAY_MS)
+    throw new ApiError(400, `Ask for at most ${MAX_RANGE_DAYS} days at a time`);
+  return { from: start, to: end, days: null, window: null };
 };
 
-export const getEvent = async (id, viewer) => {
-  if (!mongoose.isValidObjectId(id)) throw new ApiError(404, 'Event not found');
-  const event = await Event.findOne({ _id: id, status: 'published' })
-    .populate('type', 'name slug emoji color')
-    .lean();
-  if (!event) throw new ApiError(404, 'Event not found');
-  if (viewer) event.interestCount = event.interested.length;
-  event.isInterested = viewer
-    ? event.interested.some((uid) => String(uid) === String(viewer._id))
-    : false;
-  event.isSaved = viewer?.savedEvents?.some((uid) => String(uid) === String(id)) || false;
-  delete event.interested;
-  return event;
-};
-
-export const toggleInterest = async (id, userId) => {
-  const event = await Event.findOne({ _id: id, status: 'published' });
-  if (!event) throw new ApiError(404, 'Event not found');
-  const wasInterested = event.interested.some((uid) => String(uid) === String(userId));
-  await Event.updateOne(
-    { _id: id },
-    wasInterested ? { $pull: { interested: userId } } : { $addToSet: { interested: userId } },
+/**
+ * Published occurrences in the range that haven't ended yet, oldest first.
+ * Filters: type (id) and shade (the type's shade).
+ */
+export const listEvents = async (query = {}, viewer = null, now = new Date()) => {
+  const { from, to } = rangeOf(query, now);
+  const filter = {};
+  if (query.type) filter.type = query.type;
+  else if (query.shade) {
+    const types = await EventType.find({ shade: query.shade }).select('_id').lean();
+    filter.type = { $in: types.map((t) => t._id) };
+  }
+  const occurrences = (await occurrencesBetween(from, to, { filter })).filter(
+    (o) => o.endsAt > now,
   );
-  return { interested: !wasInterested, count: event.interested.length + (wasInterested ? -1 : 1) };
+  const going = await goingFor(occurrences, viewer);
+  return occurrences.map((o) => toPublicOccurrence(o, { going, viewer, now }));
 };
 
-export const listInterested = async (id, viewerId) => {
-  const event = await Event.findOne({ _id: id, status: 'published' }).select('interested').lean();
-  if (!event) throw new ApiError(404, 'Event not found');
-  const blocks = await BlockList.find({ $or: [{ blockerId: viewerId }, { blockedId: viewerId }] })
-    .select('blockerId blockedId')
+/** GET /events/:key — deep links (spec §13). */
+export const getEvent = async (key, viewer = null, now = new Date()) => {
+  const occ = await findOccurrence(key, { now });
+  const going = await goingFor([occ], viewer);
+  return toPublicOccurrence(occ, { going, viewer, now });
+};
+
+export const toggleInterest = async (key, userId) => {
+  const occ = await findOccurrence(key);
+  const where = { eventId: occ.event._id, userId, date: occ.date };
+  const removed = await EventGoing.deleteOne(where);
+  if (!removed.deletedCount) {
+    try {
+      await EventGoing.create(where);
+    } catch (err) {
+      if (err?.code !== 11000) throw err; // a double tap; already in
+    }
+  }
+  const count = await EventGoing.countDocuments({ eventId: occ.event._id, date: occ.date });
+  return { interested: !removed.deletedCount, count };
+};
+
+/** Who's going to one occurrence, without anyone blocked either way. */
+export const listInterested = async (key, viewerId) => {
+  const occ = await findOccurrence(key);
+  const rows = await EventGoing.find({ eventId: occ.event._id, date: occ.date })
+    .sort({ createdAt: -1 })
+    .select('userId')
     .lean();
-  const blockedIds = blocks.map((row) =>
-    String(row.blockerId) === String(viewerId) ? row.blockedId : row.blockerId,
-  );
-  return User.find({ _id: { $in: event.interested, $nin: blockedIds }, isActive: true })
+  const blocked = await blockedIdsFor(viewerId);
+  const ids = rows.map((r) => String(r.userId)).filter((id) => !blocked.has(id));
+  return User.find({ _id: { $in: ids }, isActive: true })
     .select('username pronouns avatarId location.localityName')
     .lean();
 };
 
-export const toggleSave = async (id, userId) => {
-  const event = await Event.findOne({ _id: id, status: 'published' }).select('_id');
-  if (!event) throw new ApiError(404, 'Event not found');
+/** Save applies to the whole event (a weekly series stays saved). */
+export const toggleSave = async (key, userId) => {
+  const occ = await findOccurrence(key);
+  const id = occ.event._id;
   const user = await User.findById(userId).select('savedEvents');
   const saved = user.savedEvents.some((savedId) => String(savedId) === String(id));
   await User.updateOne(
@@ -92,80 +103,28 @@ export const toggleSave = async (id, userId) => {
   return { saved: !saved };
 };
 
-export const listSaved = async (userId) => {
-  const user = await User.findById(userId).select('savedEvents').lean();
-  const ids = user?.savedEvents || [];
-  return Event.find({ _id: { $in: ids }, status: 'published' })
-    .populate('type', 'name slug emoji color')
-    .sort({ startsAt: 1 })
+/** Saved events, each at its next occurrence (or its last date once it's over). */
+export const listSaved = async (userId, now = new Date()) => {
+  const viewer = await User.findById(userId).select('savedEvents').lean();
+  const events = await Event.find({
+    _id: { $in: viewer?.savedEvents || [] },
+    status: EVENT_STATUS.PUBLISHED,
+  })
+    .populate('type', TYPE_FIELDS)
     .lean();
-};
-
-const validateEvent = (body) => {
-  const { title, type, startsAt, endsAt, venueName, area, lng, lat } = body;
-  if (!title?.trim() || !mongoose.isValidObjectId(type) || !venueName?.trim() || !area?.trim())
-    throw new ApiError(400, 'Title, event type, venue, and area are required');
-  const start = new Date(startsAt);
-  const end = new Date(endsAt);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start)
-    throw new ApiError(400, 'Event end must be after its start');
-  if (
-    !Number.isFinite(Number(lng)) ||
-    !Number.isFinite(Number(lat)) ||
-    Math.abs(Number(lng)) > 180 ||
-    Math.abs(Number(lat)) > 90
-  )
-    throw new ApiError(400, 'Valid map coordinates are required');
-  return {
-    ...body,
-    startsAt: start,
-    endsAt: end,
-    location: { type: 'Point', coordinates: [Number(lng), Number(lat)] },
-  };
-};
-
-export const createType = async (body) => {
-  if (!body.name?.trim()) throw new ApiError(400, 'Name is required');
-  const slug = (body.slug || body.name)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return EventType.create({ ...body, slug });
-};
-export const updateType = async (id, body) => {
-  const type = await EventType.findByIdAndUpdate(id, body, { new: true, runValidators: true });
-  if (!type) throw new ApiError(404, 'Event type not found');
-  return type;
-};
-export const deleteType = async (id) => {
-  if (await Event.exists({ type: id, status: 'published' }))
-    throw new ApiError(409, 'This type is used by events; archive it instead');
-  const result = await EventType.findByIdAndDelete(id);
-  if (!result) throw new ApiError(404, 'Event type not found');
-  return { deleted: true };
-};
-export const createEvent = async (body, createdBy) => {
-  const data = validateEvent(body);
-  if (!(await EventType.exists({ _id: data.type, active: true })))
-    throw new ApiError(400, 'Choose an active event type');
-  return Event.create({ ...data, createdBy });
-};
-export const updateEvent = async (id, body) => {
-  const data = { ...body };
-  if (['startsAt', 'endsAt', 'lng', 'lat'].some((key) => key in body))
-    Object.assign(data, validateEvent(body));
-  delete data.lng;
-  delete data.lat;
-  const event = await Event.findByIdAndUpdate(id, data, {
-    new: true,
-    runValidators: true,
-  }).populate('type', 'name slug emoji color');
-  if (!event) throw new ApiError(404, 'Event not found');
-  return event;
-};
-export const deleteEvent = async (id) => {
-  const event = await Event.findByIdAndUpdate(id, { status: 'cancelled' }, { new: true });
-  if (!event) throw new ApiError(404, 'Event not found');
-  return { cancelled: true };
+  const occurrences = events.map((event) => {
+    const next = event.recurrence?.weekdays?.length ? nextOccurrence(event, now) : null;
+    return next
+      ? { event, ...next }
+      : {
+          event,
+          date: dayKey(event.startsAt),
+          startsAt: event.startsAt,
+          endsAt: event.endsAt,
+        };
+  });
+  const going = await goingFor(occurrences, { ...viewer, _id: userId });
+  return occurrences
+    .map((o) => toPublicOccurrence(o, { going, viewer: { ...viewer, _id: userId }, now }))
+    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 };

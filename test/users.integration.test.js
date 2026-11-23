@@ -4,6 +4,7 @@ import app from '../src/app.js';
 import User from '../src/models/User.js';
 import UserShade from '../src/models/UserShade.js';
 import Event from '../src/models/Event.js';
+import EventGoing from '../src/models/EventGoing.js';
 import { MUMBAI_CELL, profile, SAKET_CELL, useTestDb } from './helpers.js';
 
 useTestDb();
@@ -156,14 +157,30 @@ describe('DELETE /users/me', () => {
       area: 'Saket',
       location: { type: 'Point', coordinates: [77.2, 28.5] },
       createdBy: user._id,
-      interested: [user._id],
     });
+    await EventGoing.create({ eventId: event._id, userId: user._id, date: '2026-11-24' });
+    // A pending submission of theirs goes; an approved one stays on the calendar, unlinked.
+    const fields = {
+      type: user._id,
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 3_600_000),
+      venueName: 'Venue',
+      area: 'Saket',
+      location: { type: 'Point', coordinates: [77.2, 28.5] },
+      origin: 'submission',
+      submittedBy: user._id,
+    };
+    const draft = await Event.create({ ...fields, title: 'Pending', status: 'draft' });
+    const approved = await Event.create({ ...fields, title: 'Approved', status: 'published' });
 
     const res = await request.delete('/api/v1/users/me').set(bearer(token));
     expect(res.status).toBe(200);
     expect(await User.exists({ _id: user._id })).toBeNull();
     expect(await UserShade.countDocuments({ userId: user._id })).toBe(0);
-    expect((await Event.findById(event._id)).interested).toHaveLength(0);
+    expect(await EventGoing.countDocuments({ userId: user._id })).toBe(0);
+    expect(await Event.exists({ _id: event._id })).toBeTruthy();
+    expect(await Event.exists({ _id: draft._id })).toBeNull();
+    expect((await Event.findById(approved._id)).submittedBy).toBeNull();
 
     const after = await request.get('/api/v1/users/me').set(bearer(token));
     expect(after.status).toBe(401);

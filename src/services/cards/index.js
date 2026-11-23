@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cellToLatLng, cellToParent } from 'h3-js';
-import mongoose from 'mongoose';
 import User from '../../models/User.js';
-import Event from '../../models/Event.js';
+import { findOccurrence } from '../../modules/events/events.query.js';
 import InterlinkedTest from '../../models/InterlinkedTest.js';
 import InterlinkedResult from '../../models/InterlinkedResult.js';
 import BlockList from '../../models/BlockList.js';
@@ -161,14 +160,18 @@ const formatWhen = (date) =>
     minute: '2-digit',
   }).format(new Date(date));
 
-export const ogEvent = async (id) => {
-  if (!mongoose.Types.ObjectId.isValid(id)) return ogDefault();
-  const event = await Event.findById(id).populate('type', 'name').lean();
-  if (!event || event.status === 'cancelled') return ogDefault();
+export const ogEvent = async (key) => {
+  let occ;
+  try {
+    occ = await findOccurrence(key); // published only; '<id>' or '<id>_<YYYYMMDD>'
+  } catch {
+    return ogDefault();
+  }
+  const { event } = occ;
   const data = {
     kind: 'event',
     title: event.title,
-    lines: [event.venueName, formatWhen(event.startsAt), event.type?.name].filter(Boolean),
+    lines: [event.venueName, formatWhen(occ.startsAt), event.type?.name].filter(Boolean),
     footer: `${host()} · plans around Delhi`,
   };
   return cached('og-e', [data, event.updatedAt], () => ogCard(data), SIZES.og);

@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import mongoose from 'mongoose';
 import User from '../../models/User.js';
-import Event from '../../models/Event.js';
+import { findOccurrence } from '../events/events.query.js';
 import InterlinkedTest from '../../models/InterlinkedTest.js';
 import { apiPublicUrl, appPublicUrl } from '../../config/env.js';
 import { isFeatureEnabled } from '../../config/features.js';
@@ -120,15 +119,21 @@ export const metaForTest = async (code) => {
   };
 };
 
-export const metaForEvent = async (id) => {
-  if (!mongoose.Types.ObjectId.isValid(id)) return null;
-  const event = await Event.findById(id).lean();
-  if (!event || event.status === 'cancelled') return null;
+// '<id>' or '<id>_<YYYYMMDD>' (one date of a weekly event); published events only.
+export const metaForEvent = async (key) => {
+  let occ;
+  try {
+    occ = await findOccurrence(key);
+  } catch {
+    return null;
+  }
+  const { event } = occ;
+  const safeKey = encodeURIComponent(key);
   return {
     title: `${event.title} · Shades`,
-    description: `${when(event.startsAt)} · ${event.venueName}, ${event.area}`,
-    image: `/api/v1/cards/og/e/${String(event._id)}.png`,
-    url: `${appPublicUrl}/e/${String(event._id)}`,
+    description: `${when(occ.startsAt)} · ${event.venueName}, ${event.area}`,
+    image: `/api/v1/cards/og/e/${safeKey}.png`,
+    url: `${appPublicUrl}/e/${safeKey}`,
   };
 };
 

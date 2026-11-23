@@ -14,6 +14,7 @@ import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
 import geoRoutes from '../modules/geo/geo.routes.js';
 import eventRoutes from '../modules/events/events.routes.js';
+import venueRoutes from '../modules/venues/venues.routes.js';
 import configRoutes from '../modules/config/config.routes.js';
 import requireFeature from '../middlewares/feature.js';
 
@@ -43,6 +44,7 @@ router.use('/conversations', requireFeature('chat1to1'), messagingRoutes);
 router.use('/moderation', moderationRoutes);
 router.use('/geo', geoRoutes);
 router.use('/events', eventRoutes);
+router.use('/venues', venueRoutes);
 router.use('/config', configRoutes);
 
 export default router;

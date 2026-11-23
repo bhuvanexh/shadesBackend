@@ -169,10 +169,14 @@ const eventRes = await request
     type: typeRes.body.data._id,
     startsAt: eventStart.toISOString(),
     endsAt: eventEnd.toISOString(),
-    venueName: 'Test Cafe',
-    area: 'Connaught Place',
-    lng: 77.2167,
-    lat: 28.6315,
+    // Admins place events from venue search or a pin (no typed coordinates in the UI).
+    place: {
+      name: 'Test Cafe',
+      area: 'Connaught Place',
+      lng: 77.2167,
+      lat: 28.6315,
+      source: 'pin',
+    },
     price: { kind: 'free' },
   });
 if (eventRes.status !== 201) fail('admin publishes event', eventRes.body);
@@ -180,6 +184,14 @@ const listedEvents = await request.get('/api/v1/events');
 if (!listedEvents.body.data.some((event) => event._id === eventRes.body.data._id))
   fail('public event list includes published event', listedEvents.body);
 ok('Public event discovery returns published events');
+const windows = await Promise.all(
+  ['today', 'tomorrow', 'weekend'].map((w) => request.get(`/api/v1/events?window=${w}`)),
+);
+if (windows.some((r) => r.status !== 200)) fail('event windows answer 200', windows[0].body);
+const deepLink = await request.get(`/api/v1/events/${eventRes.body.data._id}`);
+if (deepLink.status !== 200 || deepLink.body.data.title !== 'Smoke test gathering')
+  fail('GET /events/:id deep link', deepLink.body);
+ok('Event windows (today / tomorrow / weekend) and GET /events/:id deep links');
 const interestRes = await request
   .post(`/api/v1/events/${eventRes.body.data._id}/interest`)
   .set('Authorization', `Bearer ${bobToken}`);
@@ -201,6 +213,50 @@ const savedRes = await request
 if (savedRes.status !== 200 || savedRes.body.data.length !== 1)
   fail('wishlist returns saved event', savedRes.body);
 ok('RSVP, attendees, and wishlist work for signed-in users');
+
+// --- Event submissions (Phase 8, spec §13): Google users submit, admins approve ---
+const eCfg = (await request.get('/api/v1/config')).body.data.features;
+const sub = {
+  title: 'Smoke submitted gig',
+  type: typeRes.body.data._id,
+  startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+  endsAt: new Date(Date.now() + 90_000_000).toISOString(),
+  place: { name: 'Test Cafe', area: 'Connaught Place', lng: 77.2167, lat: 28.6315, source: 'pin' },
+  price: { kind: 'free' },
+  sourceUrl: 'https://example.com/gig',
+};
+if (eCfg.eventSubmissions) {
+  const subRes = await request
+    .post('/api/v1/events/submissions')
+    .set('Authorization', `Bearer ${bobToken}`)
+    .send(sub);
+  if (subRes.status !== 201 || subRes.body.data.status !== 'draft')
+    fail('a Google user submits an event (draft)', subRes.body);
+  const queueRes = await request
+    .get('/api/v1/events/admin/queue')
+    .set('Authorization', `Bearer ${token}`);
+  if (!queueRes.body.data.some((d) => d._id === subRes.body.data._id))
+    fail('the submission waits in the admin queue', queueRes.body);
+  const approveRes = await request
+    .post(`/api/v1/events/admin/events/${subRes.body.data._id}/approve`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({});
+  if (approveRes.status !== 200 || approveRes.body.data.status !== 'published')
+    fail('admin approves the submission', approveRes.body);
+  const toldRes = await request
+    .get('/api/v1/notifications')
+    .set('Authorization', `Bearer ${bobToken}`);
+  if (!toldRes.body.data.items.some((x) => x.type === 'submission_approved'))
+    fail('the submitter is notified of approval', toldRes.body);
+  ok('Submissions: Google user submits → admin queue → approved → submitter notified');
+} else {
+  const hidden = await request
+    .post('/api/v1/events/submissions')
+    .set('Authorization', `Bearer ${bobToken}`)
+    .send(sub);
+  if (hidden.status !== 404) fail('submissions hidden while the flag is off', hidden.body);
+  ok('Submissions hidden while FEATURE_EVENT_SUBMISSIONS is off');
+}
 
 // Alice's token + id were saved by the earlier sign-up
 const aliceToken = token;

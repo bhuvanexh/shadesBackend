@@ -6,6 +6,7 @@ export const EMAIL_TYPES = Object.freeze({
   BUMP_ACCEPTED: 'bump_accepted',
   INTERLINKED_RESULT: 'interlinked_result', // used from Phase 6
   SUBMISSION_DECISION: 'submission_decision', // used from Phase 8
+  SUBMISSION_NEW: 'submission_new', // admins: a new event waits for review (Phase 8)
 });
 
 export const EMAIL_TYPE_LABELS = Object.freeze({
@@ -13,6 +14,7 @@ export const EMAIL_TYPE_LABELS = Object.freeze({
   bump_accepted: 'Your fist bump was accepted',
   interlinked_result: 'Someone took your Interlinked test',
   submission_decision: 'Your event submission was reviewed',
+  submission_new: 'New event submissions (admins)',
 });
 
 const escape = (s) =>
@@ -98,7 +100,21 @@ export const renderEmail = (type, data, { appUrl, unsubscribeUrl }) => {
               ? 'Thanks for adding to Delhi’s nights.'
               : data.reason || 'It didn’t meet the event guidelines.',
           ],
-          cta: { label: 'Open Shades', url: `${appUrl}/?mode=events` },
+          cta:
+            data.approved && data.eventId
+              ? { label: 'See it on the map', url: `${appUrl}/e/${data.eventId}` }
+              : { label: 'Open Shades', url: `${appUrl}/?mode=events` },
+          unsubscribeUrl,
+          typeLabel,
+        }),
+      };
+    case EMAIL_TYPES.SUBMISSION_NEW:
+      return {
+        subject: 'A new event is waiting for review',
+        ...layout({
+          title: `${who} submitted “${data.title}”`,
+          lines: ['Check it for duplicates, then approve, edit or reject it.'],
+          cta: { label: 'Open the queue', url: `${appUrl}/admin?tab=queue` },
           unsubscribeUrl,
           typeLabel,
         }),

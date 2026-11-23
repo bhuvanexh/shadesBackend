@@ -1,8 +1,9 @@
 // Hard delete of everything a user owns (spec §18 rule 6). Shared by DELETE /users/me, the
 // guest → Google "switch account" path and the 90-day guest cleanup job.
 //
-// Kept on purpose: reports *about* this user (they belong to the reporter and to moderation)
-// and events this user created as an admin (they belong to the public calendar).
+// Kept on purpose: reports *about* this user (they belong to the reporter and to moderation),
+// events this user created as an admin and their approved submissions (they belong to the public
+// calendar; the link to the submitter is removed).
 import User from '../../models/User.js';
 import UserShade from '../../models/UserShade.js';
 import FistBump from '../../models/FistBump.js';
@@ -13,6 +14,7 @@ import Message from '../../models/Message.js';
 import BlockList from '../../models/BlockList.js';
 import Report from '../../models/Report.js';
 import Event from '../../models/Event.js';
+import EventGoing from '../../models/EventGoing.js';
 import { recountItems } from '../catalog/index.js';
 
 export const deleteUserCompletely = async (userId) => {
@@ -32,8 +34,10 @@ export const deleteUserCompletely = async (userId) => {
     Message.deleteMany({ conversationId: { $in: conversationIds } }),
     Conversation.deleteMany({ _id: { $in: conversationIds } }),
     Report.deleteMany({ reporterId: userId }),
-    Event.updateMany({ interested: userId }, { $pull: { interested: userId } }),
+    EventGoing.deleteMany({ userId }),
+    Event.deleteMany({ submittedBy: userId, status: { $in: ['draft', 'rejected'] } }),
   ]);
+  await Event.updateMany({ submittedBy: userId }, { $set: { submittedBy: null } });
 
   const { deletedCount } = await User.deleteOne({ _id: userId });
   await recountItems(itemIds);

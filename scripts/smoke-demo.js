@@ -23,7 +23,21 @@ assert.equal(demo.length, 24, 'Refresh the local demo first with npm run seed:de
 assert.equal(new Set(demo.map((event) => event.type.slug)).size, 8);
 assert(demo.some((event) => new Date(event.startsAt) <= new Date()));
 assert(demo.some((event) => new Date(event.startsAt) > new Date()));
-assert(demo.every((event) => !('interested' in event) && !('interestCount' in event)));
+// Visitors see how many are going, never who (Phase 8).
+assert(demo.every((event) => !('interested' in event) && event.going.length === 0));
+assert(demo.every((event) => typeof event.interestCount === 'number'));
+// Weekly demo series show up in the Tomorrow and This weekend windows.
+for (const window of ['tomorrow', 'weekend']) {
+  const later = await request('/events?window=' + window);
+  assert(
+    later.some((e) => e.description.startsWith('Demo series') && e.recurrence),
+    'no demo series in ' + window,
+  );
+}
+assert.equal(
+  (await request('/events?shade=music')).every((e) => e.type.shade === 'music'),
+  true,
+);
 const event = demo[0];
 await request('/events/' + event._id);
 await request('/events/' + event._id + '/people', { status: 401 });
@@ -123,5 +137,5 @@ assert.equal(personSession.user.username, 'sana_sketches');
 token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
 console.log(
-  'PASS: 24 public demo events, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
+  'PASS: 24 public demo events, weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
 );
