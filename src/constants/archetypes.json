@@ -1,0 +1,217 @@
+{
+  "_status": "DRAFT — placeholder archetypes written by the coding agent in Phase 6. The owner rewrites this list. Rules: playful about TASTE only; never about religion, region, caste, community, gender or appearance.",
+  "archetypes": [
+    {
+      "id": "dream-drifter",
+      "shade": "music",
+      "name": "The Dream Drifter",
+      "line": "Lives inside a reverb pedal. Lyrics optional.",
+      "tags": ["dream pop", "shoegaze", "ethereal", "ambient", "slowcore"]
+    },
+    {
+      "id": "beat-scholar",
+      "shade": "music",
+      "name": "The Beat Scholar",
+      "line": "Can name the sample before the hook lands.",
+      "tags": ["hip hop", "rap", "boom bap", "jazz rap", "abstract", "desi hip hop"]
+    },
+    {
+      "id": "filmi-heart",
+      "shade": "music",
+      "name": "The Filmi Heart",
+      "line": "Every mood has a soundtrack, and it has a dance break.",
+      "tags": ["filmi", "bollywood", "soundtrack", "ghazal"]
+    },
+    {
+      "id": "indie-pilgrim",
+      "shade": "music",
+      "name": "The Indie Pilgrim",
+      "line": "Was at the gig when there were eleven people there.",
+      "tags": ["indie", "indie folk", "indie rock", "singer-songwriter", "lo-fi"]
+    },
+    {
+      "id": "night-shift",
+      "shade": "music",
+      "name": "The Night Shift",
+      "line": "Peak energy at 2 a.m., BPM above 120.",
+      "tags": ["electronic", "house", "techno", "dance", "edm", "garage"]
+    },
+    {
+      "id": "sad-banger",
+      "shade": "music",
+      "name": "The Sad Banger",
+      "line": "Cries in the car, but make it catchy.",
+      "tags": ["pop", "synth-pop", "alt pop", "art pop"]
+    },
+    {
+      "id": "riff-keeper",
+      "shade": "music",
+      "name": "The Riff Keeper",
+      "line": "Still air-guitars. No regrets.",
+      "tags": ["rock", "metal", "post-punk", "punk", "grunge", "alternative rock"]
+    },
+    {
+      "id": "smoke-and-brass",
+      "shade": "music",
+      "name": "The Smoke & Brass",
+      "line": "Owns at least one opinion about vinyl warmth.",
+      "tags": ["jazz", "soul", "funk", "r&b", "neo soul", "blues"]
+    },
+    {
+      "id": "raga-roamer",
+      "shade": "music",
+      "name": "The Raga Roamer",
+      "line": "Will explain a taal to you. Gently. At length.",
+      "tags": ["hindustani classical", "carnatic", "sufi", "qawwali", "classical", "fusion"]
+    },
+    {
+      "id": "genre-tourist",
+      "shade": "music",
+      "name": "The Genre Tourist",
+      "line": "Shuffle is a lifestyle, not a setting.",
+      "tags": []
+    },
+
+    {
+      "id": "festival-insider",
+      "shade": "film",
+      "name": "The Festival Insider",
+      "line": "Prefers subtitles. Prefers them small.",
+      "tags": ["drama", "arthouse", "world cinema", "foreign"]
+    },
+    {
+      "id": "blockbuster-believer",
+      "shade": "film",
+      "name": "The Blockbuster Believer",
+      "line": "Popcorn is a food group.",
+      "tags": ["action", "adventure", "science fiction", "fantasy", "superhero"]
+    },
+    {
+      "id": "new-wave-native",
+      "shade": "film",
+      "name": "The New Wave Native",
+      "line": "Has strong feelings about long takes.",
+      "tags": ["indian new wave", "parallel cinema", "independent", "art film"]
+    },
+    {
+      "id": "laugh-track",
+      "shade": "film",
+      "name": "The Laugh Track",
+      "line": "Quotes the whole film. Gets the timing right.",
+      "tags": ["comedy", "romantic comedy", "satire"]
+    },
+    {
+      "id": "after-dark",
+      "shade": "film",
+      "name": "The After Dark",
+      "line": "Watches horror with the lights off and the volume up.",
+      "tags": ["horror", "thriller", "mystery", "crime", "noir"]
+    },
+    {
+      "id": "heartstring-collector",
+      "shade": "film",
+      "name": "The Heartstring Collector",
+      "line": "Keeps tissues within reach. Just in case.",
+      "tags": ["romance", "family", "music"]
+    },
+    {
+      "id": "frame-by-frame",
+      "shade": "film",
+      "name": "The Frame-by-Frame",
+      "line": "Pauses to admire the colour grading.",
+      "tags": ["animation", "documentary", "history"]
+    },
+    {
+      "id": "masala-loyalist",
+      "shade": "film",
+      "name": "The Masala Loyalist",
+      "line": "Three hours, six songs, one interval samosa.",
+      "tags": ["bollywood", "hindi", "masala"]
+    },
+    {
+      "id": "auteur-tracker",
+      "shade": "film",
+      "name": "The Auteur Tracker",
+      "line": "Watches directors, not films.",
+      "tags": ["director-led"]
+    },
+    {
+      "id": "rewatch-royalty",
+      "shade": "film",
+      "name": "The Rewatch Royalty",
+      "line": "Comfort films on repeat, zero shame.",
+      "tags": []
+    },
+
+    {
+      "id": "margin-scribbler",
+      "shade": "books",
+      "name": "The Margin Scribbler",
+      "line": "Reads with a pencil. Argues with the author.",
+      "tags": ["literary fiction", "classics", "essays", "philosophy"]
+    },
+    {
+      "id": "world-builder",
+      "shade": "books",
+      "name": "The World Builder",
+      "line": "Has a favourite map. In a book.",
+      "tags": ["fantasy", "science fiction", "speculative fiction"]
+    },
+    {
+      "id": "page-turner",
+      "shade": "books",
+      "name": "The Page Turner",
+      "line": "Just one more chapter. It is 3 a.m.",
+      "tags": ["thriller", "mystery", "crime", "suspense"]
+    },
+    {
+      "id": "verse-keeper",
+      "shade": "books",
+      "name": "The Verse Keeper",
+      "line": "Carries a poem around like a lucky coin.",
+      "tags": ["poetry", "urdu poetry", "verse"]
+    },
+    {
+      "id": "desi-shelf",
+      "shade": "books",
+      "name": "The Desi Shelf",
+      "line": "Reads the subcontinent, one family saga at a time.",
+      "tags": ["indian fiction", "indian literature", "partition", "south asian"]
+    },
+    {
+      "id": "history-buff",
+      "shade": "books",
+      "name": "The History Buff",
+      "line": "Corrects the dates at dinner. Lovingly.",
+      "tags": ["history", "biography", "memoir", "politics"]
+    },
+    {
+      "id": "big-ideas",
+      "shade": "books",
+      "name": "The Big Ideas",
+      "line": "Underlines every second sentence in non-fiction.",
+      "tags": ["non-fiction", "science", "psychology", "economics"]
+    },
+    {
+      "id": "heart-on-page",
+      "shade": "books",
+      "name": "The Heart on the Page",
+      "line": "Picks books by how hard they hurt.",
+      "tags": ["romance", "young adult", "coming of age"]
+    },
+    {
+      "id": "graphic-mind",
+      "shade": "books",
+      "name": "The Graphic Mind",
+      "line": "Reads panels as fast as paragraphs.",
+      "tags": ["comics", "graphic novels", "manga"]
+    },
+    {
+      "id": "shelf-wanderer",
+      "shade": "books",
+      "name": "The Shelf Wanderer",
+      "line": "No genre loyalty. Many bookmarks.",
+      "tags": []
+    }
+  ]
+}

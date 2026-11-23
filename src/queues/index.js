@@ -4,3 +4,4 @@ export { default as embeddingGenerateQueue } from './embeddingGenerate.queue.js'
 export { default as guestCleanupQueue, scheduleGuestCleanup } from './guestCleanup.queue.js';
 export { default as catalogEnrichQueue } from './catalogEnrich.queue.js';
 export { default as bumpExpiryQueue, scheduleBumpExpiry } from './bumpExpiry.queue.js';
+export { default as rarityQueue, scheduleRarity } from './rarity.queue.js';

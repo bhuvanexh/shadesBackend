@@ -6,4 +6,5 @@ import './goodreadsFetch.worker.js';
 import './embeddingGenerate.worker.js';
 import './guestCleanup.worker.js';
 import './bumpExpiry.worker.js';
+import './rarity.worker.js';
 import './catalogEnrich.worker.js';

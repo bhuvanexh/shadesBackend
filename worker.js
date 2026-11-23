@@ -13,8 +13,10 @@ const { scheduleGuestCleanup } = await import('./src/queues/guestCleanup.queue.j
 await scheduleGuestCleanup();
 const { scheduleBumpExpiry } = await import('./src/queues/bumpExpiry.queue.js');
 await scheduleBumpExpiry();
+const { scheduleRarity } = await import('./src/queues/rarity.queue.js');
+await scheduleRarity();
 console.log(
-  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST)',
+  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST), rarity-recompute (hourly)',
 );
 
 // One-line diagnostic per credential. Prints length and last 4 chars so you

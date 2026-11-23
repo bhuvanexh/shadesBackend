@@ -10,7 +10,7 @@ import {
   SHADE_MIN_ITEMS,
   SHADES,
 } from '../../constants/shades.js';
-import { shadeEmbeddings } from '../../config/env.js';
+import { gemini, shadeEmbeddings } from '../../config/env.js';
 import { isRedisMock } from '../../config/redis.js';
 import {
   enrichItems,
@@ -21,6 +21,7 @@ import {
 import { dispatchJob } from '../../services/jobs/dispatch.js';
 import { assignFoundingNumber } from '../../services/people/founding.js';
 import { invalidatePeople } from '../people/people.service.js';
+import { AI_SHADES, refreshArchetype } from '../../services/archetypes/index.js';
 import { catalogEnrichQueue, embeddingGenerateQueue } from '../../queues/index.js';
 
 export const listDefinitions = () => ({
@@ -132,6 +133,8 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
   // A filled shade lights the dot (spec §7.3) and may earn a founding number.
   await assignFoundingNumber(userId);
   await invalidatePeople();
+  // The card archetype is picked in the background (Gemini takes seconds); cards never wait for it.
+  if (gemini.apiKey && AI_SHADES.has(shadeId)) refreshArchetype(userId, shadeId).catch(() => {});
 
   const toEnrich = items.filter((item) => !item.enrichedAt && item.provider !== 'text');
   if (toEnrich.length) {

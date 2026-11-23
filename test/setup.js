@@ -12,6 +12,8 @@ vi.mock('../src/queues/index.js', () => {
     bumpExpiryQueue: stub(),
     scheduleGuestCleanup: vi.fn(async () => null),
     scheduleBumpExpiry: vi.fn(async () => null),
+    rarityQueue: stub(),
+    scheduleRarity: vi.fn(async () => null),
   };
 });
 vi.mock('../src/services/embedding/index.js', () => ({
