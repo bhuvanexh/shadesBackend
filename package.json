@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "dev:local": "nodemon local-dev.js",
+    "dev:memory": "node scripts/dev-memory-db.js",
     "worker:dev": "nodemon worker-loader.js",
     "dev:all": "concurrently \"npm:dev\" \"npm:worker:dev\"",
     "start": "node server.js",
