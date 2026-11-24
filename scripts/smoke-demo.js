@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
-const base = 'http://127.0.0.1:5000/api/v1';
+// SMOKE_API_URL lets this run against an API on another port (default: the local dev API).
+const base = process.env.SMOKE_API_URL || 'http://127.0.0.1:5000/api/v1';
 let token;
 const request = async (path, { method = 'GET', body, auth = false, status = 200 } = {}) => {
   const response = await fetch(base + path, {
@@ -19,7 +20,9 @@ const request = async (path, { method = 'GET', body, auth = false, status = 200 
 await request('/health');
 const events = await request('/events');
 const demo = events.filter((event) => event.description.startsWith('Demo event'));
-assert.equal(demo.length, 24, 'Refresh the local demo first with npm run seed:demo');
+// 24 one-off plans: 16 today (8 on now), the rest tomorrow and at the weekend (re-dated on
+// every `npm run dev:local` start).
+assert.equal(demo.length, 16, 'Run npm run seed:demo, then start the API with npm run dev:local');
 assert.equal(new Set(demo.map((event) => event.type.slug)).size, 8);
 assert(demo.some((event) => new Date(event.startsAt) <= new Date()));
 assert(demo.some((event) => new Date(event.startsAt) > new Date()));
@@ -32,6 +35,10 @@ for (const window of ['tomorrow', 'weekend']) {
   assert(
     later.some((e) => e.description.startsWith('Demo series') && e.recurrence),
     'no demo series in ' + window,
+  );
+  assert(
+    later.some((e) => e.description.startsWith('Demo event')),
+    'no one-off demo plans in ' + window,
   );
 }
 assert.equal(
@@ -137,5 +144,5 @@ assert.equal(personSession.user.username, 'sana_sketches');
 token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
 console.log(
-  'PASS: 24 public demo events, weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
+  'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
 );
