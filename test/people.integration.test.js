@@ -203,8 +203,10 @@ describe('GET /people/picks', () => {
       .get(`/api/v1/people/picks?shade=${shade}&ids=${ids.map(String).join(',')}`)
       .set(viewer ? bearer(viewer) : {});
 
-  it('gives the #1 of each list in the shade with its subtitle, without an account', async () => {
-    const artist = await item('Frank Ocean', 'artist');
+  it('gives the top 3 titles of each list in the shade, titles only, without an account', async () => {
+    const artists = await Promise.all(
+      ['Frank Ocean', 'Mitski', 'FKJ', 'Bon Iver'].map((t) => item(t, 'artist')),
+    );
     const album = await CatalogItem.create({
       kind: 'album',
       provider: 'text',
@@ -214,19 +216,21 @@ describe('GET /people/picks', () => {
       subtitle: 'Frank Ocean · 2016',
       verified: false,
     });
-    const second = await item('Mitski', 'artist');
     const film = await item('Masaan', 'film');
     const ana = await person({
       username: 'ana',
-      shades: { music: { artists: [artist, second], albums: [album] }, film: { films: [film] } },
+      shades: { music: { artists, albums: [album] }, film: { films: [film] } },
     });
     const res = await picks(null, 'music', [ana._id]);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
-    const { items, people } = res.body.data;
-    expect(people[String(ana._id)].map((i) => items[i])).toEqual([
-      ['Frank Ocean', 'artist', ''],
-      ['Blonde', 'album', 'Frank Ocean · 2016'],
+    const { lists, items, people } = res.body.data;
+    expect(lists).toEqual(['artists', 'albums', 'songs']);
+    expect(people[String(ana._id)].map((list) => list.map((i) => items[i][0]))).toEqual([
+      ['Frank Ocean', 'Mitski', 'FKJ'],
+      ['Blonde'],
+      [],
     ]);
+    expect(JSON.stringify(res.body.data)).not.toContain('2016'); // no subtitles
   });
 
   it('answers only people on the globe in that shade, and applies blocks both ways', async () => {

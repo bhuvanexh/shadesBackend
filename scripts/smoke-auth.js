@@ -332,12 +332,12 @@ if (sStats.status !== 200 || sStats.body.data.dotsLit < 1)
 if ((await request.get('/api/v1/globe')).status !== 404) fail('/globe is unmounted');
 // Richer list rows for one shade (Phase 10): alice's #1 music items, without an account.
 const sPicks = await request.get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}`);
-const alicePicks = sPicks.body.data?.people?.[aliceRow[0]];
+const alicePicks = sPicks.body.data?.people?.[aliceRow[0]]?.flat();
 if (sPicks.status !== 200 || !alicePicks?.length)
   fail('GET /people/picks → 200 with alice’s music picks', sPicks.body);
 if ((await request.get('/api/v1/people/picks?shade=all&ids=' + aliceRow[0])).status !== 400)
   fail('GET /people/picks?shade=all → 400');
-ok(`GET /people/picks → 200 (${alicePicks.length} music pick(s) for alice); shade=all → 400`);
+ok(`GET /people/picks → 200 (${alicePicks.length} music title(s) for alice); shade=all → 400`);
 ok(
   `GET /people/dots, /areas, /stats → 200 without an account (${sStats.body.data.dotsLit} dot(s) lit, ` +
     `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
