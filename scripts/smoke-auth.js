@@ -462,6 +462,32 @@ const sReport = await request
 if (sReport.status !== 201) fail('file report → 201', sReport.body);
 ok('POST /moderation/reports → 201');
 
+// --- Admin console (Phase 9, spec §14): board, reports, ban/unban, audit log, charts ---
+const board = await request.get('/api/v1/admin/board').set(auth(aliceToken));
+if (board.status !== 200 || typeof board.body.data.dots.total !== 'number')
+  fail('admin launch board', board.body);
+if ((await request.get('/api/v1/admin/board').set(auth(bobToken))).status !== 403)
+  fail('launch board needs the admin role');
+const reports = await request.get('/api/v1/admin/reports').set(auth(aliceToken));
+if (!reports.body.data.items.some((r) => r.target?.username === 'bob_99'))
+  fail('the report shows in the admin queue with its target', reports.body);
+await request
+  .post(`/api/v1/admin/users/${bobId}/ban`)
+  .set(auth(aliceToken))
+  .send({ reason: 'smoke' });
+const banned = await request.get('/api/v1/users/me').set(auth(bobToken));
+if (banned.status !== 401 || banned.body.code !== 'ACCOUNT_SUSPENDED')
+  fail('a banned token is refused with ACCOUNT_SUSPENDED', banned.body);
+await request.delete(`/api/v1/admin/users/${bobId}/ban`).set(auth(aliceToken));
+if ((await request.get('/api/v1/users/me').set(auth(bobToken))).status !== 200)
+  fail('unban restores the account');
+await new Promise((resolve) => setTimeout(resolve, 200)); // audit rows are written after the response
+const audit = await request.get('/api/v1/admin/audit?q=ban').set(auth(aliceToken));
+if (audit.body.data.items.length < 2) fail('ban and unban are in the audit log', audit.body);
+const charts = await request.get('/api/v1/admin/charts').set(auth(aliceToken));
+if (charts.status !== 200 || charts.body.data.minPeople !== 3) fail('chart options', charts.body);
+ok('Admin: launch board, reports, ban → suspended → unban, audit log, charts (>= 3 people)');
+
 // --- Deleting an account stops its picks counting ---
 await request.delete('/api/v1/users/me').set(auth(bobToken));
 const afterDelete = await CatalogItem.findOne({ providerId: bonIver.providerId }).lean();
