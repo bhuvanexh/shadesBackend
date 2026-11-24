@@ -197,6 +197,71 @@ describe('GET /people/dots', () => {
   });
 });
 
+describe('GET /people/picks', () => {
+  const picks = (viewer, shade, ids) =>
+    request
+      .get(`/api/v1/people/picks?shade=${shade}&ids=${ids.map(String).join(',')}`)
+      .set(viewer ? bearer(viewer) : {});
+
+  it('gives the #1 of each list in the shade with its subtitle, without an account', async () => {
+    const artist = await item('Frank Ocean', 'artist');
+    const album = await CatalogItem.create({
+      kind: 'album',
+      provider: 'text',
+      providerId: 'blonde',
+      key: 'text:album:blonde',
+      title: 'Blonde',
+      subtitle: 'Frank Ocean · 2016',
+      verified: false,
+    });
+    const second = await item('Mitski', 'artist');
+    const film = await item('Masaan', 'film');
+    const ana = await person({
+      username: 'ana',
+      shades: { music: { artists: [artist, second], albums: [album] }, film: { films: [film] } },
+    });
+    const res = await picks(null, 'music', [ana._id]);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { items, people } = res.body.data;
+    expect(people[String(ana._id)].map((i) => items[i])).toEqual([
+      ['Frank Ocean', 'artist', ''],
+      ['Blonde', 'album', 'Frank Ocean · 2016'],
+    ]);
+  });
+
+  it('answers only people on the globe in that shade, and applies blocks both ways', async () => {
+    const a = await item('Mitski', 'artist');
+    const f = await item('Masaan', 'film');
+    const ana = await person({ username: 'ana', shades: { music: { artists: [a] } } });
+    const ben = await person({ username: 'ben', shades: { music: { artists: [a] } } });
+    const filmOnly = await person({ username: 'film_only', shades: { film: { films: [f] } } });
+    const hidden = await person({
+      username: 'no_dot',
+      cell: null,
+      shades: { music: { artists: [a] } },
+    });
+    await BlockList.create({ blockerId: ben._id, blockedId: ana._id });
+
+    const ids = [ana._id, ben._id, filmOnly._id, hidden._id];
+    expect(Object.keys((await picks(null, 'music', ids)).body.data.people).sort()).toEqual(
+      [String(ana._id), String(ben._id)].sort(),
+    );
+    expect(Object.keys((await picks(ana, 'music', ids)).body.data.people)).toEqual([
+      String(ana._id),
+    ]);
+  });
+
+  it('rejects "all", other shades, bad ids and more than 100 ids', async () => {
+    const id = new mongoose.Types.ObjectId();
+    expect((await picks(null, 'all', [id])).status).toBe(400);
+    expect((await picks(null, 'other', [id])).status).toBe(400);
+    expect((await picks(null, 'music', ['nope'])).status).toBe(400);
+    const many = Array.from({ length: 101 }, () => new mongoose.Types.ObjectId());
+    expect((await picks(null, 'music', many)).status).toBe(400);
+    expect((await picks(null, 'music', many.slice(0, 100))).status).toBe(200);
+  });
+});
+
 describe('GET /people/areas', () => {
   it('groups people by area with honest counts, locality and distinctive items', async () => {
     const [shared, local] = [await item('Mitski', 'artist'), await item('Local Band', 'artist')];

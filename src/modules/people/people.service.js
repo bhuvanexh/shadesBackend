@@ -272,3 +272,55 @@ export const getStats = async () => {
     nextMilestone: nextMilestone(dotsLit),
   };
 };
+
+/** Most people a single picks request covers (one screenful of a virtualised list, with room). */
+export const PICKS_MAX = 100;
+
+/**
+ * Richer rows for a people list filtered to one shade (spec §7.2, Phase 10): for each person, the
+ * #1 item of every list in that shade (Music: artist, album, song) with its catalogue subtitle.
+ * Public like the dots (owner, Phase 10: visitors see the same rows). Only people on the globe in
+ * that shade are answered; blocks apply. Payload:
+ *   { shade, items: [[title, kind, subtitle]…], people: { <id>: [item index…] } }
+ */
+export const getPicks = async (shade, ids, viewerId) => {
+  const base = await loadBase();
+  const blocked = await blockedIdsFor(viewerId);
+  const onGlobe = new Set(
+    base.people.filter((p) => p.shades[shade] && !blocked.has(p.id)).map((p) => p.id),
+  );
+  const wanted = [...new Set(ids)].filter((id) => onGlobe.has(id)).slice(0, PICKS_MAX);
+  if (!wanted.length) return { v: 1, shade, items: [], people: {} };
+
+  const docs = await UserShade.find({ userId: { $in: wanted }, shade })
+    .select('userId lists')
+    .lean();
+  const picksOf = new Map();
+  const itemIds = new Set();
+  for (const doc of docs) {
+    const picks = [];
+    for (const { id } of SHADES[shade].lists) {
+      const entries = doc.lists?.[id] || [];
+      if (!entries.length) continue;
+      const first = String([...entries].sort((a, b) => a.rank - b.rank)[0].itemId);
+      picks.push(first);
+      itemIds.add(first);
+    }
+    picksOf.set(String(doc.userId), picks);
+  }
+
+  const catalog = new Map(
+    (
+      await CatalogItem.find({ _id: { $in: [...itemIds] } })
+        .select('title kind subtitle')
+        .lean()
+    ).map((item) => [String(item._id), [item.title, item.kind, item.subtitle || '']]),
+  );
+  const items = table();
+  const people = {};
+  for (const id of wanted) {
+    const picks = (picksOf.get(id) || []).filter((itemId) => catalog.has(itemId));
+    people[id] = picks.map((itemId) => items.of(itemId));
+  }
+  return { v: 1, shade, items: items.values.map((id) => catalog.get(id)), people };
+};
