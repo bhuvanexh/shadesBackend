@@ -9,6 +9,7 @@ import redis from '../../config/redis.js';
 import { appPublicUrl } from '../../config/env.js';
 import ApiError from '../../utils/ApiError.js';
 import { SHADE_IDS } from '../../constants/shades.js';
+import { AVATAR_SET_VERSION } from '../../constants/profile.js';
 import { getShadesFor } from '../../modules/shades/shade.service.js';
 import { getStats } from '../../modules/people/people.service.js';
 import { archetypeFor } from '../archetypes/index.js';
@@ -26,7 +27,8 @@ const host = () => appPublicUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const hashKey = (parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex');
 
 const cached = async (kind, parts, draw, size) => {
-  const key = `card:v1:${kind}:${hashKey(parts)}`;
+  // The avatar set version is in the key, so new avatar art re-renders every card.
+  const key = `card:v1:${AVATAR_SET_VERSION}:${kind}:${hashKey(parts)}`;
   try {
     const hit = await redis.get(key);
     if (hit) return { png: Buffer.from(hit, 'base64'), cached: true };
