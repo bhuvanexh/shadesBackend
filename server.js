@@ -22,6 +22,7 @@ import Event from './src/models/Event.js';
 import EventType, { defaultShadeFor } from './src/models/EventType.js';
 import EventGoing from './src/models/EventGoing.js';
 import Venue from './src/models/Venue.js';
+import AdminAction from './src/models/AdminAction.js';
 
 await connectDB();
 console.log('DB connected');
@@ -51,6 +52,7 @@ await Promise.all([
   EventType.createIndexes(),
   EventGoing.createIndexes(),
   Venue.createIndexes(),
+  AdminAction.createIndexes(),
 ]);
 console.log('Indexes synced');
 

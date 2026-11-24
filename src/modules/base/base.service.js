@@ -112,7 +112,7 @@ export const listMessages = async (viewer, { before } = {}) => {
   return result;
 };
 
-const dropVisitorCache = async () => {
+export const dropVisitorCache = async () => {
   try {
     await redis.del(VISITOR_KEY, 'base:latestAt:v1');
   } catch {

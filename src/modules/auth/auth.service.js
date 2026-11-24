@@ -3,6 +3,7 @@
 // there are no half-made users.
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
+import { SUSPENDED_MESSAGE } from '../../middlewares/auth.js';
 import { signToken } from '../../utils/jwt.js';
 import { verifyGoogleIdToken } from '../../services/auth/google.js';
 import { deleteUserCompletely } from '../../services/users/accountDeletion.js';
@@ -37,6 +38,12 @@ const createUser = async (fields) => {
   }
 };
 
+const assertCanSignIn = (user) => {
+  if (user.isActive) return;
+  if (user.ban?.at) throw new ApiError(403, SUSPENDED_MESSAGE, [], 'ACCOUNT_SUSPENDED');
+  throw new ApiError(403, 'This account is disabled', [], 'ACCOUNT_DISABLED');
+};
+
 const touch = async (user) => {
   const now = new Date();
   await User.updateOne({ _id: user._id }, { $set: { lastActiveAt: now } });
@@ -52,8 +59,7 @@ export const googleSignIn = async ({ idToken, profile }) => {
   const { sub, email } = await verifyGoogleIdToken(idToken);
   const existing = await User.findOne({ googleSub: sub }).select('+email');
   if (existing) {
-    if (!existing.isActive)
-      throw new ApiError(403, 'This account is disabled', [], 'ACCOUNT_DISABLED');
+    assertCanSignIn(existing);
     return issueSession(await touch(existing));
   }
   if (!profile) return { needsProfile: true };
@@ -91,8 +97,7 @@ export const upgradeGuest = async (guestId, { idToken, confirmSwitch = false }) 
         { username: existing.username },
       );
     }
-    if (!existing.isActive)
-      throw new ApiError(403, 'This account is disabled', [], 'ACCOUNT_DISABLED');
+    assertCanSignIn(existing);
     await deleteUserCompletely(guest._id);
     return { ...issueSession(await touch(existing)), switched: true };
   }

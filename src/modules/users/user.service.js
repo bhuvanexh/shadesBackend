@@ -54,7 +54,7 @@ export const checkUsernameAvailability = async (raw, { excludeUserId } = {}) => 
     : { available: true, username: rule.username };
 };
 
-const requireAvailableUsername = async (raw, opts) => {
+export const requireAvailableUsername = async (raw, opts) => {
   const result = await checkUsernameAvailability(raw, opts);
   if (!result.available) throw new ApiError(409, result.reason, [], 'USERNAME_UNAVAILABLE');
   return result.username;

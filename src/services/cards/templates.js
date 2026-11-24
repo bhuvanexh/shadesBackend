@@ -7,6 +7,8 @@ import { ncrOutlineDataUri } from './ncr.js';
 export const SIZES = {
   story: { width: 1080, height: 1920 },
   og: { width: 1200, height: 630 },
+  // Instagram portrait post, for the admin "Delhi's shade" charts (spec §11.3).
+  post: { width: 1080, height: 1350 },
 };
 const C = {
   bg: '#07090e',
@@ -489,6 +491,260 @@ export const ogCard = (d) => {
             )
           : null,
       ),
+    ),
+  );
+};
+
+// ── "Delhi's shade" charts (spec §11.3) ─────────────────────────────────────
+
+const IST_DATE = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+const chartFooter = (accent, now) =>
+  h(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-end',
+        marginTop: 'auto',
+        fontFamily: MONO,
+        fontSize: 26,
+        color: C.muted,
+      },
+    },
+    h('div', { style: { display: 'flex' } }, `Week of ${IST_DATE.format(now)}`),
+    h('div', { style: { display: 'flex', color: accent } }, 'shades · delhi'),
+  );
+
+const emptyLine = (text) =>
+  h(
+    'div',
+    { style: { display: 'flex', fontSize: 40, color: C.muted, marginTop: 60, lineHeight: 1.3 } },
+    text,
+  );
+
+/** data: { kind: 'top'|'rare', shade, area, list, rows: [{ title, by, people }], now } */
+export const chartCard = (d) => {
+  const accent = SHADE_COLOR[d.shade] || C.cyan;
+  const heading = d.kind === 'rare' ? 'RAREST' : 'TOP';
+  const what = (d.list || SHADE_NAME[d.shade]).toUpperCase();
+  const max = Math.max(...d.rows.map((r) => r.people), 1);
+  return page(
+    SIZES.post,
+    accent,
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '72px 76px 64px',
+          height: '100%',
+        },
+      },
+      brand(accent, 26),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 96,
+            lineHeight: 1,
+            marginTop: 18,
+            color: C.text,
+          },
+        },
+        `DELHI'S ${heading}`,
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 96,
+            lineHeight: 1,
+            color: accent,
+          },
+        },
+        clip(what, 16),
+      ),
+      h(
+        'div',
+        {
+          style: { display: 'flex', fontFamily: MONO, fontSize: 28, color: C.muted, marginTop: 18 },
+        },
+        clip(d.area ? `in ${d.area}` : 'across Delhi NCR', 40),
+      ),
+      d.rows.length
+        ? h(
+            'div',
+            { style: { display: 'flex', flexDirection: 'column', gap: 22, marginTop: 48 } },
+            ...d.rows.map((r, i) =>
+              h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                h(
+                  'div',
+                  { style: { display: 'flex', alignItems: 'baseline', gap: 20 } },
+                  h(
+                    'span',
+                    { style: { fontFamily: MONO, fontSize: 30, color: accent, width: 44 } },
+                    String(i + 1),
+                  ),
+                  h(
+                    'span',
+                    {
+                      style: {
+                        fontFamily: DISPLAY,
+                        fontWeight: 600,
+                        fontSize: 44,
+                        lineHeight: 1.1,
+                      },
+                    },
+                    clip(r.title, 30),
+                  ),
+                  r.by
+                    ? h('span', { style: { fontSize: 26, color: C.muted } }, clip(r.by, 26))
+                    : null,
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', alignItems: 'center', gap: 16, marginLeft: 64 } },
+                  h('div', {
+                    style: {
+                      display: 'flex',
+                      height: 10,
+                      borderRadius: 10,
+                      width: Math.max(24, Math.round((r.people / max) * 640)),
+                      backgroundColor: accent,
+                      opacity: 0.85,
+                    },
+                  }),
+                  h(
+                    'span',
+                    { style: { fontFamily: MONO, fontSize: 24, color: C.muted } },
+                    `${r.people} dots`,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : emptyLine('Not enough people yet. Items show once 3 people list them.'),
+      chartFooter(accent, d.now),
+    ),
+  );
+};
+
+/** data: { total, areas: [{ area, people }], now } */
+export const newDotsCard = (d) => {
+  const accent = C.amber;
+  return page(
+    SIZES.post,
+    accent,
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '72px 76px 64px',
+          height: '100%',
+        },
+      },
+      brand(accent, 26),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 96,
+            lineHeight: 1,
+            marginTop: 18,
+          },
+        },
+        'NEW DOTS',
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 96,
+            lineHeight: 1,
+            color: accent,
+          },
+        },
+        'THIS WEEK',
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 260,
+            lineHeight: 1,
+            color: C.cyan,
+            marginTop: 40,
+          },
+        },
+        String(d.total),
+      ),
+      d.areas.length
+        ? h(
+            'div',
+            { style: { display: 'flex', flexDirection: 'column', gap: 16, marginTop: 40 } },
+            h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  fontFamily: MONO,
+                  fontSize: 26,
+                  color: C.muted,
+                  letterSpacing: 4,
+                },
+              },
+              'WHERE THEY LIT UP',
+            ),
+            ...d.areas.map((a) =>
+              h(
+                'div',
+                {
+                  style: {
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontFamily: DISPLAY,
+                    fontWeight: 600,
+                    fontSize: 46,
+                  },
+                },
+                h('span', {}, clip(a.area, 28)),
+                h(
+                  'span',
+                  { style: { fontFamily: MONO, fontSize: 32, color: accent } },
+                  `+${a.people}`,
+                ),
+              ),
+            ),
+          )
+        : null,
+      chartFooter(accent, d.now),
     ),
   );
 };

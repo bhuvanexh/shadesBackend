@@ -20,6 +20,8 @@ const recordActivity = (user) => {
   );
 };
 
+export const SUSPENDED_MESSAGE = 'This account is suspended';
+
 export const userFromToken = async (token) => {
   let decoded;
   try {
@@ -28,6 +30,8 @@ export const userFromToken = async (token) => {
     throw new ApiError(401, 'Session expired. Please sign in again.', [], 'INVALID_TOKEN');
   }
   const user = await User.findById(decoded.id);
+  if (user && !user.isActive && user.ban?.at)
+    throw new ApiError(401, SUSPENDED_MESSAGE, [], 'ACCOUNT_SUSPENDED');
   if (!user || !user.isActive) throw new ApiError(401, 'Unauthorised', [], 'INVALID_TOKEN');
   recordActivity(user);
   return user;

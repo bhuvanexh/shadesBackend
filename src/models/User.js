@@ -72,6 +72,17 @@ const userSchema = new mongoose.Schema(
     savedEvents: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Event' }], default: [] },
 
     isActive: { type: Boolean, default: true },
+    // Set when an admin bans the account (spec §14). isActive is false while banned, which every
+    // query already filters on; their content is hidden, not deleted, so an unban restores it.
+    ban: {
+      type: {
+        at: Date,
+        by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        reason: { type: String, maxlength: 300 },
+        _id: false,
+      },
+      default: null,
+    },
   },
   { timestamps: true },
 );

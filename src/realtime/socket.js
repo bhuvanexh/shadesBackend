@@ -76,6 +76,11 @@ export const refreshBlocks = async (userIds) => {
   }
 };
 
+/** Close every open socket of one user (after a ban). */
+export const disconnectUser = (userId) => {
+  io?.in(userRoom(String(userId))).disconnectSockets(true);
+};
+
 export const closeSocket = async () => {
   if (io) await new Promise((resolve) => io.close(resolve));
   io = null;

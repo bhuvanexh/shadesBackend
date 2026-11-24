@@ -90,6 +90,9 @@ export const getTest = async (code, viewer) => {
     canTake: false,
     lastResult: null,
   };
+  // Opens by anyone but the owner, for the launch board (a count, not who). Never fails the request.
+  if (!out.isOwner)
+    InterlinkedTest.updateOne({ _id: test._id }, { $inc: { opens: 1 } }).catch(() => {});
   if (viewer && !out.isOwner) {
     out.canTake = (await countFilledShades(viewer._id)) > 0;
     const last = await InterlinkedResult.findOne({ testId: test._id, takerId: viewer._id }).lean();

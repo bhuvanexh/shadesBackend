@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   SUBMISSION_APPROVED: 'submission_approved', // Phase 8
   SUBMISSION_REJECTED: 'submission_rejected', // Phase 8
   SUBMISSION_NEW: 'submission_new', // Phase 8, admins
+  USERNAME_CHANGED: 'username_changed', // Phase 9: an admin renamed the account
 });
 export const NOTIFICATION_TTL_DAYS = 90;
 

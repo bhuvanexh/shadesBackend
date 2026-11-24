@@ -16,6 +16,7 @@ import geoRoutes from '../modules/geo/geo.routes.js';
 import eventRoutes from '../modules/events/events.routes.js';
 import venueRoutes from '../modules/venues/venues.routes.js';
 import configRoutes from '../modules/config/config.routes.js';
+import adminRoutes from '../modules/admin/admin.routes.js';
 import requireFeature from '../middlewares/feature.js';
 
 // Parked and unmounted (DECISIONS): /feed and /matching (AI Match) since Phase 2, because they read
@@ -46,5 +47,7 @@ router.use('/geo', geoRoutes);
 router.use('/events', eventRoutes);
 router.use('/venues', venueRoutes);
 router.use('/config', configRoutes);
+// Launch board, moderation, charts and the audit log (spec §14). Admin role only.
+router.use('/admin', adminRoutes);
 
 export default router;
