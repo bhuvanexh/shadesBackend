@@ -49,6 +49,9 @@ const userSchema = new mongoose.Schema(
     ageConfirmedAt: { type: Date, required: true },
     lastActiveAt: { type: Date, default: () => new Date() },
     isDemo: { type: Boolean, default: false, index: true },
+    // Which development seed made a demo person ("load" = seed:load). Lets the dev picker and the
+    // seed's --remove tell thousands of throwaway people from the hand-made ones. Not sent anywhere.
+    demoSet: { type: String, default: null, select: false },
     foundingNumber: { type: Number, default: null },
     // Set while a founding number is being claimed, so one user can't take two (services/people/founding.js).
     foundingClaimAt: { type: Date, default: null, select: false },

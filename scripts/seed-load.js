@@ -9,14 +9,16 @@ import { AVATAR_IDS, PRONOUN_PRESETS } from '../src/constants/profile.js';
 import { SHADES, LIST_MAX } from '../src/constants/shades.js';
 import { H3_PERSON_RESOLUTION, NCR_LOCALITIES } from '../src/constants/ncr.js';
 import { nearestLocality, pointInRing } from '../src/services/geo/personCell.js';
+import { loadUsernames } from '../src/services/demo/loadNames.js';
 
-// Development-only LOAD TEST data for the People globe (Phase 4): thousands of throwaway demo
-// users (isDemo, usernames load_0001…) with cells around the NCR localities and shades drawn
-// from the local catalogue with a popularity skew. Never runs in production.
+// Development-only LOAD TEST data for the People globe (Phase 4): throwaway demo users (isDemo,
+// demoSet "load", believable usernames like aanya.nights) with cells around the NCR localities and
+// shades drawn from the local catalogue with a popularity skew. Never runs in production.
 //
-//   npm run seed:load              → 2,000 users
+//   npm run seed:load              → 1,200 users
 //   npm run seed:load -- 5000      → 5,000 users
-//   npm run seed:load -- --remove  → delete every load_ user and recount the catalogue
+//   npm run seed:load -- --remove  → delete every load-test user and recount the catalogue
+// (this also removes the older load_0001… users, made before usernames became realistic)
 
 const uri = process.env.MONGO_LOCAL_URI || 'mongodb://127.0.0.1:27017/shades';
 if (
@@ -28,8 +30,12 @@ if (
   );
 }
 
-const PREFIX = 'load_';
-const LOAD_FILTER = { username: { $regex: `^${PREFIX}\\d+$` }, isDemo: true };
+// Load-test people: the marker, or the old load_0001… names (made before the marker existed).
+const LOAD_FILTER = {
+  isDemo: true,
+  $or: [{ demoSet: 'load' }, { username: { $regex: '^load_\\d+$' } }],
+};
+const DEFAULT_COUNT = 1200;
 
 // Deterministic randomness: the same count gives the same people.
 const mulberry32 = (seed) => () => {
@@ -82,6 +88,10 @@ const seed = async (count) => {
     .lean();
   items.forEach((item) => (byKind[item.kind] ||= []).push(item._id));
 
+  // Names already in the database (the hand-made demo people, real accounts) are left alone.
+  const taken = new Set((await User.find().select('username').lean()).map((u) => u.username));
+  const names = loadUsernames(count, rand, taken);
+
   const now = Date.now();
   const users = [];
   const shadeDocs = [];
@@ -97,7 +107,7 @@ const seed = async (count) => {
     users.push({
       _id,
       role: guest ? 'guest' : 'user',
-      username: `${PREFIX}${String(i).padStart(4, '0')}`,
+      username: names[i - 1],
       avatarId: pick(AVATAR_IDS),
       pronouns: rand() < 0.6 ? pick(PRONOUN_PRESETS) : null,
       location: {
@@ -109,6 +119,7 @@ const seed = async (count) => {
       // A few guests are stale (> 14 days) so the hide rule is exercised.
       lastActiveAt: new Date(now - (guest && rand() < 0.1 ? 20 : rand() * 5) * 86_400_000),
       isDemo: true,
+      demoSet: 'load',
       isActive: true,
       unlockedShades: chosen,
     });
@@ -136,14 +147,16 @@ const seed = async (count) => {
   for (let i = 0; i < shadeDocs.length; i += 1000)
     await UserShade.insertMany(shadeDocs.slice(i, i + 1000));
   await recountItems(shadeDocs.flatMap((s) => s.itemIds));
-  console.log(`Created ${users.length} load-test user(s) with ${shadeDocs.length} shade(s).`);
+  console.log(
+    `Created ${users.length} load-test user(s) (${names.slice(0, 4).join(', ')}…) with ${shadeDocs.length} shade(s).`,
+  );
   console.log('Remove them with: npm run seed:load -- --remove');
 };
 
 await mongoose.connect(uri);
 try {
   if (process.argv.includes('--remove')) await remove();
-  else await seed(Math.max(1, Math.min(20_000, Number(process.argv[2]) || 2000)));
+  else await seed(Math.max(1, Math.min(20_000, Number(process.argv[2]) || DEFAULT_COUNT)));
 } finally {
   await mongoose.disconnect();
 }
