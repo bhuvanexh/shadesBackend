@@ -62,14 +62,25 @@ export const SOCIAL_KEYS = Object.freeze([
 ]);
 
 // Handles are stored bare (no @, no URL); spotify, goodreads and other are full https URLs.
+// The `spotify` key holds a Spotify OR Apple Music profile / playlist link (one music field), so
+// the key is unchanged and no stored data moves.
+const SPOTIFY_URL =
+  /^https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:user|playlist)\/[A-Za-z0-9._-]+\/?(?:\?[^\s]*)?$/;
+const APPLE_MUSIC_URL =
+  /^https:\/\/music\.apple\.com\/(?:profile\/[A-Za-z0-9._-]+|(?:[a-z]{2}\/)?playlist\/(?:[^\s/?#]+\/)?pl\.[A-Za-z0-9._-]+)\/?(?:\?[^\s]*)?$/;
+
 export const SOCIAL_PATTERNS = Object.freeze({
   instagram: /^[a-zA-Z0-9_.]{1,30}$/,
   letterboxd: /^[a-zA-Z0-9_]{2,15}$/,
-  spotify:
-    /^https:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?(?:user|playlist)\/[A-Za-z0-9._-]+\/?(?:\?[^\s]*)?$/,
+  spotify: new RegExp(`(?:${SPOTIFY_URL.source})|(?:${APPLE_MUSIC_URL.source})`),
   goodreads:
     /^https:\/\/(?:www\.)?goodreads\.com\/(?:user\/show|author\/show)\/\d+[A-Za-z0-9._-]*\/?$/,
   discord: /^[a-z0-9_.]{2,32}$/,
   x: /^[A-Za-z0-9_]{1,15}$/,
   other: /^https?:\/\/[^\s]{3,190}$/,
+});
+
+// Shown when a social fails its pattern (key → message). Others use the generic wording.
+export const SOCIAL_ERRORS = Object.freeze({
+  spotify: 'Use a Spotify or Apple Music profile or playlist link.',
 });

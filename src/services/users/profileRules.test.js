@@ -76,6 +76,29 @@ describe('checkSocials', () => {
     expect(result.socials.other).toBe('');
   });
 
+  it('accepts Apple Music profile and playlist links in the music field', () => {
+    for (const url of [
+      'https://music.apple.com/profile/riya.listens',
+      'https://music.apple.com/in/playlist/late-night/pl.u-abc123',
+      'https://music.apple.com/playlist/pl.u-abc123?l=en',
+    ]) {
+      expect(checkSocials({ spotify: url })).toEqual({ ok: true, socials: { spotify: url } });
+    }
+  });
+
+  it('rejects other Apple Music links and lookalike hosts, with a helpful message', () => {
+    for (const url of [
+      'https://music.apple.com/in/album/x/1234',
+      'https://music.apple.com/',
+      'http://music.apple.com/profile/riya',
+      'https://evil.example/music.apple.com/profile/riya',
+    ]) {
+      const result = checkSocials({ spotify: url });
+      expect(result.ok).toBe(false);
+      expect(result.errors.spotify).toMatch(/Spotify or Apple Music/);
+    }
+  });
+
   it('rejects wrong hosts, bad handles and unknown keys', () => {
     const result = checkSocials({
       spotify: 'https://evil.example/playlist/1',

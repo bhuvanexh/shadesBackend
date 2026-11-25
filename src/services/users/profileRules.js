@@ -5,6 +5,7 @@ import {
   PRONOUNS_MAX,
   PRONOUN_PRESETS,
   RESERVED_USERNAMES,
+  SOCIAL_ERRORS,
   SOCIAL_KEYS,
   SOCIAL_PATTERNS,
   USERNAME_REGEX,
@@ -96,7 +97,7 @@ export const checkSocials = (input) => {
     }
     const value = normalizeSocialValue(key, raw);
     if (value && !SOCIAL_PATTERNS[key].test(value)) {
-      errors[key] = `That ${key} link or handle doesn’t look right.`;
+      errors[key] = SOCIAL_ERRORS[key] || `That ${key} link or handle doesn’t look right.`;
       continue;
     }
     socials[key] = value;
