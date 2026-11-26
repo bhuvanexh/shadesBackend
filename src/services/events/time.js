@@ -5,7 +5,7 @@
 export const IST_OFFSET_MS = 330 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-export const WINDOWS = Object.freeze(['today', 'tomorrow', 'weekend']);
+export const WINDOWS = Object.freeze(['today', 'tomorrow', 'weekend', 'week']);
 
 const toMs = (value) => (value instanceof Date ? value.getTime() : new Date(value).getTime());
 
@@ -38,6 +38,7 @@ export const isDayKey = (key) => DAY_KEY.test(key || '') && dayKey(istMidnight(k
  *   today     the rest of today's IST date (callers drop what has ended)
  *   tomorrow  the next IST date
  *   weekend   Saturday–Sunday on or after today; on a Sunday, just today
+ *   week      today and the next six days (Phase 11: browsing what's coming up)
  */
 export const windowFor = (name, now = new Date()) => {
   const today = dayKey(now);
@@ -52,7 +53,8 @@ export const windowFor = (name, now = new Date()) => {
       start = addDays(today, 6 - wd);
       length = 2;
     }
-  } else if (name !== 'today') throw new Error(`Unknown window ${name}`);
+  } else if (name === 'week') length = 7;
+  else if (name !== 'today') throw new Error(`Unknown window ${name}`);
   const days = Array.from({ length }, (_, i) => addDays(start, i));
   return { from: istMidnight(start), to: istMidnight(addDays(start, length)), days };
 };

@@ -37,6 +37,16 @@ describe('windows (spec §7.4)', () => {
       ['2026-11-24'],
     ]);
     expect(windowFor('tomorrow', now).days).toEqual(['2026-11-25']);
+    // Next 7 days (Phase 11): today and the six after it.
+    expect(windowFor('week', now).days).toEqual([
+      '2026-11-24',
+      '2026-11-25',
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+      '2026-11-30',
+    ]);
   });
   it('flips at IST midnight, not UTC midnight', () => {
     expect(windowFor('today', ist('2026-11-25T00:05:00')).days).toEqual(['2026-11-25']);
