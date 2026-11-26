@@ -7,6 +7,7 @@ import { addDays, dayKey, istMidnight } from '../../services/events/time.js';
 import { notify } from '../notifications/notification.service.js';
 import { buildEventFields } from './events.build.js';
 import { TYPE_FIELDS } from './events.query.js';
+import { suggestGroup } from '../groups/groups.service.js';
 
 // Public event submissions (spec §13): Google users, ≤ 5 per IST day, become drafts for review.
 
@@ -40,7 +41,7 @@ export const submit = async (user, body, now = new Date()) => {
       { retryAfter: Math.ceil((istMidnight(addDays(today, 1)) - now) / 1000) },
     );
 
-  const { note = '', ...rest } = body;
+  const { note = '', newGroup, ...rest } = body;
   const fields = await buildEventFields(
     { ...rest, note },
     {
@@ -49,6 +50,8 @@ export const submit = async (user, body, now = new Date()) => {
       now,
     },
   );
+  // A new organising group goes in pending and is reviewed with this event (no separate wait).
+  if (newGroup) fields.group = (await suggestGroup(newGroup, user._id))._id;
   const event = await Event.create({
     ...fields,
     status: EVENT_STATUS.DRAFT,

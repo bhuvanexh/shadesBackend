@@ -4,7 +4,12 @@ import EventGoing from '../../models/EventGoing.js';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
 import { DAY_MS, dayKey, windowFor } from '../../services/events/time.js';
-import { nextOccurrence } from '../../services/events/recurrence.js';
+import {
+  isRecurring,
+  nextOccurrence,
+  occurrenceOn,
+  occursOn,
+} from '../../services/events/recurrence.js';
 import { blockedIdsFor } from '../people/people.service.js';
 import {
   findOccurrence,
@@ -13,13 +18,28 @@ import {
   toPublicOccurrence,
   TYPE_FIELDS,
 } from './events.query.js';
+import { GROUP_POPULATE } from '../../services/groups/groupSummary.js';
 
 // Public events (spec §7.4, §13): occurrences in a window, one occurrence, I'm in, Save.
 
 export const MAX_RANGE_DAYS = 31;
 
-export const listTypes = () =>
-  EventType.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean();
+/**
+ * Active types, each with how many plans it has in the next 30 days (`upcoming`), so the filters
+ * can offer only the categories that actually have something coming up (Phase 11).
+ */
+export const UPCOMING_TYPE_DAYS = 30;
+export const listTypes = async (now = new Date()) => {
+  const types = await EventType.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean();
+  const occ = await occurrencesBetween(now, new Date(now.getTime() + UPCOMING_TYPE_DAYS * DAY_MS));
+  const counts = new Map();
+  for (const o of occ) {
+    if (o.endsAt <= now) continue;
+    const id = String(o.event.type?._id || o.event.type);
+    counts.set(id, (counts.get(id) || 0) + 1);
+  }
+  return types.map((t) => ({ ...t, upcoming: counts.get(String(t._id)) || 0 }));
+};
 
 /** The requested range: a named window, or from/to (default: today, IST). */
 export const rangeOf = ({ window, from, to } = {}, now = new Date()) => {
@@ -111,6 +131,7 @@ export const listSaved = async (userId, now = new Date()) => {
     status: EVENT_STATUS.PUBLISHED,
   })
     .populate('type', TYPE_FIELDS)
+    .populate('group', GROUP_POPULATE)
     .lean();
   const occurrences = events.map((event) => {
     const next = event.recurrence?.weekdays?.length ? nextOccurrence(event, now) : null;
@@ -127,4 +148,61 @@ export const listSaved = async (userId, now = new Date()) => {
   return occurrences
     .map((o) => toPublicOccurrence(o, { going, viewer: { ...viewer, _id: userId }, now }))
     .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+};
+
+const PLANS_MAX = 20;
+
+/**
+ * GET /users/:username/plans (Phase 11): the upcoming events someone is in. Signed-in viewers
+ * only (like "who's going"); hidden when the person turned it off (showPlans); blocked either way
+ * → 404. The person always sees their own list (with `hidden` telling them others can't).
+ */
+export const listPlans = async (username, viewer, now = new Date()) => {
+  const user = await User.findOne({
+    username: String(username || '').toLowerCase(),
+    isActive: true,
+  })
+    .select('_id showPlans')
+    .lean();
+  if (!user) throw new ApiError(404, 'User not found');
+  if (!viewer) return { visible: false, reason: 'signin', items: [] };
+  const self = String(viewer._id) === String(user._id);
+  if (!self) {
+    const blocked = await blockedIdsFor(viewer._id);
+    if (blocked.has(String(user._id))) throw new ApiError(404, 'User not found');
+    if (user.showPlans === false) return { visible: false, reason: 'hidden', items: [] };
+  }
+
+  // Rows from yesterday on: a late-night plan that started yesterday may still be running.
+  const rows = await EventGoing.find({
+    userId: user._id,
+    date: { $gte: dayKey(now.getTime() - DAY_MS) },
+  })
+    .select('eventId date')
+    .lean();
+  const events = await Event.find({
+    _id: { $in: [...new Set(rows.map((r) => String(r.eventId)))] },
+    status: EVENT_STATUS.PUBLISHED,
+  })
+    .populate('type', TYPE_FIELDS)
+    .populate('group', GROUP_POPULATE)
+    .lean();
+  const byId = new Map(events.map((e) => [String(e._id), e]));
+  const occurrences = rows
+    .map((row) => {
+      const event = byId.get(String(row.eventId));
+      if (!event) return null;
+      if (!isRecurring(event))
+        return { event, date: row.date, startsAt: event.startsAt, endsAt: event.endsAt };
+      return occursOn(event, row.date) ? { event, ...occurrenceOn(event, row.date) } : null;
+    })
+    .filter((o) => o && o.endsAt > now)
+    .sort((a, b) => a.startsAt - b.startsAt)
+    .slice(0, PLANS_MAX);
+  const going = await goingFor(occurrences, viewer);
+  return {
+    visible: true,
+    hidden: self && user.showPlans === false,
+    items: occurrences.map((o) => toPublicOccurrence(o, { going, viewer, now })),
+  };
 };

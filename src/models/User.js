@@ -49,6 +49,8 @@ const userSchema = new mongoose.Schema(
     ageConfirmedAt: { type: Date, required: true },
     lastActiveAt: { type: Date, default: () => new Date() },
     isDemo: { type: Boolean, default: false, index: true },
+    // Show the events I'm in on my profile (Phase 11): signed-in viewers only, blocks respected.
+    showPlans: { type: Boolean, default: true },
     // Which development seed made a demo person ("load" = seed:load). Lets the dev picker and the
     // seed's --remove tell thousands of throwaway people from the hand-made ones. Not sent anywhere.
     demoSet: { type: String, default: null, select: false },

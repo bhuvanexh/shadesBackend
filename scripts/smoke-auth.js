@@ -192,6 +192,39 @@ const deepLink = await request.get(`/api/v1/events/${eventRes.body.data._id}`);
 if (deepLink.status !== 200 || deepLink.body.data.title !== 'Smoke test gathering')
   fail('GET /events/:id deep link', deepLink.body);
 ok('Event windows (today / tomorrow / weekend) and GET /events/:id deep links');
+
+// --- Organising groups (Phase 11): admin creates one, attaches it, the public page lists the event.
+const groupRes = await request
+  .post('/api/v1/groups/admin')
+  .set('Authorization', `Bearer ${token}`)
+  .send({
+    name: 'Smoke Test Collective',
+    description: 'Testing the group page',
+    links: {
+      instagram: '@smoke.collective',
+      whatsapp: 'https://chat.whatsapp.com/AbCdEf1234567890',
+    },
+  });
+if (groupRes.status !== 201) fail('admin creates an organising group', groupRes.body);
+const attach = await request
+  .patch(`/api/v1/events/admin/events/${eventRes.body.data._id}`)
+  .set('Authorization', `Bearer ${token}`)
+  .send({ group: groupRes.body.data._id });
+if (attach.status !== 200) fail('admin attaches the group to the event', attach.body);
+const groupPage = await request.get(`/api/v1/groups/${groupRes.body.data.slug}`);
+if (
+  groupPage.status !== 200 ||
+  !groupPage.body.data.upcoming.some((e) => e.eventId === eventRes.body.data._id) ||
+  groupPage.body.data.group.links.instagram !== 'smoke.collective'
+)
+  fail('GET /groups/:slug lists the group’s upcoming event', groupPage.body);
+const withGroup = await request.get(`/api/v1/events/${eventRes.body.data._id}`);
+if (withGroup.body.data.group?.slug !== groupRes.body.data.slug)
+  fail('events carry their organising group', withGroup.body);
+const typesRes = await request.get('/api/v1/events/types');
+if (!typesRes.body.data.some((t) => t._id === typeRes.body.data._id && t.upcoming >= 1))
+  fail('GET /events/types counts upcoming plans per type', typesRes.body);
+ok('Organising groups: admin creates and attaches; public page and event summary; type counts');
 const interestRes = await request
   .post(`/api/v1/events/${eventRes.body.data._id}/interest`)
   .set('Authorization', `Bearer ${bobToken}`);

@@ -159,6 +159,7 @@ export const updateMe = async (userId, patch) => {
     for (const [key, value] of Object.entries(socials.socials)) $set[`socials.${key}`] = value;
   }
 
+  if (patch.showPlans !== undefined) $set.showPlans = patch.showPlans;
   if (patch.emailOptOut !== undefined) {
     const valid = Object.values(EMAIL_TYPES);
     $set.emailOptOut = [...new Set(patch.emailOptOut)].filter((t) => valid.includes(t));

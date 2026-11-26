@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { latLngToCell } from 'h3-js';
 import User from '../src/models/User.js';
 import Event from '../src/models/Event.js';
+import OrganizingGroup from '../src/models/OrganizingGroup.js';
 import EventType, { defaultShadeFor } from '../src/models/EventType.js';
 import UserShade from '../src/models/UserShade.js';
 import CatalogItem, { catalogKey } from '../src/models/CatalogItem.js';
@@ -19,6 +20,7 @@ import {
   DEMO_TYPES,
   isLoopbackUri,
   writeDemoEvents,
+  writeDemoGroups,
 } from '../src/services/demo/demoEvents.js';
 
 // Demo accounts have no password and no Google identity: they are reachable only through the
@@ -240,7 +242,8 @@ try {
     typeIds.set(slug, type._id);
   }
   const now = new Date();
-  const written = await writeDemoEvents(Event, typeIds, now);
+  const groupIds = await writeDemoGroups(OrganizingGroup);
+  const written = await writeDemoEvents(Event, typeIds, now, groupIds);
   const ongoing = written.ongoing;
   console.log(
     'Local demo ready: ' +

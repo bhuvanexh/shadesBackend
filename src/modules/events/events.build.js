@@ -3,6 +3,7 @@ import ApiError from '../../utils/ApiError.js';
 import { isProfane } from '../../services/moderation/profanity.js';
 import { DAY_MS, dayKey } from '../../services/events/time.js';
 import { resolveVenueInput } from '../venues/venues.service.js';
+import OrganizingGroup from '../../models/OrganizingGroup.js';
 
 // Turns validated admin or submission input into Event fields, with the checks both share.
 
@@ -66,6 +67,12 @@ export const buildEventFields = async (
     out.type = body.type;
   }
   if ('recurrence' in body && !submission) out.recurrence = body.recurrence || null;
+  if ('group' in body) {
+    // Only a live group can be picked (a submitter's own suggestion is attached in submit()).
+    if (body.group && !(await OrganizingGroup.exists({ _id: body.group, status: 'active' })))
+      throw new ApiError(400, 'Choose an organising group from the list', [], 'BAD_GROUP');
+    out.group = body.group || null;
+  }
 
   const startsAt = body.startsAt ?? existing?.startsAt;
   const endsAt = body.endsAt ?? existing?.endsAt;

@@ -2,6 +2,7 @@ import Joi from 'joi';
 import { WINDOWS } from '../services/events/time.js';
 import { EVENT_SHADES } from '../models/EventType.js';
 import { placeFields } from './venueSchema.js';
+import { suggestedGroupSchema } from './groupSchema.js';
 
 const objectId = Joi.string().hex().length(24);
 const dayKey = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/);
@@ -39,6 +40,8 @@ const fields = {
     amountInr: Joi.number().min(0).max(1_000_000).allow(null),
   }),
   sourceUrl: url.allow(''),
+  // The organising group (Phase 11); null clears it.
+  group: objectId.allow(null),
 };
 
 const recurrence = Joi.object({
@@ -101,7 +104,11 @@ export const submissionSchema = Joi.object({
   price: fields.price.required(),
   sourceUrl: url.required(),
   note: Joi.string().trim().max(500).allow(''),
-}).xor('venueId', 'place');
+  // Pick an organising group, or suggest a new one (reviewed with the event).
+  newGroup: suggestedGroupSchema,
+})
+  .xor('venueId', 'place')
+  .oxor('group', 'newGroup');
 
 export const eventTypeCreateSchema = Joi.object({
   name: Joi.string().trim().min(2).max(50).required(),

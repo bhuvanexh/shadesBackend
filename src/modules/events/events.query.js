@@ -14,6 +14,7 @@ import {
   parseOccurrenceKey,
 } from '../../services/events/recurrence.js';
 import { blockedIdsFor } from '../people/people.service.js';
+import { GROUP_POPULATE, groupSummary } from '../../services/groups/groupSummary.js';
 
 // Shared event queries: occurrences in a window, one occurrence by key, and who's going.
 
@@ -48,6 +49,7 @@ export const occurrencesBetween = async (
     ],
   })
     .populate('type', TYPE_FIELDS)
+    .populate('group', GROUP_POPULATE)
     .lean();
   return events
     .flatMap((event) => expand(event, fromMs, toDate).map((occ) => ({ event, ...occ })))
@@ -66,6 +68,7 @@ export const findOccurrence = async (
   if (!mongoose.isValidObjectId(id)) throw new ApiError(404, 'Event not found');
   const event = await Event.findOne({ _id: id, status: { $in: statuses } })
     .populate('type', TYPE_FIELDS)
+    .populate('group', GROUP_POPULATE)
     .lean();
   if (!event) throw new ApiError(404, 'Event not found');
   if (date) {
@@ -150,6 +153,7 @@ export const toPublicOccurrence = (occ, { going, viewer, now = new Date() } = {}
     title: event.title,
     description: event.description,
     type: event.type,
+    group: groupSummary(event.group),
     startsAt: occ.startsAt,
     endsAt: occ.endsAt,
     venueName: event.venueName,

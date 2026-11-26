@@ -11,6 +11,7 @@ import { expand, isRecurring, occurrenceKey, occursOn } from '../../services/eve
 import { notify } from '../notifications/notification.service.js';
 import { buildEventFields } from './events.build.js';
 import { occurrencesBetween, TYPE_FIELDS } from './events.query.js';
+import { activateForEvent, rejectForEvent } from '../groups/groups.service.js';
 
 // Admin console for events (spec §14): types, events, single-date cancels, submissions queue.
 
@@ -30,6 +31,7 @@ const populated = (id) =>
     .populate('type', TYPE_FIELDS)
     .populate('submittedBy', 'username avatarId')
     .populate('venue', 'name area')
+    .populate('group', 'name slug emoji color status description links')
     .lean();
 
 // ── Event types ──────────────────────────────────────────────────────────
@@ -93,6 +95,7 @@ export const listEvents = async (
       .limit(PAGE)
       .populate('type', TYPE_FIELDS)
       .populate('submittedBy', 'username')
+      .populate('group', 'name slug status')
       .lean(),
     Event.countDocuments(filter),
   ]);
@@ -232,6 +235,7 @@ export const queue = async (now = new Date()) => {
     .limit(100)
     .populate('type', TYPE_FIELDS)
     .populate('submittedBy', 'username avatarId')
+    .populate('group', 'name slug emoji color status description links')
     .lean();
   return Promise.all(drafts.map(async (d) => ({ ...d, duplicates: await duplicatesFor(d, now) })));
 };
@@ -268,6 +272,7 @@ export const approve = async (id, { edits, saveVenue = false } = {}, adminId) =>
   event.status = EVENT_STATUS.PUBLISHED;
   event.review = { by: adminId, at: new Date(), reason: '' };
   await event.save();
+  await activateForEvent(event);
   await tellSubmitter(event, true);
   return populated(event._id);
 };
@@ -277,6 +282,7 @@ export const reject = async (id, { reason }, adminId) => {
   event.status = EVENT_STATUS.REJECTED;
   event.review = { by: adminId, at: new Date(), reason };
   await event.save();
+  await rejectForEvent(event);
   await tellSubmitter(event, false, reason);
   return populated(event._id);
 };

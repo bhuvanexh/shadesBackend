@@ -49,7 +49,7 @@ export const DEMO_SERIES = [
 // [title, type slug, area, lng, lat, price in ₹ (0 = free)] — three per type.
 export const DEMO_PLANS = [
   ['Rooftop Jam', 'music', 'Hauz Khas', 77.1945, 28.553, 350],
-  ['Indie Unplugged', 'music', 'Connaught Place', 77.219, 28.6325, 250],
+  ['Indie Unplugged', 'music', 'Hauz Khas', 77.1945, 28.553, 250], // same venue as Rooftop Jam
   ['Jazz & Chai', 'music', 'Cyber Hub', 77.088, 28.495, 0],
   ['Open Mic Club', 'comedy', 'Saket', 77.215, 28.528, 199],
   ['Laugh Local', 'comedy', 'Sector 18', 77.326, 28.57, 299],
@@ -73,6 +73,125 @@ export const DEMO_PLANS = [
   ['Photo Walk', 'walks', 'India Gate', 77.2295, 28.6129, 0],
   ['Birdsong Trail', 'walks', 'Okhla', 77.309, 28.552, 0],
 ];
+
+// Organising groups (Phase 11): [slug, name, emoji, colour, what they do, instagram].
+export const DEMO_GROUPS = [
+  [
+    'sur-collective',
+    'Sur Collective',
+    '🎷',
+    '#ffb547',
+    'Jazz, indie and open jams around South Delhi.',
+    'sur.collective',
+  ],
+  [
+    'laugh-local',
+    'Laugh Local',
+    '🎤',
+    '#ff4f96',
+    'Open mics for first-timers and regulars.',
+    'laughlocal.delhi',
+  ],
+  [
+    'pages-and-chai',
+    'Pages & Chai',
+    '📚',
+    '#3de8ff',
+    'Slow book clubs, poetry and story swaps.',
+    'pagesandchai',
+  ],
+  [
+    'delhi-run-crew',
+    'Delhi Run Crew',
+    '🏃',
+    '#7ee787',
+    'Easy runs and games, all paces welcome.',
+    'delhiruncrew',
+  ],
+  [
+    'old-delhi-walkers',
+    'Old Delhi Walkers',
+    '🚶',
+    '#f0c48c',
+    'Heritage, food and photo walks.',
+    'olddelhiwalkers',
+  ],
+  [
+    'frame-by-frame',
+    'Frame by Frame',
+    '🎞️',
+    '#c9a1ff',
+    'Film clubs and sketch sessions.',
+    'framebyframe.ncr',
+  ],
+  [
+    'builders-ncr',
+    'Builders NCR',
+    '🛠️',
+    '#9ea7b6',
+    'Side projects, design and tech hangouts.',
+    'builders.ncr',
+  ],
+];
+// Which group hosts which demo event (by title); the rest have no group.
+const GROUP_OF = {
+  'Demo Jazz Tuesdays & Saturdays': 'sur-collective',
+  'Demo Friday Indie Night': 'sur-collective',
+  'Rooftop Jam': 'sur-collective',
+  'Indie Unplugged': 'sur-collective',
+  'Jazz & Chai': 'sur-collective',
+  'Demo Monday Comedy Night': 'laugh-local',
+  'Open Mic Club': 'laugh-local',
+  'Laugh Local': 'laugh-local',
+  'First-Timers Mic': 'laugh-local',
+  'Demo Weekday Book Club': 'pages-and-chai',
+  'Quiet Book Club': 'pages-and-chai',
+  'Poetry Corner': 'pages-and-chai',
+  'Swap a Story': 'pages-and-chai',
+  'Demo Sunday Park Run': 'delhi-run-crew',
+  'Park Run Crew': 'delhi-run-crew',
+  'Badminton Buddies': 'delhi-run-crew',
+  'Demo Sunday Heritage Walk': 'old-delhi-walkers',
+  'Demo Thursday Food Walk': 'old-delhi-walkers',
+  'Heritage Stroll': 'old-delhi-walkers',
+  'Street Food Hop': 'old-delhi-walkers',
+  'Photo Walk': 'old-delhi-walkers',
+  'Demo Late Film Club': 'frame-by-frame',
+  'Demo Saturday Sketch Club': 'frame-by-frame',
+  'Sketch & Sip': 'frame-by-frame',
+  'Short Film Club': 'frame-by-frame',
+  'Demo Wednesday Builders': 'builders-ncr',
+  'Demo Tuesday Side Projects': 'builders-ncr',
+  'Build & Brew': 'builders-ncr',
+  'Design Hangout': 'builders-ncr',
+};
+
+/** Upsert the demo groups → Map(slug → _id). Development only (callers check). */
+export const writeDemoGroups = async (Group) => {
+  const ids = new Map();
+  for (const [slug, name, emoji, color, about, instagram] of DEMO_GROUPS) {
+    const _id = demoId('group-' + slug);
+    await Group.findOneAndUpdate(
+      { _id },
+      {
+        $set: {
+          slug,
+          name,
+          emoji,
+          color,
+          description: about + ' Demo group: fictional, for exploring Shades.',
+          links: { instagram, whatsapp: '', website: '' },
+          status: 'active',
+          createdBy: DEMO_ADMIN_ID,
+        },
+      },
+      { upsert: true, runValidators: true },
+    );
+    ids.set(slug, _id);
+  }
+  return ids;
+};
+const groupFor = (title, groupIds) => (groupIds && groupIds.get(GROUP_OF[title])) || null;
 
 /**
  * Pure: dates for the one-off demo plans around `now`. Of each type's three plans, one is on
@@ -153,7 +272,7 @@ const planFields = ([title, slug, area, lng, lat, amount], typeId) => ({
  * typeIds: Map slug → EventType id. Refuses to replace an event someone else wrote.
  * → { plans, series, ongoing }
  */
-export const writeDemoEvents = async (Event, typeIds, now = new Date()) => {
+export const writeDemoEvents = async (Event, typeIds, now = new Date(), groupIds = null) => {
   const assertOurs = async (_id) => {
     const existing = await Event.findById(_id).select('createdBy').lean();
     if (existing && String(existing.createdBy) !== String(DEMO_ADMIN_ID))
@@ -168,7 +287,14 @@ export const writeDemoEvents = async (Event, typeIds, now = new Date()) => {
     if (startsAt <= now && endsAt > now) ongoing += 1;
     await Event.findOneAndUpdate(
       { _id },
-      { $set: { ...planFields(plan, typeIds.get(plan[1])), startsAt, endsAt } },
+      {
+        $set: {
+          ...planFields(plan, typeIds.get(plan[1])),
+          startsAt,
+          endsAt,
+          group: groupFor(plan[0], groupIds),
+        },
+      },
       { upsert: true, runValidators: true },
     );
   }
@@ -182,6 +308,7 @@ export const writeDemoEvents = async (Event, typeIds, now = new Date()) => {
         $set: {
           title,
           type: typeIds.get(slug),
+          group: groupFor(title, groupIds),
           area,
           description:
             'Demo series — a fictional weekly meetup for exploring Shades. This is sample data.',

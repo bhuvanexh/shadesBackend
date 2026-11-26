@@ -43,6 +43,13 @@ const eventSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 120 },
     description: { type: String, default: '', maxlength: 3000 },
     type: { type: mongoose.Schema.Types.ObjectId, ref: 'EventType', required: true, index: true },
+    // The organising group behind it (Phase 11), if known.
+    group: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'OrganizingGroup',
+      default: null,
+      index: true,
+    },
     startsAt: { type: Date, required: true, index: true },
     endsAt: { type: Date, required: true, index: true },
     recurrence: { type: recurrenceSchema, default: null },

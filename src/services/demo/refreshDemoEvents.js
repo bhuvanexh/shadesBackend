@@ -1,7 +1,14 @@
 import User from '../../models/User.js';
 import Event from '../../models/Event.js';
 import EventType from '../../models/EventType.js';
-import { DEMO_ADMIN_ID, DEMO_TYPES, isLoopbackUri, writeDemoEvents } from './demoEvents.js';
+import OrganizingGroup from '../../models/OrganizingGroup.js';
+import {
+  DEMO_ADMIN_ID,
+  DEMO_TYPES,
+  isLoopbackUri,
+  writeDemoEvents,
+  writeDemoGroups,
+} from './demoEvents.js';
 
 /**
  * Development only: re-date the local demo events around now, so Today / Tomorrow / This
@@ -18,5 +25,6 @@ export const refreshDemoEvents = async ({ uri, now = new Date() } = {}) => {
   if (types.length < DEMO_TYPES.length || types.some((t) => !t.active))
     return { skipped: 'demo event types missing or archived' };
   const typeIds = new Map(types.map((t) => [t.slug, t._id]));
-  return writeDemoEvents(Event, typeIds, now);
+  const groupIds = await writeDemoGroups(OrganizingGroup);
+  return writeDemoEvents(Event, typeIds, now, groupIds);
 };
