@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import CatalogItem from '../src/models/CatalogItem.js';
 import CatalogImportArtist from '../src/models/CatalogImportArtist.js';
+import Setting from '../src/models/Setting.js';
 import { __setFixtures } from '../src/services/catalog/mockProvider.js';
 import { __setListenBrainzFixtures, calls } from '../src/services/catalog/listenbrainzMock.js';
 import {
@@ -224,5 +225,166 @@ describe('music index importer (spec §5.5)', () => {
     await expect(
       withJobLock('catalog-import', 60_000, () => runImport({ target: 1000 })),
     ).rejects.toThrow(/already running/);
+  });
+});
+
+describe('Indian share and per-artist limits (spec §5.5)', () => {
+  const INDIAN_TWO = uuid(800);
+  const OTHER_GLOBAL = uuid(801);
+  const INDIAN_TWO_ARTIST = { mbid: INDIAN_TWO, name: 'Indian Two', area: 'India' };
+  const OTHER_ARTIST = { mbid: OTHER_GLOBAL, name: 'Other Global', area: 'Canada' };
+  const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+
+  const bigFixtures = () => ({
+    sitewide: {
+      artists: {
+        all_time: [
+          { artist_mbid: RADIOHEAD, artist_name: 'Radiohead' },
+          { artist_mbid: OTHER_GLOBAL, artist_name: 'Other Global' },
+        ],
+      },
+    },
+    releaseGroups: {
+      [RADIOHEAD]: many(25, (i) =>
+        releaseGroupEntry({ mbid: uuid(100 + i), name: `Rad Album ${i}`, users: 5000 - i }),
+      ),
+      [KUHAD]: many(25, (i) =>
+        releaseGroupEntry({
+          mbid: uuid(200 + i),
+          name: `Kuhad Album ${i}`,
+          users: 900 - i,
+          artist: KUHAD_ARTIST,
+        }),
+      ),
+      [INDIAN_TWO]: [
+        releaseGroupEntry({
+          mbid: uuid(300),
+          name: 'Two Album',
+          users: 50,
+          artist: INDIAN_TWO_ARTIST,
+        }),
+      ],
+      [OTHER_GLOBAL]: [
+        releaseGroupEntry({
+          mbid: uuid(400),
+          name: 'Other Album',
+          users: 70,
+          artist: OTHER_ARTIST,
+        }),
+      ],
+    },
+    recordings: {
+      [RADIOHEAD]: [
+        // Recorded with a global guest: the guest is queued as a global artist.
+        recordingEntry({
+          mbid: uuid(1999),
+          name: 'Duet',
+          users: 100,
+          artists: [
+            { mbid: RADIOHEAD, name: 'Radiohead' },
+            { mbid: GUEST, name: 'Guest' },
+          ],
+        }),
+        ...many(60, (i) =>
+          recordingEntry({ mbid: uuid(1000 + i), name: `Rad Song ${i}`, users: 9000 - i }),
+        ),
+      ],
+      [KUHAD]: [
+        // Recorded with another Indian artist: queued as probably Indian.
+        recordingEntry({
+          mbid: uuid(2999),
+          name: 'Together',
+          users: 50,
+          artists: [
+            { mbid: KUHAD, name: 'Prateek Kuhad' },
+            { mbid: INDIAN_TWO, name: 'Indian Two' },
+          ],
+        }),
+        ...many(60, (i) =>
+          recordingEntry({
+            mbid: uuid(2000 + i),
+            name: `Kuhad Song ${i}`,
+            users: 700 - i,
+            artists: [{ mbid: KUHAD, name: 'Prateek Kuhad' }],
+          }),
+        ),
+      ],
+      [INDIAN_TWO]: [],
+      [OTHER_GLOBAL]: [],
+    },
+    popularity: {
+      artist: { [RADIOHEAD]: 300000, [OTHER_GLOBAL]: 200000, [KUHAD]: 5000, [INDIAN_TWO]: 100 },
+    },
+  });
+
+  const owner = (artistName, kind) =>
+    CatalogItem.countDocuments({ kind, creatorNames: artistName });
+
+  it('imports more of each Indian artist than of a global one, with no listener floor', async () => {
+    __setListenBrainzFixtures(bigFixtures());
+    await runImport({ target: 100000, maxArtists: 2, indianShare: 0.4 });
+    // Radiohead (global): 12 albums, 20 songs. Prateek Kuhad (starter list, Indian): 20 and 50.
+    expect(await owner('Radiohead', 'album')).toBe(12);
+    expect(await owner('Radiohead', 'song')).toBe(20);
+    expect(await owner('Prateek Kuhad', 'album')).toBe(20);
+    expect(await owner('Prateek Kuhad', 'song')).toBe(50);
+    // No floor: the least listened of the 50 is kept (only 1–700 listeners each).
+    expect(await CatalogItem.countDocuments({ title: 'Kuhad Song 49' })).toBe(1);
+    expect(await CatalogImportArtist.findOne({ mbid: KUHAD }).lean()).toMatchObject({
+      region: 'in',
+    });
+    expect(await CatalogImportArtist.findOne({ mbid: RADIOHEAD }).lean()).toMatchObject({
+      region: null,
+    });
+  });
+
+  it('queues the collaborators of Indian artists as probably Indian, others not', async () => {
+    __setListenBrainzFixtures(bigFixtures());
+    await runImport({ target: 100000, maxArtists: 2, indianShare: 0 });
+    expect(await CatalogImportArtist.findOne({ mbid: INDIAN_TWO }).lean()).toMatchObject({
+      status: 'pending',
+      region: 'in',
+      source: 'collab',
+    });
+    expect(await CatalogImportArtist.findOne({ mbid: GUEST }).lean()).toMatchObject({
+      status: 'pending',
+      region: null,
+    });
+  });
+
+  it('interleaves Indian and global artists by the share, after the starter list', async () => {
+    const order = async (indianShare) => {
+      __setListenBrainzFixtures(bigFixtures());
+      // A fresh start: the importer also remembers its weekly seeding in a settings row.
+      await CatalogImportArtist.deleteMany({});
+      await CatalogItem.deleteMany({});
+      await Setting.deleteMany({});
+      await runImport({ target: 100000, maxArtists: 4, indianShare });
+      return calls.filter((c) => c[0] === 'release-groups').map((c) => c[1]);
+    };
+    // Starter artist always first. Then, with no Indian share, global artists come before the Indian
+    // collaborator (a global collaborator has no listener count yet, so it waits for the periodic
+    // fill); with an all-Indian share the Indian collaborator comes before them.
+    expect(await order(0)).toEqual([KUHAD, RADIOHEAD, OTHER_GLOBAL, INDIAN_TWO]);
+    expect(await order(1)).toEqual([KUHAD, INDIAN_TWO, RADIOHEAD, OTHER_GLOBAL]);
+    // 0.4: after the starter artist the Indian side is over its share, so a global artist is next.
+    const mixed = await order(0.4);
+    expect(mixed.slice(0, 2)).toEqual([KUHAD, RADIOHEAD]);
+  });
+
+  it('confirms Indian by area for artists that were queued as global', async () => {
+    __setListenBrainzFixtures(bigFixtures());
+    // INDIAN_TWO is only reachable here as a collaborator; run until it has been imported.
+    await runImport({ target: 100000, indianShare: 0.4 });
+    expect(await CatalogImportArtist.findOne({ mbid: INDIAN_TWO }).lean()).toMatchObject({
+      status: 'done',
+      region: 'in',
+    });
+    expect(await CatalogImportArtist.findOne({ mbid: OTHER_GLOBAL }).lean()).toMatchObject({
+      status: 'done',
+      region: null,
+    });
+    const summary = (await CatalogImportArtist.countDocuments({ status: 'done' })) >= 4;
+    expect(summary).toBe(true);
   });
 });

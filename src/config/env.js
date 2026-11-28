@@ -63,6 +63,8 @@ export const catalog = {
   indexTarget: Number(process.env.CATALOG_INDEX_TARGET) || 50_000,
   // Lets the worker schedule the importer every 30 minutes until the target is reached.
   importEnabled: process.env.CATALOG_IMPORT_ENABLED === 'true',
+  // Share of imported items reserved for Indian artists (0–1). The open data under-represents them.
+  indianShare: Math.min(1, Math.max(0, Number(process.env.CATALOG_INDIAN_SHARE ?? 0.4) || 0)),
   // MusicBrainz searches the nightly reconcile may make (about 1.5 s each).
   reconcileMbPerRun: Number(process.env.CATALOG_RECONCILE_MB_PER_RUN) || 300,
 };

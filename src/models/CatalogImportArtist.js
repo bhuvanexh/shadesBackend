@@ -12,6 +12,8 @@ const catalogImportArtistSchema = new mongoose.Schema(
     // Seeded (starter list) and admin-added artists jump the queue regardless of popularity.
     source: { type: String, enum: ['sitewide', 'collab', 'seed', 'admin'], required: true },
     priority: { type: Number, default: 0 },
+    // 'in' = Indian (or recorded with an Indian artist, until the import confirms it).
+    region: { type: String, enum: ['in', null], default: null },
     status: { type: String, enum: ['pending', 'done', 'failed'], default: 'pending' },
     attempts: { type: Number, default: 0 },
     items: { type: Number, default: 0 },
@@ -23,6 +25,7 @@ const catalogImportArtistSchema = new mongoose.Schema(
 );
 
 catalogImportArtistSchema.index({ status: 1, priority: -1 });
+catalogImportArtistSchema.index({ status: 1, region: 1, priority: -1 });
 catalogImportArtistSchema.index({ status: 1, popularity: 1 });
 
 /** Seed and admin rows first, then by listeners. */
