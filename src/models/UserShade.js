@@ -7,6 +7,8 @@ const entrySchema = new mongoose.Schema(
   {
     itemId: { type: mongoose.Schema.Types.ObjectId, ref: 'CatalogItem', required: true },
     rank: { type: Number, required: true, min: 1 },
+    // When this item joined the list; kept across re-saves. Drives "trending" (spec §5.5).
+    addedAt: { type: Date, default: null },
   },
   { _id: false },
 );

@@ -5,8 +5,9 @@ import mongoose from 'mongoose';
 const adminActionSchema = new mongoose.Schema(
   {
     actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    // 'api' for requests, 'cli' for scripts such as admin:promote.
-    via: { type: String, enum: ['api', 'cli'], default: 'api' },
+    // 'api' for requests, 'cli' for scripts such as admin:promote, 'job' for background work such
+    // as the catalogue reconcile's automatic merges.
+    via: { type: String, enum: ['api', 'cli', 'job'], default: 'api' },
     // e.g. 'POST /events/admin/events/:id/approve' or 'cli admin:promote'.
     action: { type: String, required: true },
     targetId: { type: String, default: null },

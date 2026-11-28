@@ -56,6 +56,15 @@ export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
 export const catalog = {
   contact: process.env.CATALOG_CONTACT || '',
   mock: process.env.CATALOG_PROVIDER_MOCK === 'true',
+  // Phase 12, the local music index (spec §5.5).
+  // Optional ListenBrainz user token; may raise its rate limit. Reads work without one.
+  listenbrainzToken: process.env.LISTENBRAINZ_TOKEN || '',
+  // How many artists, albums and songs the importer aims for (Atlas M0 holds 512 MB).
+  indexTarget: Number(process.env.CATALOG_INDEX_TARGET) || 50_000,
+  // Lets the worker schedule the importer every 30 minutes until the target is reached.
+  importEnabled: process.env.CATALOG_IMPORT_ENABLED === 'true',
+  // MusicBrainz searches the nightly reconcile may make (about 1.5 s each).
+  reconcileMbPerRun: Number(process.env.CATALOG_RECONCILE_MB_PER_RUN) || 300,
 };
 // Gemini embeddings of shades are off by default: provider terms (Spotify, TMDb) restrict feeding
 // their data to AI models (DECISIONS, Phase 2). "Same corner" uses genres/tags/era/language.
