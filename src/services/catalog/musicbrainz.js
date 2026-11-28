@@ -64,6 +64,9 @@ const fromArtist = (a) => ({
   creatorNames: [],
   thumbUrl: null,
   matchKey: null,
+  // Not stored; the importer's starter list uses them to pick the right artist (spec §5.5).
+  country: a.country || null,
+  score: a.score ?? null,
 });
 
 const fromReleaseGroup = (rg) => {
