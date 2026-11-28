@@ -12,8 +12,18 @@ export const sitewide = async (entity, { range = 'all_time', offset = 0 } = {}) 
   return fixtures.sitewide?.[entity]?.[range] || fixtures.sitewide?.[entity]?.all_time || [];
 };
 
+// fixtures.fail: { [mbid]: 'token' | 'error' } makes that artist's lookup fail like the real API.
+const failFor = (mbid) => {
+  const how = fixtures.fail?.[mbid] || fixtures.fail?.['*'];
+  if (!how) return;
+  const err = new Error(how === 'token' ? 'ListenBrainz needs a token' : 'ListenBrainz down');
+  err.code = how === 'token' ? 'LISTENBRAINZ_TOKEN_REQUIRED' : 'CATALOG_UNAVAILABLE';
+  throw err;
+};
+
 export const topReleaseGroupsForArtist = async (mbid) => {
   calls.push(['release-groups', mbid]);
+  failFor(mbid);
   return fixtures.releaseGroups?.[mbid] || [];
 };
 

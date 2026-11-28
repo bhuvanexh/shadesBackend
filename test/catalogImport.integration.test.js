@@ -201,6 +201,25 @@ describe('music index importer (spec §5.5)', () => {
     });
   });
 
+  it('retries a failed artist on a later run, not straight away', async () => {
+    __setListenBrainzFixtures({ ...fixtures(), fail: { [KUHAD]: 'error' } });
+    const summary = await runImport({ target: 1000 });
+    expect(summary.failed).toBe(1);
+    expect(calls.filter((c) => c[0] === 'release-groups' && c[1] === KUHAD)).toHaveLength(1);
+    expect(await CatalogImportArtist.findOne({ mbid: KUHAD }).lean()).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+    });
+  });
+
+  it('stops without marking artists when ListenBrainz wants a token', async () => {
+    __setListenBrainzFixtures({ ...fixtures(), fail: { '*': 'token' } });
+    const summary = await runImport({ target: 1000 });
+    expect(summary).toMatchObject({ artists: 0, failed: 0 });
+    expect(summary.stopped).toMatch(/token/);
+    expect(await CatalogImportArtist.countDocuments({ attempts: { $gt: 0 } })).toBe(0);
+  });
+
   it('runs one import at a time', async () => {
     await expect(
       withJobLock('catalog-import', 60_000, () => runImport({ target: 1000 })),

@@ -51,6 +51,18 @@ const request = async (method, path, { params, data } = {}, attempt = 0) => {
   } catch (err) {
     const status = err?.response?.status;
     if (status === 404 || status === 400) return null;
+    // Since late Nov 2026 the per-artist top lists need a user token ("bad actors and AI
+    // scrapers"); sitewide stats and batch popularity still work without one.
+    if (status === 401) {
+      throw new ApiError(
+        503,
+        catalog.listenbrainzToken
+          ? 'ListenBrainz rejected LISTENBRAINZ_TOKEN. Check the token at listenbrainz.org/settings.'
+          : 'ListenBrainz needs a token for this. Set LISTENBRAINZ_TOKEN (listenbrainz.org/settings).',
+        [],
+        'LISTENBRAINZ_TOKEN_REQUIRED',
+      );
+    }
     if ((status === 429 || status >= 500 || err?.code === 'ECONNABORTED') && attempt < 3) {
       const resetIn = Number(err?.response?.headers?.['x-ratelimit-reset-in']);
       await sleep(Number.isFinite(resetIn) ? (resetIn + 1) * 1000 : 5000 * (attempt + 1));

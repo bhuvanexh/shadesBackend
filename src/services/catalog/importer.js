@@ -332,13 +332,20 @@ export const runImport = async ({
     let indexed = await countIndexed();
     log(`work list ready; ${indexed} music items indexed, target ${target}`);
 
+    // An artist that fails is retried on a later run, not straight away.
+    const skip = [];
     while (indexed < target && summary.artists < maxArtists && Date.now() - started < deadlineMs) {
-      let row = await CatalogImportArtist.findOne({ status: 'pending', popularity: { $ne: null } })
+      let row = await CatalogImportArtist.findOne({
+        status: 'pending',
+        popularity: { $ne: null },
+        _id: { $nin: skip },
+      })
         .sort({ priority: -1 })
         .lean();
       const seed = await CatalogImportArtist.findOne({
         status: 'pending',
         source: { $in: ['seed', 'admin'] },
+        _id: { $nin: skip },
       })
         .sort({ priority: -1 })
         .lean();
@@ -359,7 +366,14 @@ export const runImport = async ({
         summary.items += hits.length;
         indexed += inserted;
       } catch (err) {
+        // No (valid) token: every artist would fail the same way. Stop without marking them.
+        if (err.code === 'LISTENBRAINZ_TOKEN_REQUIRED') {
+          summary.stopped = err.message;
+          log(err.message);
+          break;
+        }
         summary.failed += 1;
+        skip.push(row._id);
         await CatalogImportArtist.updateOne(
           { _id: row._id },
           { $set: { status: row.attempts >= 2 ? 'failed' : 'pending' }, $inc: { attempts: 1 } },
