@@ -25,7 +25,10 @@ export const ALBUM_TYPES = new Set(['Album', 'EP']);
 
 let holdUntil = 0;
 
-const request = async (method, path, { params, data } = {}, attempt = 0) => {
+// Transient network failures (no HTTP status) are worth another try, like 429 and 5xx.
+const NETWORK_ERRORS = new Set(['ECONNRESET', 'ETIMEDOUT', 'ECONNABORTED', 'EAI_AGAIN', 'EPIPE']);
+
+const request = async (method, path, { params, data, list = false } = {}, attempt = 0) => {
   const wait = holdUntil - Date.now();
   if (wait > 0) await sleep(wait);
   try {
@@ -47,6 +50,13 @@ const request = async (method, path, { params, data } = {}, attempt = 0) => {
     if (Number.isFinite(remaining) && remaining <= 1 && Number.isFinite(resetIn)) {
       holdUntil = Date.now() + (resetIn + 1) * 1000;
     }
+    // The per-artist endpoints answer with a list. Anything else (an error body sent with 200,
+    // an HTML page from a proxy) is a bad answer, not "no data": retry it, then give up.
+    if (list && !Array.isArray(res.data)) {
+      const bad = new Error('unexpected response shape');
+      bad.code = 'BAD_SHAPE';
+      throw bad;
+    }
     return res.data;
   } catch (err) {
     const status = err?.response?.status;
@@ -63,10 +73,12 @@ const request = async (method, path, { params, data } = {}, attempt = 0) => {
         'LISTENBRAINZ_TOKEN_REQUIRED',
       );
     }
-    if ((status === 429 || status >= 500 || err?.code === 'ECONNABORTED') && attempt < 3) {
+    const transient =
+      status === 429 || status >= 500 || NETWORK_ERRORS.has(err?.code) || err?.code === 'BAD_SHAPE';
+    if (transient && attempt < 3) {
       const resetIn = Number(err?.response?.headers?.['x-ratelimit-reset-in']);
       await sleep(Number.isFinite(resetIn) ? (resetIn + 1) * 1000 : 5000 * (attempt + 1));
-      return request(method, path, { params, data }, attempt + 1);
+      return request(method, path, { params, data, list }, attempt + 1);
     }
     console.warn(`[catalog:ListenBrainz] ${status || err.code || 'error'} for ${path}`);
     throw new ApiError(503, 'ListenBrainz isn’t available right now.', [], 'CATALOG_UNAVAILABLE');
@@ -197,10 +209,10 @@ export const sitewide = async (
 };
 
 export const topReleaseGroupsForArtist = async (mbid) =>
-  (await call('get', `/popularity/top-release-groups-for-artist/${mbid}`)) || [];
+  (await call('get', `/popularity/top-release-groups-for-artist/${mbid}`, { list: true })) || [];
 
 export const topRecordingsForArtist = async (mbid) =>
-  (await call('get', `/popularity/top-recordings-for-artist/${mbid}`)) || [];
+  (await call('get', `/popularity/top-recordings-for-artist/${mbid}`, { list: true })) || [];
 
 const POPULARITY = {
   artist: ['artist', 'artist_mbids', 'artist_mbid'],

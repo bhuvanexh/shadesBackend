@@ -386,6 +386,17 @@ export const runImport = async ({
         `target ${target}, Indian share ${Math.round(indianShare * 100)}%`,
     );
 
+    // Listener counts for newly found artists. A hiccup here must not end a multi-hour run: the
+    // artists simply wait for the next fill. Returns how many artists got counts (0 on a hiccup).
+    const fill = async () => {
+      try {
+        return await fillArtistPopularity({ batches: 1 });
+      } catch (err) {
+        log(`popularity fill skipped: ${err.message}`);
+        return 0;
+      }
+    };
+
     // An artist that fails is retried on a later run, not straight away.
     const skip = [];
     const next = (filter) =>
@@ -412,7 +423,7 @@ export const runImport = async ({
           : (await other()) || (await indian());
       }
       if (!row) {
-        if (!(await fillArtistPopularity({ batches: 1 }))) break; // nothing left to import
+        if (!(await fill())) break; // nothing left to import
         continue;
       }
       try {
@@ -434,7 +445,7 @@ export const runImport = async ({
         indexed += inserted;
         // Their new collaborators are queued as probably Indian: give them listener counts now so
         // they can be picked next rather than waiting for the periodic fill.
-        if (indian) await fillArtistPopularity({ batches: 1 });
+        if (indian) await fill();
       } catch (err) {
         // No (valid) token: every artist would fail the same way. Stop without marking them.
         if (err.code === 'LISTENBRAINZ_TOKEN_REQUIRED') {
@@ -452,7 +463,7 @@ export const runImport = async ({
       }
       summary.artists += 1;
       // Collaborators found along the way get their listener counts, so they rank fairly.
-      if (summary.artists % 25 === 0) await fillArtistPopularity({ batches: 1 });
+      if (summary.artists % 25 === 0) await fill();
       if (summary.artists % 10 === 0) {
         indexed = await countIndexed();
         log(`${summary.artists} artists this run; ${indexed} music items indexed`);
