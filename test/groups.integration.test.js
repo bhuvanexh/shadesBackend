@@ -17,6 +17,7 @@ const { default: EventGoing } = await import('../src/models/EventGoing.js');
 const { default: OrganizingGroup } = await import('../src/models/OrganizingGroup.js');
 const { default: BlockList } = await import('../src/models/BlockList.js');
 const { signToken } = await import('../src/utils/jwt.js');
+const { DAY_MS, dayKey } = await import('../src/services/events/time.js');
 const { SAKET_CELL, useTestDb } = await import('./helpers.js');
 
 useTestDb();
@@ -311,6 +312,69 @@ describe('plans on profiles', () => {
     const own = (await request.get(url).set(as(owner))).body.data;
     expect(own).toMatchObject({ visible: true, hidden: true });
     expect(own.items).toHaveLength(1);
+
+    await BlockList.create({ blockerId: owner._id, blockedId: viewer._id });
+    expect((await request.get(url).set(as(viewer))).status).toBe(404);
+  });
+});
+
+describe('interested and been-to on profiles', () => {
+  // Plans relative to now so the test doesn't rot: [start, end] a given number of days away.
+  const when = (days, hours = 2) => {
+    const startsAt = new Date(Date.now() + days * DAY_MS);
+    return { startsAt, endsAt: new Date(startsAt.getTime() + hours * 3_600_000) };
+  };
+
+  it('returns going, interested (saves not already going) and been-to, newest first', async () => {
+    const viewer = await person();
+    const goingEvent = await event({ title: 'Going soon', ...when(2) });
+    const savedEvent = await event({ title: 'Saved one', ...when(4) });
+    const savedAndGoing = await event({ title: 'Both', ...when(3) });
+    const savedOver = await event({ title: 'Saved but over', ...when(-3) });
+    const lastWeek = await event({ title: 'Last week', ...when(-7) });
+    const lastMonth = await event({ title: 'Last month', ...when(-30) });
+    const ancient = await event({ title: 'Ancient', ...when(-90) });
+    const cancelled = await event({ title: 'Cancelled', ...when(-5), status: 'cancelled' });
+    const owner = await person({
+      username: 'wanderer',
+      savedEvents: [savedEvent._id, savedAndGoing._id, savedOver._id],
+    });
+    await EventGoing.create(
+      [goingEvent, savedAndGoing, lastWeek, lastMonth, ancient, cancelled].map((e) => ({
+        eventId: e._id,
+        userId: owner._id,
+        date: dayKey(e.startsAt),
+      })),
+    );
+
+    const url = '/api/v1/users/wanderer/plans';
+    const seen = (await request.get(url).set(as(viewer))).body.data;
+    expect(seen.items.map((i) => i.title)).toEqual(['Going soon', 'Both']);
+    expect(seen.interested.map((i) => i.title)).toEqual(['Saved one']);
+    expect(seen.past.map((i) => i.title)).toEqual(['Last week', 'Last month']);
+
+    // Signed out → nothing, with all three lists present.
+    expect((await request.get(url)).body.data).toEqual({
+      visible: false,
+      reason: 'signin',
+      items: [],
+      interested: [],
+      past: [],
+    });
+
+    // Hiding covers all three lists for others; the owner still sees them, flagged hidden.
+    await request.patch('/api/v1/users/me').set(as(owner)).send({ showPlans: false });
+    expect((await request.get(url).set(as(viewer))).body.data).toEqual({
+      visible: false,
+      reason: 'hidden',
+      items: [],
+      interested: [],
+      past: [],
+    });
+    const own = (await request.get(url).set(as(owner))).body.data;
+    expect(own).toMatchObject({ visible: true, hidden: true });
+    expect(own.interested).toHaveLength(1);
+    expect(own.past).toHaveLength(2);
 
     await BlockList.create({ blockerId: owner._id, blockedId: viewer._id });
     expect((await request.get(url).set(as(viewer))).status).toBe(404);
