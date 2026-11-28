@@ -57,3 +57,8 @@ export const __setRecentReleases = (next = {}) => {
   recent = next;
 };
 export const recentReleaseGroups = async (artistMbid) => recent[artistMbid] || [];
+
+export const searchTitleArtist = async (kind, title, artist) =>
+  (await search(kind, title)).filter((item) =>
+    normalizeText((item.creatorNames || []).join(' ')).includes(normalizeText(artist)),
+  );

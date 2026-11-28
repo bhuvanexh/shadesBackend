@@ -169,3 +169,35 @@ export const recentReleaseGroups = async (artistMbid, since) => {
     .filter((rg) => !(rg['secondary-types'] || []).length)
     .map(fromReleaseGroup);
 };
+
+/**
+ * Songs or albums by title and artist separately (the nightly reconcile, for typed "Title -
+ * Artist" items). A plain search for "karma police radiohead" fills up with covers whose titles
+ * contain the artist's name; fielded terms don't.
+ */
+export const searchTitleArtist = async (kind, title, artist) => {
+  const field = { song: 'recording', album: 'releasegroup' }[kind];
+  if (!field) return search(kind, `${title} ${artist}`);
+  const t = escape(title.trim());
+  const a = escape(artist.trim());
+  const type = kind === 'album' ? ' AND (primarytype:album OR primarytype:ep)' : ' AND video:false';
+  const data = await pace(() =>
+    getJson('MusicBrainz', `${BASE}/${ENTITY[kind]}`, {
+      params: {
+        query: `${field}:"${t}"^4 AND (artist:"${a}"^2 OR artist:(${a}))${type}`,
+        fmt: 'json',
+        limit: kind === 'song' ? 20 : LIMIT,
+      },
+    }),
+  );
+  const items = (data?.[LIST_FIELD[kind]] || []).map(MAP[kind]);
+  const seen = new Set();
+  return items
+    .filter((item) => {
+      const key = item.matchKey || item.providerId;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, LIMIT);
+};

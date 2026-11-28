@@ -5,8 +5,9 @@
 //   - typed with an artist ("Kasoor - Prateek Kuhad"): exactly one item with that cleaned title
 //     by that artist;
 //   - otherwise exactly one item with that cleaned title, or one with at least 10× the listeners
-//     of the next (owner, Phase 12). Songs and albums typed without an artist must also have been
-//     checked against MusicBrainz, so a lone local match can't hide other songs of that name.
+//     of the next (owner, Phase 12), and that item has at least 500 listeners or Shades picks.
+//     Songs and albums typed without an artist must also have been checked against MusicBrainz,
+//     so a lone local match can't hide other songs of that name.
 // Anything else close goes to the admin "possible matches" list. Typed items that look like typos
 // of each other go to the list too and are never merged automatically.
 import CatalogItem from '../../models/CatalogItem.js';
@@ -26,6 +27,8 @@ const lb = () => (catalogConfig.mock ? lbMock : lbLive);
 
 export const MUSIC = ['artist', 'album', 'song'];
 export const DOMINANCE = 10;
+// A title-only auto-merge needs a winner this many ListenBrainz listeners strong (or picked).
+export const MIN_LISTENERS = 500;
 const DAY = 24 * 3600 * 1000;
 // Re-check typed items as the index grows: after 1, 3, 7, then every 30 days.
 const RECHECK_AFTER = [DAY, 3 * DAY, 7 * DAY];
@@ -51,6 +54,7 @@ const candidateFrom = (source) => ({
   cleanTitle: cleanTitle(source.kind, source.title),
   artists: (source.creatorNames || []).map(cleanText),
   popularity: source.popularity || 0,
+  userCount: source.userCount || 0,
 });
 
 /**
@@ -87,10 +91,13 @@ export const decide = (kind, typedTitle, candidates, { liveChecked = false } = {
   const sameTitle = candidates.filter((c) => c.cleanTitle === whole);
   // A dash or "by" that wasn't an artist after all ("Stand by Me").
   // Read as a title alone, a song or album has no artist to pin it down, so MusicBrainz must have
-  // been asked too; artists need only the local check.
+  // been asked too; artists need only the local check. And because a MusicBrainz search is only a
+  // sample, the winner must be known to people: enough ListenBrainz listeners, or picked on Shades
+  // (Phase 12 live check: "Yesterday" otherwise went to a 1974 cover with no listeners).
   if (sameTitle.length) {
     const target = pickOne(sameTitle);
-    if (target && (kind === 'artist' || liveChecked)) {
+    const known = target && (target.popularity >= MIN_LISTENERS || target.userCount > 0);
+    if (known && (kind === 'artist' || liveChecked)) {
       return { action: 'merge', target, reason: 'exact' };
     }
   }
@@ -134,7 +141,13 @@ export const localCandidates = async (typed) => {
 
 /** Live MusicBrainz candidates not already local, with ListenBrainz listeners. One or two calls. */
 export const liveCandidates = async (typed, local) => {
-  const hits = await mb().search(typed.kind, typed.title);
+  // "Karma Police by Radiohead" searches as "karma police radiohead": the separator words only
+  // dilute MusicBrainz's phrase match.
+  const split = splitTyped(typed.kind, typed.title);
+  const hits = await mb().search(
+    typed.kind,
+    split ? `${split.title} ${split.artist}` : typed.title,
+  );
   const known = new Set(local.map((c) => c.itemId && String(c.itemId)));
   const localKeys = new Set(
     (

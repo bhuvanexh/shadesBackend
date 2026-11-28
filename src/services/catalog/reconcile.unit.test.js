@@ -27,7 +27,19 @@ describe('reconcile decision (spec §5.5)', () => {
   });
 
   it('merges an artist on a single exact name, from the local check alone', () => {
-    expect(decide('artist', 'the local train', [c('Local Train', [], 100)]).action).toBe('merge');
+    expect(decide('artist', 'the local train', [c('Local Train', [], 1023)]).action).toBe('merge');
+  });
+
+  it('never merges a title-only match nobody listens to or picked (a search is a sample)', () => {
+    const obscure = [c('Yesterday', ['Stone Mountain Boys'], 0)];
+    expect(decide('song', 'Yesterday', obscure, { liveChecked: true }).action).toBe('review');
+    expect(decide('artist', 'agam', [c('Agam', [], 40)]).action).toBe('review');
+    const picked = [{ ...c('Agam', [], 0), userCount: 2 }];
+    expect(decide('artist', 'agam', picked).action).toBe('merge');
+    // With the artist typed, the artist pins it down: no floor.
+    expect(
+      decide('song', 'Kasoor - Prateek Kuhad', [c('Kasoor', ['Prateek Kuhad'], 0)]).action,
+    ).toBe('merge');
   });
 
   it('holds a song typed without artist until MusicBrainz was checked too', () => {
