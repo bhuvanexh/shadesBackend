@@ -95,6 +95,16 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
     throw new ApiError(400, 'Add at least one item to save this shade', [], 'SHADE_EMPTY');
   }
 
+  // Keep when each item joined the shade across re-saves (trending counts new picks only).
+  const previous = await UserShade.findOne({ userId, shade: shadeId })
+    .select('itemIds lists')
+    .lean();
+  const addedAtById = new Map();
+  for (const entries of Object.values(listsAsObject(previous?.lists))) {
+    for (const e of entries || []) if (e.addedAt) addedAtById.set(String(e.itemId), e.addedAt);
+  }
+  const now = new Date();
+
   const resolvedLists = {};
   const items = [];
   for (const { id, kind, label } of definition.lists) {
@@ -112,12 +122,15 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
       }
       seen.add(String(item._id));
       items.push(item);
-      resolvedLists[id].push({ itemId: item._id, rank: resolvedLists[id].length + 1 });
+      resolvedLists[id].push({
+        itemId: item._id,
+        rank: resolvedLists[id].length + 1,
+        addedAt: addedAtById.get(String(item._id)) || now,
+      });
     }
   }
   const itemIds = items.map((item) => item._id);
 
-  const previous = await UserShade.findOne({ userId, shade: shadeId }).select('itemIds').lean();
   const doc = await UserShade.findOneAndUpdate(
     { userId, shade: shadeId },
     { $set: { lists: resolvedLists, itemIds }, $inc: { version: 1 } },

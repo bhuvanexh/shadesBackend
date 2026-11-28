@@ -8,7 +8,9 @@ import redis from '../../config/redis.js';
 import { catalog as catalogConfig } from '../../config/env.js';
 import { ITEM_KINDS } from '../../constants/shades.js';
 import { isProfane } from '../moderation/profanity.js';
-import { normalizeText } from './normalize.js';
+import { normalizeText, typedKey } from './normalize.js';
+import { derivedFields } from './derived.js';
+import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as tmdb from './tmdb.js';
 import * as openlibrary from './openlibrary.js';
@@ -51,88 +53,172 @@ export const toPublicItem = (item) => ({
 
 const refKey = (provider, kind, id) => `catalog:ref:${provider}:${kind}:${id}`;
 
+/** Live provider search, cached 24 h; each hit is remembered so a later save can resolve it. */
+export const liveSearch = async (kind, q) => {
+  const cacheKey = `catalog:search:${catalogConfig.mock ? 'mock' : 'live'}:${kind}:${normalizeText(q)}`;
+  const cached = await redis.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+  const hits = await adapterFor(kind).search(kind, q);
+  await redis.set(cacheKey, JSON.stringify(hits), 'EX', SEARCH_TTL_SEC);
+  await Promise.all(
+    hits.map((hit) =>
+      redis.set(refKey(hit.provider, kind, hit.providerId), JSON.stringify(hit), 'EX', REF_TTL_SEC),
+    ),
+  );
+  return hits;
+};
+
+// Music: the local index answers; MusicBrainz fills in only when it finds fewer than this.
+export const LIVE_FALLBACK_BELOW = 3;
+// Past this the live fallback gives up quietly (the request keeps going and fills the cache).
+export const LIVE_TIMEOUT_MS = 2500;
+const RESULT_LIMIT = 8;
+
+const quietly = (promise, ms) =>
+  Promise.race([
+    promise.catch(() => []),
+    new Promise((resolve) => {
+      setTimeout(() => resolve([]), ms).unref?.();
+    }),
+  ]);
+
+const sameAs = (local) => {
+  const keys = new Set(local.map((i) => catalogKey(i.provider, i.kind, i.providerId)));
+  const songs = new Set(local.map((i) => i.matchKey).filter(Boolean));
+  return (hit) =>
+    keys.has(catalogKey(hit.provider, hit.kind, hit.providerId)) ||
+    (hit.matchKey && songs.has(hit.matchKey));
+};
+
 /**
- * Search one kind. Items Shades users already picked come first (MusicBrainz has no popularity
- * signal), then provider results. Results are cached 24 h and each hit is remembered so a later
- * save can resolve it without trusting anything the browser sends back.
+ * Search one kind (spec §5.5).
+ * - source 'local': the local index only, instant (the picker calls this on every keystroke).
+ * - source 'live':  the provider only, silent on failure or after 2.5 s ([]).
+ * - default (music): local, plus live below it only when local finds fewer than 3; live
+ *   failures are silent.
+ * - default (film, books): picked items first (up to 3), then the provider, as before; a provider
+ *   failure with nothing local is an error the picker turns into "Add as text".
  */
-export const searchCatalog = async (kind, rawQuery) => {
+export const searchCatalog = async (kind, rawQuery, { source } = {}) => {
   assertKind(kind);
   const q = String(rawQuery ?? '')
     .trim()
     .slice(0, 100);
   if (normalizeText(q).length < 2) return [];
-  const cacheKey = `catalog:search:${catalogConfig.mock ? 'mock' : 'live'}:${kind}:${normalizeText(q)}`;
 
-  const needle = normalizeText(q);
-  const known = await CatalogItem.find({ kind, verified: true, userCount: { $gt: 0 } })
-    .sort({ userCount: -1 })
-    .limit(200)
-    .lean();
-  const local = known
-    .filter((item) =>
-      normalizeText(`${item.title} ${item.creatorNames.join(' ')}`).includes(needle),
-    )
-    .slice(0, 3);
-
-  let providerHits;
-  const cached = await redis.get(cacheKey);
-  if (cached) providerHits = JSON.parse(cached);
-  else {
-    try {
-      providerHits = await adapterFor(kind).search(kind, q);
-    } catch (err) {
-      // Provider busy or down: still offer what Shades users already picked.
-      if (local.length) return local.map(toPublicItem);
-      throw err;
-    }
-    await redis.set(cacheKey, JSON.stringify(providerHits), 'EX', SEARCH_TTL_SEC);
-    await Promise.all(
-      providerHits.map((hit) =>
-        redis.set(
-          refKey(hit.provider, kind, hit.providerId),
-          JSON.stringify(hit),
-          'EX',
-          REF_TTL_SEC,
-        ),
-      ),
-    );
+  const local = source === 'live' ? [] : await searchLocal(kind, q, { limit: RESULT_LIMIT });
+  if (source === 'local') return local.map(toPublicItem);
+  if (source === 'live') {
+    const hits = await quietly(liveSearch(kind, q), LIVE_TIMEOUT_MS);
+    const known = sameAs(await searchLocal(kind, q, { limit: RESULT_LIMIT }));
+    return hits
+      .filter((hit) => !known(hit))
+      .slice(0, RESULT_LIMIT)
+      .map(toPublicItem);
   }
 
-  const seen = new Set(local.map((i) => i.key));
-  const merged = [
-    ...local,
-    ...providerHits.filter((hit) => !seen.has(catalogKey(hit.provider, kind, hit.providerId))),
-  ];
-  return merged.slice(0, 8).map(toPublicItem);
+  if (MUSIC_KINDS.has(kind)) {
+    if (local.length >= LIVE_FALLBACK_BELOW) return local.map(toPublicItem);
+    const hits = await quietly(liveSearch(kind, q), LIVE_TIMEOUT_MS);
+    const known = sameAs(local);
+    return [...local, ...hits.filter((hit) => !known(hit))]
+      .slice(0, RESULT_LIMIT)
+      .map(toPublicItem);
+  }
+
+  const picked = local.filter((item) => item.userCount > 0).slice(0, 3);
+  let hits;
+  try {
+    hits = await liveSearch(kind, q);
+  } catch (err) {
+    // Provider busy or down: still offer what Shades users already picked.
+    if (picked.length) return picked.map(toPublicItem);
+    throw err;
+  }
+  const known = sameAs(picked);
+  return [...picked, ...hits.filter((hit) => !known(hit))].slice(0, RESULT_LIMIT).map(toPublicItem);
 };
 
-const createFromHit = async (hit) => {
-  const key = catalogKey(hit.provider, hit.kind, hit.providerId);
+/** "Popular on Shades" for one kind (before the person types). */
+export const popularCatalog = async (kind) => {
+  assertKind(kind);
+  return (await popularItems(kind, { limit: RESULT_LIMIT })).map(toPublicItem);
+};
+
+/** Every field a new CatalogItem gets from a provider hit (picks, imports, admin adds). */
+export const fieldsFromHit = (hit, { source = 'pick' } = {}) => {
+  const title = String(hit.title).slice(0, 200);
+  const popularity = Math.max(0, hit.popularity || 0);
+  return {
+    key: catalogKey(hit.provider, hit.kind, hit.providerId),
+    kind: hit.kind,
+    provider: hit.provider,
+    providerId: hit.providerId,
+    title,
+    subtitle: String(hit.subtitle || '').slice(0, 200),
+    year: hit.year ?? null,
+    language: hit.language || null,
+    genres: hit.genres || [],
+    tags: hit.tags || [],
+    creatorIds: hit.creatorIds || [],
+    creatorNames: hit.creatorNames || [],
+    thumbUrl: hit.thumbUrl || null,
+    matchKey: hit.matchKey || null,
+    verified: true,
+    source,
+    popularity,
+    popularityAt: hit.popularity != null ? new Date() : null,
+    ...derivedFields({ ...hit, title, popularity, boost: 0, aliases: [] }),
+  };
+};
+
+export const createFromHit = async (hit, { source = 'pick' } = {}) => {
   // Many recordings, one song: reuse the song another user already picked (same title + artist).
   if (hit.kind === 'song' && hit.matchKey) {
-    const same = await CatalogItem.findOne({ kind: 'song', matchKey: hit.matchKey });
+    const same = await CatalogItem.findOne({
+      kind: 'song',
+      matchKey: hit.matchKey,
+      verified: true,
+    });
     if (same) return same;
   }
+  const fields = fieldsFromHit(hit, { source });
+  return CatalogItem.findOneAndUpdate(
+    { key: fields.key },
+    { $setOnInsert: fields },
+    { upsert: true, new: true },
+  );
+};
+
+/**
+ * A typed ("Add as text") item: the same text always gives the same item (typedKey). Text that
+ * reconcile already merged, or that is an alias of a verified item, resolves to that item.
+ */
+export const resolveTyped = async (kind, title) => {
+  const providerId = typedKey(kind, title).slice(0, 200);
+  const key = catalogKey('text', kind, providerId);
+  const typed = await CatalogItem.findOne({ key });
+  if (typed?.mergedInto) {
+    const target = await CatalogItem.findById(typed.mergedInto);
+    if (target) return target;
+  }
+  if (!typed) {
+    const known = await CatalogItem.findOne({ kind, verified: true, aliases: providerId });
+    if (known) return known;
+  }
+  if (typed) return typed;
   return CatalogItem.findOneAndUpdate(
     { key },
     {
       $setOnInsert: {
         key,
-        kind: hit.kind,
-        provider: hit.provider,
-        providerId: hit.providerId,
-        title: String(hit.title).slice(0, 200),
-        subtitle: String(hit.subtitle || '').slice(0, 200),
-        year: hit.year ?? null,
-        language: hit.language || null,
-        genres: hit.genres || [],
-        tags: hit.tags || [],
-        creatorIds: hit.creatorIds || [],
-        creatorNames: hit.creatorNames || [],
-        thumbUrl: hit.thumbUrl || null,
-        matchKey: hit.matchKey || null,
-        verified: true,
+        kind,
+        provider: 'text',
+        providerId,
+        title,
+        verified: false,
+        enrichedAt: new Date(),
+        ...derivedFields({ kind, provider: 'text', title }),
       },
     },
     { upsert: true, new: true },
@@ -147,27 +233,11 @@ export const resolveEntry = async (kind, entry) => {
   assertKind(kind);
   if (entry && typeof entry.text === 'string') {
     const title = entry.text.trim().replace(/\s+/g, ' ').slice(0, TEXT_MAX);
-    const norm = normalizeText(title);
-    if (norm.length < 1)
+    if (normalizeText(title).length < 1)
       throw new ApiError(400, 'Type a name to add it as text', [], 'INVALID_TEXT_ITEM');
     if (isProfane(title))
       throw new ApiError(400, 'Please add something else', [], 'PROFANE_TEXT_ITEM');
-    const key = catalogKey('text', kind, norm);
-    return CatalogItem.findOneAndUpdate(
-      { key },
-      {
-        $setOnInsert: {
-          key,
-          kind,
-          provider: 'text',
-          providerId: norm,
-          title,
-          verified: false,
-          enrichedAt: new Date(),
-        },
-      },
-      { upsert: true, new: true },
-    );
+    return resolveTyped(kind, title);
   }
 
   const provider = entry?.provider;
@@ -229,6 +299,13 @@ export const enrichItems = async (itemIds) => {
         if (full.year) update.year = full.year;
         if (full.language) update.language = full.language;
         if (full.matchKey && !item.matchKey) update.matchKey = full.matchKey;
+        // New artist names are new search words.
+        if (update.creatorNames) {
+          update.searchKeys = derivedFields({
+            ...item.toObject(),
+            creatorNames: update.creatorNames,
+          }).searchKeys;
+        }
       }
       await CatalogItem.updateOne({ _id: item._id }, { $set: update });
       enriched += 1;

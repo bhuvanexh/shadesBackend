@@ -3,20 +3,45 @@ import authenticate from '../../middlewares/auth.js';
 import rateLimit from '../../middlewares/rateLimit.js';
 import validate from '../../middlewares/validate.js';
 import * as ctrl from './shade.controller.js';
-import { catalogSearchSchema, saveShadeSchema } from '../../validation/shadeSchema.js';
+import {
+  catalogPopularSchema,
+  catalogSearchSchema,
+  saveShadeSchema,
+} from '../../validation/shadeSchema.js';
 
 // GET /api/v1/shades — shade and list definitions (public).
 export const shadeRoutes = Router();
 shadeRoutes.get('/', ctrl.listDefinitions);
 
-// GET /api/v1/catalog/search?kind=&q= — autocomplete for shade lists.
+// GET /api/v1/catalog/search?kind=&q=[&source=local|live] — autocomplete for shade lists.
+// Local search is cheap and runs on every keystroke, so it gets a wider limit than searches that
+// can reach a provider.
 export const catalogRoutes = Router();
+const liveSearchLimit = rateLimit({
+  keyFn: (req) => `catalog_search:${req.user._id}`,
+  limit: 60,
+  windowSec: 60,
+});
+const localSearchLimit = rateLimit({
+  keyFn: (req) => `catalog_search_local:${req.user._id}`,
+  limit: 240,
+  windowSec: 60,
+});
 catalogRoutes.get(
   '/search',
   authenticate,
-  rateLimit({ keyFn: (req) => `catalog_search:${req.user._id}`, limit: 60, windowSec: 60 }),
+  (req, res, next) =>
+    (req.query.source === 'local' ? localSearchLimit : liveSearchLimit)(req, res, next),
   validate(catalogSearchSchema, 'query'),
   ctrl.searchCatalogItems,
+);
+// GET /api/v1/catalog/popular?kind= — "Popular on Shades" before typing.
+catalogRoutes.get(
+  '/popular',
+  authenticate,
+  localSearchLimit,
+  validate(catalogPopularSchema, 'query'),
+  ctrl.popularCatalogItems,
 );
 
 // /api/v1/users/me/shades — the signed-in user's own shades.

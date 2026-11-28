@@ -21,4 +21,12 @@ export const catalogSearchSchema = Joi.object({
     .valid(...ITEM_KINDS)
     .required(),
   q: Joi.string().allow('').max(100).required(),
+  // Omitted: combined results (local first, live below when local is thin). See spec §5.5.
+  source: Joi.string().valid('local', 'live'),
+});
+
+export const catalogPopularSchema = Joi.object({
+  kind: Joi.string()
+    .valid(...ITEM_KINDS)
+    .required(),
 });
