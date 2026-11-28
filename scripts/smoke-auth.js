@@ -343,6 +343,38 @@ const empty = await request
 if (empty.status !== 400) fail('saving an empty shade is refused', empty.body);
 ok('Shared catalogue item counts both users (userCount 2); empty shade refused');
 
+// --- Phase 12: local index search, popular, and the nightly reconcile of typed items ---
+const local = await request
+  .get('/api/v1/catalog/search?kind=artist&q=bon&source=local')
+  .set(auth(bobToken));
+if (local.status !== 200 || local.body.data[0]?.title !== bonIver.title)
+  fail('local search finds a just-picked item', local.body);
+const popular = await request.get('/api/v1/catalog/popular?kind=artist').set(auth(bobToken));
+if (popular.status !== 200 || popular.body.data[0]?.title !== bonIver.title)
+  fail('popular on Shades lists the most picked first', popular.body);
+ok('GET /catalog/search?source=local and /catalog/popular → picked items, instantly');
+{
+  const { resolveTyped, recountItems } = await import('../src/services/catalog/index.js');
+  const { runReconcile } = await import('../src/services/catalog/reconcile.js');
+  const { default: UserShade } = await import('../src/models/UserShade.js');
+  const typed = await resolveTyped('artist', 'PRATEEK KUHAD!');
+  const shade = await UserShade.create({
+    userId: new mongoose.Types.ObjectId(),
+    shade: 'music',
+    lists: { artists: [{ itemId: typed._id, rank: 1, addedAt: new Date() }] },
+    itemIds: [typed._id],
+  });
+  await recountItems([typed._id]);
+  const result = await runReconcile({ mbBudget: 0 });
+  const after = await UserShade.findById(shade._id).lean();
+  const verified = await CatalogItem.findOne({ providerId: prateek.providerId }).lean();
+  if (result.merged !== 1 || String(after.itemIds[0]) !== String(verified._id))
+    fail('reconcile merges a typed item into the picked verified item', result);
+  await UserShade.deleteOne({ _id: shade._id });
+  await recountItems([verified._id, typed._id]);
+  ok('Nightly reconcile: typed "PRATEEK KUHAD!" merged into the verified pick');
+}
+
 // --- GET /api/v1/people/* — the People globe (Phase 4). Public; nothing more precise than a
 // dot's pos inside the ~1 km cell; the old v1 /globe is unmounted.
 const sDots = await request.get('/api/v1/people/dots');
