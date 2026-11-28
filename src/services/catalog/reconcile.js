@@ -141,13 +141,14 @@ export const localCandidates = async (typed) => {
 
 /** Live MusicBrainz candidates not already local, with ListenBrainz listeners. One or two calls. */
 export const liveCandidates = async (typed, local) => {
-  // "Karma Police by Radiohead" searches as "karma police radiohead": the separator words only
-  // dilute MusicBrainz's phrase match.
+  // "Karma Police by Radiohead": search title and artist as separate fields (a plain search fills
+  // up with covers whose titles contain "Radiohead"), and fall back to a plain search without the
+  // separator words if that finds nothing.
   const split = splitTyped(typed.kind, typed.title);
-  const hits = await mb().search(
-    typed.kind,
-    split ? `${split.title} ${split.artist}` : typed.title,
-  );
+  let hits = split ? await mb().searchTitleArtist(typed.kind, split.title, split.artist) : [];
+  if (!hits.length) {
+    hits = await mb().search(typed.kind, split ? `${split.title} ${split.artist}` : typed.title);
+  }
   const known = new Set(local.map((c) => c.itemId && String(c.itemId)));
   const localKeys = new Set(
     (
