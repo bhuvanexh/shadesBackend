@@ -2,12 +2,13 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import CatalogItem from '../src/models/CatalogItem.js';
 import CatalogImportArtist from '../src/models/CatalogImportArtist.js';
 import Setting from '../src/models/Setting.js';
-import { __setFixtures } from '../src/services/catalog/mockProvider.js';
+import { __setFixtures, __setSearchBehaviour } from '../src/services/catalog/mockProvider.js';
 import { __setListenBrainzFixtures, calls } from '../src/services/catalog/listenbrainzMock.js';
 import {
   countIndexed,
   resolveArtistName,
   runImport,
+  seedFromStarterList,
   upsertIndexItems,
 } from '../src/services/catalog/importer.js';
 import { withJobLock } from '../src/services/catalog/jobLock.js';
@@ -200,6 +201,17 @@ describe('music index importer (spec §5.5)', () => {
       rankScore: (283000 + 100) * 10,
       thumbUrl: 'https://coverartarchive.org/release/x/1-250.jpg',
     });
+  });
+
+  it('waits out a busy MusicBrainz instead of skipping starter-list names', async () => {
+    __setSearchBehaviour({ busyTimes: 2 });
+    await seedFromStarterList({ backoffMs: 1 });
+    // "Prateek Kuhad" is in the mock catalogue; the first two lookups were refused, then it resolved.
+    expect(await CatalogImportArtist.findOne({ mbid: KUHAD }).lean()).toMatchObject({
+      source: 'seed',
+      region: 'in',
+    });
+    __setSearchBehaviour();
   });
 
   it('retries a failed artist on a later run, not straight away', async () => {

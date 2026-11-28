@@ -22,9 +22,9 @@ export const kinds = ['artist', 'album', 'song', 'film', 'director', 'book', 'au
 
 // Test hooks for the live fallback (spec §5.5): how often search ran, and making it fail or lag.
 export const searchStats = { calls: 0 };
-let behaviour = { fail: false, delayMs: 0 };
+let behaviour = { fail: false, delayMs: 0, busyTimes: 0 };
 export const __setSearchBehaviour = (next = {}) => {
-  behaviour = { fail: false, delayMs: 0, ...next };
+  behaviour = { fail: false, delayMs: 0, busyTimes: 0, ...next };
   searchStats.calls = 0;
 };
 
@@ -32,6 +32,10 @@ export const search = async (kind, q) => {
   searchStats.calls += 1;
   if (behaviour.delayMs) await new Promise((resolve) => setTimeout(resolve, behaviour.delayMs));
   if (behaviour.fail) throw new Error('mock provider down');
+  if (behaviour.busyTimes > 0) {
+    behaviour.busyTimes -= 1;
+    throw Object.assign(new Error('MusicBrainz is busy'), { code: 'CATALOG_BUSY' });
+  }
   const needle = normalizeText(q);
   return load()
     .filter((item) => item.kind === kind)

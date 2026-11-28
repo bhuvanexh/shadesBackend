@@ -202,7 +202,23 @@ export const resolveArtistName = (name, hits) => {
   return indian.length === 1 ? indian[0] : null;
 };
 
-export const seedFromStarterList = async () => {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// MusicBrainz answers 503 when this IP goes over about one call a second, and then stays
+// unfriendly for a while (Phase 12 live run: 14 of 52 starter names failed at once). Wait it out
+// with growing pauses instead of skipping the name.
+const searchWithBackoff = async (name, backoffMs) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await mb().search('artist', name);
+    } catch (err) {
+      if (err.code !== 'CATALOG_BUSY' || attempt >= 3) throw err;
+      await sleep(backoffMs * (attempt + 1));
+    }
+  }
+};
+
+export const seedFromStarterList = async ({ backoffMs = 20_000 } = {}) => {
   const state = await getJobState(JOB);
   const done = new Set(state.seededNames || []);
   const unresolved = new Set(state.unresolvedNames || []);
@@ -211,7 +227,7 @@ export const seedFromStarterList = async () => {
     if (done.has(name)) continue;
     let hit = null;
     try {
-      hit = resolveArtistName(name, await mb().search('artist', name));
+      hit = resolveArtistName(name, await searchWithBackoff(name, backoffMs));
     } catch (err) {
       console.warn(`[catalog-import] starter "${name}": ${err.message}`);
       continue; // try again next run
@@ -354,6 +370,7 @@ export const runImport = async ({
     const summary = { artists: 0, failed: 0, items: 0, startedAt: new Date(started) };
     summary.sitewideAdded = await seedFromSitewide();
     summary.starterAdded = await seedFromStarterList();
+    log(`starter list: ${(await getJobState(JOB)).unresolvedNames?.length || 0} names unresolved`);
     await fillArtistPopularity({ batches: 5 });
     let indexed = await countIndexed();
     // Items written so far by Indian and other artists, to keep the Indian share (spec §5.5).
