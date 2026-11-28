@@ -50,3 +50,10 @@ export const lookup = async (kind, id) =>
 export const __setFixtures = (next) => {
   items = next;
 };
+
+// Weekly new-release check (spec §5.5): { [artistMbid]: [album hits] } set by tests.
+let recent = {};
+export const __setRecentReleases = (next = {}) => {
+  recent = next;
+};
+export const recentReleaseGroups = async (artistMbid) => recent[artistMbid] || [];

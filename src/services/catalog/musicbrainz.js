@@ -149,3 +149,23 @@ export const lookup = async (kind, id) => {
   );
   return data ? MAP[kind](data) : null;
 };
+
+/**
+ * Albums and EPs an artist released on or after `since` (YYYY-MM-DD), for the weekly freshness
+ * check (spec §5.5). Live albums, compilations and other secondary types are left out.
+ */
+export const recentReleaseGroups = async (artistMbid, since) => {
+  if (!/^[0-9a-f-]{36}$/i.test(artistMbid)) return [];
+  const data = await pace(() =>
+    getJson('MusicBrainz', `${BASE}/release-group`, {
+      params: {
+        query: `arid:${artistMbid} AND firstreleasedate:[${since} TO *] AND (primarytype:album OR primarytype:ep)`,
+        fmt: 'json',
+        limit: 25,
+      },
+    }),
+  );
+  return (data?.['release-groups'] || [])
+    .filter((rg) => !(rg['secondary-types'] || []).length)
+    .map(fromReleaseGroup);
+};

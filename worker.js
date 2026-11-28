@@ -15,8 +15,12 @@ const { scheduleBumpExpiry } = await import('./src/queues/bumpExpiry.queue.js');
 await scheduleBumpExpiry();
 const { scheduleRarity } = await import('./src/queues/rarity.queue.js');
 await scheduleRarity();
+const { scheduleCatalog } = await import('./src/queues/catalog.queue.js');
+const { catalog: catalogConfig } = await import('./src/config/env.js');
+await scheduleCatalog({ importEnabled: catalogConfig.importEnabled });
 console.log(
-  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST), rarity-recompute (hourly)',
+  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST), rarity-recompute (hourly), ' +
+    `catalog-maintenance (trending 03:05, reconcile 03:15, releases Sat 02:00, refresh Sun 04:30, import ${catalogConfig.importEnabled ? 'every 30 min' : 'off'})`,
 );
 
 // One-line diagnostic per credential. Prints length and last 4 chars so you

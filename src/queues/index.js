@@ -5,3 +5,4 @@ export { default as guestCleanupQueue, scheduleGuestCleanup } from './guestClean
 export { default as catalogEnrichQueue } from './catalogEnrich.queue.js';
 export { default as bumpExpiryQueue, scheduleBumpExpiry } from './bumpExpiry.queue.js';
 export { default as rarityQueue, scheduleRarity } from './rarity.queue.js';
+export { default as catalogQueue, scheduleCatalog } from './catalog.queue.js';

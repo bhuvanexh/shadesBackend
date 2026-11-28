@@ -16,3 +16,5 @@ export const embeddingGenerateQueue = makeQueueStub('embedding-generate');
 export const guestCleanupQueue = makeQueueStub('guest-cleanup');
 export const scheduleGuestCleanup = async () => null;
 export const catalogEnrichQueue = makeQueueStub('catalog-enrich');
+export const catalogQueue = makeQueueStub('catalog-maintenance');
+export const scheduleCatalog = async () => null;
