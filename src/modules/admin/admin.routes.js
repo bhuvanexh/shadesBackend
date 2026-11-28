@@ -9,6 +9,11 @@ import {
   auditListSchema,
   banSchema,
   boardSchema,
+  catalogAddSchema,
+  catalogBoostSchema,
+  catalogItemListSchema,
+  catalogMergeSchema,
+  catalogReviewListSchema,
   chartSchema,
   renameSchema,
   reportListSchema,
@@ -19,6 +24,7 @@ import { board } from './board.service.js';
 import * as users from './users.admin.service.js';
 import * as audit from './audit.service.js';
 import * as charts from './charts.service.js';
+import * as catalogAdmin from './catalog.admin.service.js';
 
 // The admin console's own API (spec §14): launch board, moderation, charts and the audit log.
 // Event, venue and Base admin routes live with their modules. requireAdmin audit-logs every change.
@@ -88,6 +94,49 @@ router.get(
     const png = await charts.renderChart({ kind: req.params.kind, ...req.query });
     res.set('Cache-Control', 'private, no-store').type('png').send(png);
   }),
+);
+
+// Catalogue: the music index, the "possible matches" list, boosts and jobs (spec §5.5).
+router.get(
+  '/catalog/status',
+  ok(() => catalogAdmin.status()),
+);
+router.get(
+  '/catalog/reviews',
+  validate(catalogReviewListSchema, 'query'),
+  ok((req) => catalogAdmin.listReviews(req.query)),
+);
+router.post(
+  '/catalog/reviews/:id/merge',
+  validate(catalogMergeSchema),
+  ok((req) => catalogAdmin.mergeReview(req.user, req.params.id, req.body)),
+);
+router.post(
+  '/catalog/reviews/:id/dismiss',
+  ok((req) => catalogAdmin.dismissReview(req.user, req.params.id)),
+);
+router.post(
+  '/catalog/reviews/:id/undo',
+  ok((req) => catalogAdmin.undoReview(req.user, req.params.id)),
+);
+router.get(
+  '/catalog/items',
+  validate(catalogItemListSchema, 'query'),
+  ok((req) => catalogAdmin.listItems(req.query)),
+);
+router.patch(
+  '/catalog/items/:id',
+  validate(catalogBoostSchema),
+  ok((req) => catalogAdmin.setBoost(req.params.id, req.body)),
+);
+router.post(
+  '/catalog/index',
+  validate(catalogAddSchema),
+  ok((req) => catalogAdmin.addToIndex(req.body)),
+);
+router.post(
+  '/catalog/jobs/:job',
+  ok((req) => catalogAdmin.runJob(req.params.job)),
 );
 
 export default router;

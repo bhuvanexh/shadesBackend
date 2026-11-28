@@ -50,3 +50,38 @@ export const chartSchema = Joi.object({
     .valid('', ...ITEM_KINDS)
     .default(''),
 });
+
+// --- Catalogue (spec §5.5) ---
+const MUSIC_KINDS = ['artist', 'album', 'song'];
+
+export const catalogReviewListSchema = Joi.object({
+  status: Joi.string()
+    .valid('', 'pending', 'merged', 'dismissed', 'auto-merged', 'undone')
+    .default('pending'),
+  type: Joi.string().valid('', 'match', 'duplicate').default(''),
+  kind: Joi.string()
+    .valid('', ...ITEM_KINDS)
+    .default(''),
+  page,
+});
+
+export const catalogMergeSchema = Joi.object({
+  candidateId: Joi.string().hex().length(24).required(),
+});
+
+export const catalogItemListSchema = Joi.object({
+  kind: Joi.string()
+    .valid(...ITEM_KINDS)
+    .required(),
+  q: Joi.string().trim().max(100).allow('').default(''),
+});
+
+export const catalogBoostSchema = Joi.object({
+  boost: Joi.number().integer().min(0).max(3).required(),
+});
+
+export const catalogAddSchema = Joi.object({
+  // A MusicBrainz artist / release-group / recording link, or a bare id with its kind.
+  ref: Joi.string().trim().max(300).required(),
+  kind: Joi.string().valid(...MUSIC_KINDS),
+});
