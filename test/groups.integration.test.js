@@ -158,6 +158,34 @@ describe('group pages', () => {
     expect((await request.get('/api/v1/groups/delhi-run-club')).status).toBe(404);
   });
 
+  it('shows the same upcoming count on the groups list and on the group page', async () => {
+    const g = await group();
+    // A weekly series (every Sunday, no end), a plan 45 days out (beyond 30), one past plan.
+    await event({
+      group: g._id,
+      title: 'Weekly run',
+      recurrence: { weekdays: [0], until: null },
+    });
+    await event({
+      group: g._id,
+      title: 'Winter 10k',
+      startsAt: ist('2027-01-10T07:00:00'),
+      endsAt: ist('2027-01-10T09:00:00'),
+    });
+    await event({
+      group: g._id,
+      title: 'Last Sunday',
+      startsAt: ist('2026-11-22T07:00:00'),
+      endsAt: ist('2026-11-22T09:00:00'),
+    });
+    const card = (await request.get('/api/v1/groups')).body.data.find((x) => x.slug === g.slug);
+    const page = (await request.get(`/api/v1/groups/${g.slug}`)).body.data;
+    expect(card.upcoming).toBeGreaterThan(5); // 60 days of Sundays plus the winter 10k
+    expect(page.stats.upcoming).toBe(card.upcoming);
+    expect(page.upcoming).toHaveLength(card.upcoming);
+    expect(page.upcoming.some((e) => e.title === 'Winter 10k')).toBe(true);
+  });
+
   it('ranks groups by how many people are going to their upcoming events', async () => {
     const quiet = await group({ name: 'Quiet Readers', slug: 'quiet-readers' });
     const busy = await group({ name: 'Busy Runners', slug: 'busy-runners' });

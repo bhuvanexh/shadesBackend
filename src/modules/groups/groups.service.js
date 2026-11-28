@@ -16,10 +16,12 @@ import { goingFor, occurrencesBetween, toPublicOccurrence } from '../events/even
 // Organising groups (spec §13, Phase 11): public pages for the communities behind events.
 
 export { GROUP_POPULATE, groupSummary };
-const UPCOMING_DAYS = 60;
+// One definition of "upcoming" for the groups list and the group page, so their counts agree: the
+// plans that haven't ended, in the next 60 days.
+export const UPCOMING_DAYS = 60;
 const PAST_DAYS = 90;
-const POPULAR_DAYS = 30;
-const LIST_MAX = 30;
+const LIST_MAX = 30; // groups in the browse list
+const UPCOMING_MAX = 100; // plans listed on one group page
 
 const LINK_ERRORS = {
   instagram: 'That Instagram handle or link doesn’t look right',
@@ -173,13 +175,13 @@ export const rejectForEvent = async (event) => {
 // ── Public ───────────────────────────────────────────────────────────────
 
 /**
- * Groups people can browse, most active first: how many plans they have in the next 30 days and
- * how many people are going to them.
+ * Groups people can browse, most active first: how many plans they have in the next UPCOMING_DAYS
+ * (the same number the group page shows) and how many people are going to them.
  */
 export const listGroups = async (now = new Date()) => {
   const groups = await OrganizingGroup.find({ status: GROUP_STATUS.ACTIVE }).lean();
   if (!groups.length) return [];
-  const occ = await occurrencesBetween(now, new Date(now.getTime() + POPULAR_DAYS * DAY_MS), {
+  const occ = await occurrencesBetween(now, new Date(now.getTime() + UPCOMING_DAYS * DAY_MS), {
     filter: { group: { $in: groups.map((g) => g._id) } },
   });
   const live = occ.filter((o) => o.endsAt > now);
@@ -211,7 +213,8 @@ export const getGroup = async (slug, viewer = null, now = new Date()) => {
     occurrencesBetween(now, new Date(now.getTime() + UPCOMING_DAYS * DAY_MS), { filter }),
     occurrencesBetween(new Date(now.getTime() - PAST_DAYS * DAY_MS), now, { filter }),
   ]);
-  const upcoming = ahead.filter((o) => o.endsAt > now).slice(0, LIST_MAX);
+  const allUpcoming = ahead.filter((o) => o.endsAt > now);
+  const upcoming = allUpcoming.slice(0, UPCOMING_MAX);
   const past = behind
     .filter((o) => o.endsAt <= now)
     .sort((a, b) => b.startsAt - a.startsAt)
@@ -227,7 +230,7 @@ export const getGroup = async (slug, viewer = null, now = new Date()) => {
     upcoming: upcoming.map(shape),
     past: pastList,
     stats: {
-      upcoming: upcoming.length,
+      upcoming: allUpcoming.length, // the real count, even past the page's list cap
       held: pastList.length,
       went: pastList.reduce((s, e) => s + (e.interestCount || 0), 0),
     },
