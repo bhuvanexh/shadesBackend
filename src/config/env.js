@@ -67,6 +67,8 @@ export const catalog = {
   indianShare: Math.min(1, Math.max(0, Number(process.env.CATALOG_INDIAN_SHARE ?? 0.4) || 0)),
   // MusicBrainz searches the nightly reconcile may make (about 1.5 s each).
   reconcileMbPerRun: Number(process.env.CATALOG_RECONCILE_MB_PER_RUN) || 300,
+  // YouTube Data API key, used only by the one-off index cleanup (scripts/catalog-signals.js).
+  youtubeKey: process.env.YT_API_KEY || '',
 };
 // Gemini embeddings of shades are off by default: provider terms (Spotify, TMDb) restrict feeding
 // their data to AI models (DECISIONS, Phase 2). "Same corner" uses genres/tags/era/language.
