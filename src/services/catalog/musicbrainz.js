@@ -23,6 +23,12 @@ const ENTITY = { artist: 'artist', album: 'release-group', song: 'recording' };
 // in first by services/catalog/index.js.
 const escape = (s) => s.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
 
+// Every typed word must be in the title or in the artist's name (in any order), so "not you too
+// drake" finds Drake's song. The earlier "any word matches" form made MusicBrainz scan far too much
+// and time out at our 2.5 s limit whenever title and artist were typed together.
+const eachWord = (field, words) =>
+  words.map((word) => `(${field}:${word} OR artist:${word})`).join(' AND ');
+
 export const queryFor = (kind, q) => {
   const words = escape(q.trim()).split(/\s+/).filter(Boolean);
   const w = words.join(' ');
@@ -33,9 +39,9 @@ export const queryFor = (kind, q) => {
     return `artist:${phrase}^4 OR artist:(${w}) OR alias:(${w})${prefix}`;
   }
   if (kind === 'album') {
-    return `(releasegroup:${phrase}^4 OR releasegroup:(${w})^2 OR artist:(${w})) AND (primarytype:album OR primarytype:ep)`;
+    return `(releasegroup:${phrase}^4 OR (${eachWord('releasegroup', words)})^2) AND (primarytype:album OR primarytype:ep)`;
   }
-  return `(recording:${phrase}^4 OR recording:(${w})^2 OR artist:(${w})) AND video:false`;
+  return `(recording:${phrase}^4 OR (${eachWord('recording', words)})^2) AND video:false`;
 };
 
 const credit = (artistCredit = []) => {

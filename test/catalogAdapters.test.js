@@ -109,3 +109,19 @@ describe('Open Library', () => {
     });
   });
 });
+
+describe('MusicBrainz query for songs and albums', () => {
+  it('requires every typed word in the title or the artist, in any order', () => {
+    const q = mb.queryFor('song', 'not you too drake');
+    for (const word of ['not', 'you', 'too', 'drake']) {
+      expect(q).toContain(`(recording:${word} OR artist:${word})`);
+    }
+    expect(q).toContain('recording:"not you too drake"^4');
+    expect(q).toContain('AND video:false');
+    expect(mb.queryFor('album', 'blonde ocean')).toContain('(releasegroup:ocean OR artist:ocean)');
+  });
+
+  it('escapes Lucene syntax in what was typed', () => {
+    expect(mb.queryFor('song', 'a:b (live)')).not.toMatch(/recording:a:b/);
+  });
+});
