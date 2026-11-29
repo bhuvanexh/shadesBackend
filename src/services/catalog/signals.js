@@ -37,18 +37,21 @@ export const parseYoutubeUrl = (url) => {
 
 /**
  * Wikidata: { mbid → { youtubeId | null, wikis } } for the MusicBrainz ids given.
- * `wikis` is the number of Wikipedia language editions with an article (0 when no item).
+ * `wikis` is the number of Wikipedia language editions with an article (0 when no item) and
+ * `enTitle` the English article's title. Having an article says little (Wikipedia lists many
+ * obscure artists), so the cleanup judges by `wikipediaViews` instead.
  */
 export const wikidataFor = async (mbids) => {
   const out = new Map();
   for (let i = 0; i < mbids.length; i += 100) {
     const batch = mbids.slice(i, i + 100);
-    const query = `SELECT ?m ?yt (COUNT(DISTINCT ?sl) AS ?wikis) WHERE {
+    const query = `SELECT ?m ?yt ?en (COUNT(DISTINCT ?sl) AS ?wikis) WHERE {
       VALUES ?m { ${batch.map((m) => `"${m}"`).join(' ')} }
       ?a wdt:P434 ?m .
       OPTIONAL { ?a wdt:P2397 ?yt }
       OPTIONAL { ?sl schema:about ?a ; schema:isPartOf/wikibase:wikiGroup "wikipedia" }
-    } GROUP BY ?m ?yt`;
+      OPTIONAL { ?e schema:about ?a ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?en }
+    } GROUP BY ?m ?yt ?en`;
     try {
       const { data } = await axios.post(
         'https://query.wikidata.org/sparql',
@@ -67,6 +70,7 @@ export const wikidataFor = async (mbids) => {
         // An artist can have several channels on Wikidata: keep the first, the largest wiki count.
         out.set(row.m.value, {
           youtubeId: prev?.youtubeId || row.yt?.value || null,
+          enTitle: prev?.enTitle || row.en?.value || null,
           wikis: Math.max(prev?.wikis || 0, wikis),
         });
       }
@@ -76,6 +80,36 @@ export const wikidataFor = async (mbids) => {
     await sleep(1000);
   }
   return out;
+};
+
+/** English Wikipedia views of one article over the last 12 full months (0 when none/unknown). */
+export const wikipediaViews = async (title, now = new Date(), attempt = 0) => {
+  if (!title) return 0;
+  const month = (offset) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+    return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}01`;
+  };
+  const article = encodeURIComponent(title.replace(/ /g, '_'));
+  const url =
+    'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/' +
+    `${article}/monthly/${month(-12)}/${month(-1)}`;
+  try {
+    const { data } = await axios.get(url, {
+      timeout: 20_000,
+      headers: { 'User-Agent': 'Shades/0.3 (music catalogue cleanup)' },
+    });
+    await sleep(250); // polite: a few calls a second, one at a time
+    return (data.items || []).reduce((sum, item) => sum + item.views, 0);
+  } catch (err) {
+    const status = err?.response?.status;
+    if (status === 404) return 0; // no views recorded
+    if ((status === 429 || status >= 500) && attempt < 4) {
+      const wait = Number(err?.response?.headers?.['retry-after']);
+      await sleep(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000 * (attempt + 1));
+      return wikipediaViews(title, now, attempt + 1);
+    }
+    throw new ApiError(503, `Wikipedia page views aren’t available: ${status || err.code}`);
+  }
 };
 
 /** MusicBrainz: the artist's official YouTube channel reference, or null. */
