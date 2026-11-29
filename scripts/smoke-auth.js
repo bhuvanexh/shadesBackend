@@ -403,6 +403,18 @@ if (sPicks.status !== 200 || !alicePicks?.length)
 if ((await request.get('/api/v1/people/picks?shade=all&ids=' + aliceRow[0])).status !== 400)
   fail('GET /people/picks?shade=all → 400');
 ok(`GET /people/picks → 200 (${alicePicks.length} music title(s) for alice); shade=all → 400`);
+// The person preview asks for cover URLs too (Phase 12b); everyone else's rows stay title-only.
+const sPicksCovers = await request.get(
+  `/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=1`,
+);
+if (sPicksCovers.status !== 200 || !sPicksCovers.body.data?.items?.length)
+  fail('GET /people/picks?covers=1 → 200', sPicksCovers.body);
+if (
+  (await request.get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=maybe`)).status !==
+  400
+)
+  fail('GET /people/picks?covers=maybe → 400');
+ok('GET /people/picks?covers=1 → 200; a bad covers value → 400');
 ok(
   `GET /people/dots, /areas, /stats → 200 without an account (${sStats.body.data.dotsLit} dot(s) lit, ` +
     `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
