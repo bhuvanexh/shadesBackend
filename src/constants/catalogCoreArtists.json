@@ -1,0 +1,124 @@
+{
+  "_comment": "DRAFT for the owner to edit (Phase 12b, spec §5.5). The music 'core set': artists whose best songs and albums are kept in our own database, so the commonest searches answer instantly and still work when Apple's catalogue can't be reached. Grouped by genre, Indian music first. Names only: each is matched on Apple's India store by exact name. Add, remove or move names freely; group names are labels only. About 25 songs and 6 albums per artist at ~2 KB each: 500 artists ≈ 15,500 items ≈ 31 MB.",
+  "groups": {
+    "Bollywood & Hindi film": [
+      "A. R. Rahman", "Arijit Singh", "Shreya Ghoshal", "Pritam", "Vishal–Shekhar", "Shankar–Ehsaan–Loy",
+      "Amit Trivedi", "Sachin–Jigar", "Sonu Nigam", "Sunidhi Chauhan", "KK", "Atif Aslam", "Jubin Nautiyal",
+      "Mohit Chauhan", "Shankar Mahadevan", "Kailash Kher", "Papon", "Rekha Bhardwaj", "Shilpa Rao",
+      "Vishal Mishra", "Mithoon", "Darshan Raval", "B Praak", "Armaan Malik", "Neha Kakkar", "Tulsi Kumar",
+      "Palak Muchhal", "Javed Ali", "Shaan", "Benny Dayal", "Udit Narayan", "Alka Yagnik", "Kumar Sanu",
+      "Sukhwinder Singh", "Himesh Reshammiya", "Salim–Sulaiman", "Ajay–Atul", "Amaal Mallik", "Tanishk Bagchi",
+      "Monali Thakur", "Sachet Tandon", "Parampara Tandon", "Asees Kaur", "Stebin Ben", "Raghav Chaitanya",
+      "Ankit Tiwari", "Shalmali Kholgade", "Neeti Mohan", "Jonita Gandhi", "Sameer Rahat"
+    ],
+    "Hindi classics & ghazal": [
+      "Lata Mangeshkar", "Kishore Kumar", "Mohammed Rafi", "Asha Bhosle", "R. D. Burman", "S. D. Burman",
+      "Mukesh", "Manna Dey", "Hemant Kumar", "Geeta Dutt", "Talat Mahmood", "Madan Mohan", "Jagjit Singh",
+      "Ghulam Ali", "Mehdi Hassan", "Pankaj Udhas", "Hariharan", "Bhupen Hazarika", "Laxmikant–Pyarelal",
+      "Kalyanji–Anandji"
+    ],
+    "Punjabi": [
+      "Diljit Dosanjh", "AP Dhillon", "Karan Aujla", "Sidhu Moose Wala", "Shubh", "Talwiinder", "Cheema Y",
+      "Gur Sidhu", "Gurdas Maan", "Babbu Maan", "Jazzy B", "Ammy Virk", "Jassie Gill", "Harrdy Sandhu",
+      "Gurnam Bhullar", "Satinder Sartaaj", "Guru Randhawa", "Yo Yo Honey Singh", "Badshah", "Mika Singh",
+      "Arjan Dhillon", "Sukha", "Navaan Sandhu", "Garry Sandhu", "Jasmine Sandlas", "Sunanda Sharma",
+      "Nimrat Khaira", "Amrit Maan", "Tegi Pannu", "Bohemia"
+    ],
+    "Indian hip-hop": [
+      "DIVINE", "Seedhe Maut", "Raftaar", "KR$NA", "Emiway Bantai", "Prabh Deep", "Hanumankind", "MC Stan",
+      "Brodha V", "Ikka", "MC Square", "Naezy", "Kaam Bhaari", "Paradox", "Raja Kumari", "Dino James",
+      "Yashraj", "Calm", "Encore ABJ", "Fotty Seven"
+    ],
+    "Indian indie, pop & electronic": [
+      "Prateek Kuhad", "Anuv Jain", "Ritviz", "Nucleya", "When Chai Met Toast", "The Local Train",
+      "Indian Ocean", "Peter Cat Recording Co.", "Parvaaz", "Lifafa", "Ankur Tewari", "Jasleen Royal",
+      "Lucky Ali", "Taba Chake", "Raghu Dixit", "Thaikkudam Bridge", "Agam", "Dualist Inquiry", "Lost Stories",
+      "Zaeden", "Aditya Rikhari", "Osho Jain", "Kavya Trehan", "Mame Khan", "Anoushka Shankar",
+      "Sanjeeta Bhattacharya", "Kamakshi Khanna", "Bayaan", "Seedhe Maut", "Sez on the Beat"
+    ],
+    "South Indian film": [
+      "Anirudh Ravichander", "Sid Sriram", "Ilaiyaraaja", "Yuvan Shankar Raja", "Harris Jayaraj",
+      "Devi Sri Prasad", "Thaman S", "Santhosh Narayanan", "G. V. Prakash Kumar", "Hiphop Tamizha",
+      "M. M. Keeravani", "S. P. Balasubrahmanyam", "K. J. Yesudas", "K. S. Chithra", "Chinmayi",
+      "Shweta Mohan", "Vijay Yesudas", "Sushin Shyam", "Gopi Sundar", "Dhee", "Shreya Ghoshal",
+      "Karthik", "Haricharan", "Vidyasagar", "Ajaneesh Loknath"
+    ],
+    "Bengali, Marathi & other Indian": [
+      "Anupam Roy", "Arijit Singh", "Rupam Islam", "Fossils", "Nachiketa", "Shaan", "Ajay–Atul",
+      "Avadhoot Gupte", "Shankar Mahadevan", "Papon", "Zubeen Garg", "Kanika Kapoor"
+    ],
+    "Sufi, qawwali & Pakistani": [
+      "Nusrat Fateh Ali Khan", "Rahat Fateh Ali Khan", "Abida Parveen", "Ali Sethi", "Atif Aslam",
+      "Hasan Raheem", "Talha Anjum", "Young Stunners", "Arooj Aftab", "Shae Gill", "Kaifi Khalil",
+      "Asim Azhar", "Faris Shafi", "Bilal Saeed"
+    ],
+    "Indian classical": [
+      "Ravi Shankar", "Zakir Hussain", "Hariprasad Chaurasia", "Bismillah Khan", "Ali Akbar Khan",
+      "Bhimsen Joshi", "Pandit Jasraj", "Kishori Amonkar", "M. S. Subbulakshmi", "Amjad Ali Khan",
+      "Shivkumar Sharma", "L. Subramaniam", "Vilayat Khan", "Nikhil Banerjee", "Kaushiki Chakraborty"
+    ],
+    "Pop": [
+      "Taylor Swift", "Ed Sheeran", "Ariana Grande", "Billie Eilish", "Dua Lipa", "Justin Bieber",
+      "Harry Styles", "Olivia Rodrigo", "Sabrina Carpenter", "Chappell Roan", "Lady Gaga", "Katy Perry",
+      "Bruno Mars", "Adele", "Rihanna", "Selena Gomez", "Shawn Mendes", "Charlie Puth", "Sia", "Maroon 5",
+      "OneRepublic", "Imagine Dragons", "Coldplay", "One Direction", "Zayn", "Halsey", "Lana Del Rey",
+      "Doja Cat", "Miley Cyrus", "Camila Cabello", "Lorde", "Tate McRae", "Benson Boone", "Gracie Abrams",
+      "Conan Gray", "Lauv", "Ellie Goulding", "Jason Derulo", "Michael Jackson", "Madonna", "Britney Spears",
+      "Backstreet Boys", "Beyoncé", "Mariah Carey", "Whitney Houston", "Celine Dion", "ABBA", "Calvin Harris",
+      "The Chainsmokers", "Alan Walker"
+    ],
+    "Hip-hop & rap": [
+      "Drake", "Kendrick Lamar", "Travis Scott", "Kanye West", "J. Cole", "Eminem", "Post Malone", "Future",
+      "21 Savage", "Lil Wayne", "Nicki Minaj", "Cardi B", "Megan Thee Stallion", "Tyler, the Creator",
+      "A$AP Rocky", "Juice WRLD", "XXXTentacion", "Lil Uzi Vert", "Playboi Carti", "Metro Boomin",
+      "Jay-Z", "50 Cent", "Snoop Dogg", "Dr. Dre", "2Pac", "The Notorious B.I.G.", "Kid Cudi", "Mac Miller",
+      "Childish Gambino", "Logic", "NF", "Central Cee", "Dave", "Stormzy", "Lil Baby", "Gunna", "Young Thug",
+      "Don Toliver", "Jack Harlow", "Doechii"
+    ],
+    "R&B & soul": [
+      "The Weeknd", "Frank Ocean", "SZA", "Daniel Caesar", "Giveon", "H.E.R.", "Khalid", "Bryson Tiller",
+      "Chris Brown", "Usher", "Alicia Keys", "John Legend", "Sade", "Steve Lacy", "Brent Faiyaz", "Jhené Aiko",
+      "Summer Walker", "Miguel", "6LACK", "Joji", "Marvin Gaye", "Stevie Wonder", "Amy Winehouse"
+    ],
+    "Rock & alternative": [
+      "Arctic Monkeys", "Radiohead", "The Beatles", "Queen", "Pink Floyd", "Led Zeppelin", "Nirvana",
+      "Linkin Park", "Red Hot Chili Peppers", "Foo Fighters", "Green Day", "Oasis", "The Rolling Stones",
+      "AC/DC", "Guns N' Roses", "Metallica", "U2", "The Killers", "Muse", "The Strokes", "Tame Impala",
+      "The Smiths", "Fleetwood Mac", "David Bowie", "Twenty One Pilots", "Paramore", "Fall Out Boy",
+      "My Chemical Romance", "Cigarettes After Sex", "The Neighbourhood", "Hozier", "Glass Animals",
+      "Mitski", "Phoebe Bridgers", "Bon Iver", "The 1975", "Vampire Weekend", "Gorillaz", "System of a Down",
+      "Bring Me the Horizon"
+    ],
+    "Electronic & dance": [
+      "Daft Punk", "Avicii", "Martin Garrix", "David Guetta", "Marshmello", "Kygo", "Zedd", "Skrillex",
+      "Swedish House Mafia", "Fred again..", "Disclosure", "Diplo", "Major Lazer", "Flume", "Porter Robinson",
+      "Odesza", "Deadmau5", "Tiësto", "Armin van Buuren", "KSHMR"
+    ],
+    "Latin": [
+      "Bad Bunny", "Karol G", "J Balvin", "Shakira", "Rosalía", "Peso Pluma", "Daddy Yankee", "Maluma",
+      "Ozuna", "Anuel AA", "Rauw Alejandro", "Feid", "Myke Towers", "Luis Fonsi", "Enrique Iglesias"
+    ],
+    "K-pop & Asian pop": [
+      "BTS", "BLACKPINK", "Jungkook", "Jimin", "Stray Kids", "TWICE", "NewJeans", "SEVENTEEN", "Jennie",
+      "Lisa", "Rosé", "IU", "EXO", "aespa", "ATEEZ"
+    ],
+    "Afrobeats & world": [
+      "Burna Boy", "Wizkid", "Davido", "Tems", "Rema", "Ayra Starr", "Fela Kuti", "Bob Marley", "Fairuz",
+      "Édith Piaf", "Stromae", "Måneskin"
+    ],
+    "Classic hits & legends": [
+      "Elvis Presley", "Frank Sinatra", "Prince", "Elton John", "Billy Joel", "Bee Gees", "Eagles",
+      "The Doors", "Bob Dylan", "Johnny Cash", "Simon & Garfunkel", "The Police", "Phil Collins", "Sting",
+      "Bon Jovi", "Journey", "Toto", "Dire Straits", "Eric Clapton", "Jimi Hendrix"
+    ],
+    "Singer-songwriter, folk & acoustic": [
+      "Ed Sheeran", "Lewis Capaldi", "James Arthur", "Passenger", "Ben Howard", "Noah Kahan", "Vance Joy",
+      "Lizzy McAlpine", "Nick Drake", "Norah Jones", "Jack Johnson", "Jason Mraz", "John Mayer",
+      "Coldplay", "Damien Rice"
+    ],
+    "Film scores & instrumental": [
+      "Hans Zimmer", "Ludovico Einaudi", "John Williams", "Yann Tiersen", "Ramin Djawadi",
+      "Joe Hisaishi", "Ennio Morricone", "Max Richter"
+    ]
+  }
+}
