@@ -61,6 +61,8 @@ export const toPublicItem = (item) => ({
   thumbUrl: item.thumbUrl || null,
   verified: item.verified !== false,
   ...(item.userCount !== undefined && { userCount: item.userCount }),
+  // On Apple's India most-played chart now (the picker ranks these higher).
+  ...(item.chartRank && { charted: true }),
 });
 
 const refKey = (provider, kind, id) => `catalog:ref:${provider}:${kind}:${id}`;

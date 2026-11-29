@@ -16,7 +16,7 @@ const RANKED_LIMIT = 40;
 
 // Everything toPublicItem and the ordering need; never the (large) searchKeys array.
 const FIELDS =
-  'kind provider providerId title subtitle year thumbUrl verified userCount rankScore cleanTitle matchKey creatorNames';
+  'kind provider providerId title subtitle year thumbUrl verified userCount rankScore cleanTitle matchKey creatorNames chartRank';
 
 const titleBonus = (item, needle) => {
   if (!needle || !item.cleanTitle) return 0;
