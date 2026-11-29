@@ -28,6 +28,26 @@ export const SOUTH_ASIA = new Set([
   'Afghanistan',
 ]);
 
+// MusicBrainz sometimes gives a city or region as the area ("Chennai", "Punjab", "Chicago"). Only
+// an area that is a country name is judged; anything else could be South Asian, so it is kept.
+const COUNTRIES = (() => {
+  const names = new Intl.DisplayNames(['en'], { type: 'region' });
+  const out = new Set();
+  for (let a = 65; a <= 90; a += 1) {
+    for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      try {
+        const name = names.of(code);
+        if (name && name !== code) out.add(name);
+      } catch {
+        /* not a region code */
+      }
+    }
+  }
+  return out;
+})();
+export const isCountry = (area) => COUNTRIES.has(area);
+
 // An artist is kept if any one of these is met. (Owner-approved, 29 Nov 2026.)
 export const RULES = {
   listeners: 5_000, // ListenBrainz listeners
@@ -57,6 +77,7 @@ export const decide = (facts, rules = RULES) => {
   if (facts.protectedBy) return { remove: false, reason: facts.protectedBy };
   if (!facts.area) return { remove: false, reason: 'area-unknown' };
   if (SOUTH_ASIA.has(facts.area)) return { remove: false, reason: 'south-asia' };
+  if (!isCountry(facts.area)) return { remove: false, reason: 'area-not-a-country' };
   if ((facts.listeners || 0) >= rules.listeners) return { remove: false, reason: 'listeners' };
   // A failed lookup is never a reason to remove.
   if (!facts.checked) return { remove: false, reason: 'unchecked' };

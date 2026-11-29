@@ -43,6 +43,8 @@ describe('decide', () => {
     expect(decide({ ...base, area: 'India' }).reason).toBe('south-asia');
     expect(decide({ ...base, area: 'Bangladesh' }).reason).toBe('south-asia');
     expect(decide({ ...base, area: '' }).reason).toBe('area-unknown');
+    expect(decide({ ...base, area: 'Chennai' }).reason).toBe('area-not-a-country');
+    expect(decide({ ...base, area: 'Chicago' }).remove).toBe(false);
     expect(decide({ ...base, protectedBy: 'picked' }).reason).toBe('picked');
     expect(decide({ ...base, checked: false }).reason).toBe('unchecked');
   });
