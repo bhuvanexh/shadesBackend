@@ -103,6 +103,21 @@ export const isMainArtist = (credit, name) => {
   );
 };
 
+/** Is the artist one of the credited names ("Lata Mangeshkar & Mohd. Rafi" credits Mohd. Rafi)? */
+const isCredited = (credit, name) =>
+  isMainArtist(credit, name) ||
+  String(credit || '')
+    .split(/\s*(?:&|,|\+|\/|\band\b|\bx\b|\bfeat\b\.?|\bft\b\.?|\bwith\b)\s*/i)
+    .some((part) => normalizeText(part) === normalizeText(name));
+
+/**
+ * Is this Apple song or album the artist's own? Its primary artist id is theirs (spellings differ:
+ * "Mohd. Rafi", "Dr. L. Subramaniam"), or they are among the credited names. A feature on
+ * someone else's song has that other artist's id and credit, and is left out.
+ */
+const isOwn = (r, artistName, artistId) =>
+  (artistId && String(r.artistId) === String(artistId)) || isCredited(r.artistName, artistName);
+
 const monthsAgo = (date, now) =>
   date ? (now - new Date(date)) / (30.44 * 24 * 3600 * 1000) : Infinity;
 
@@ -113,13 +128,13 @@ export const rankPopularity = (rank) => Math.round(60_000 / (1 + rank / 8));
  * Songs to keep from an artist's lookup, in Apple's order: their own songs, one per title, none of
  * the karaoke/slowed edits; `cap` of them plus the newest few beyond the cap.
  */
-export const pickSongs = (results, artistName, { cap, now = Date.now() }) => {
+export const pickSongs = (results, artistName, { cap, now = Date.now(), artistId = null }) => {
   const seen = new Set();
   const kept = [];
   const recent = [];
   for (const r of results) {
     if (r.wrapperType !== 'track' || r.kind !== 'song') continue;
-    if (!isMainArtist(r.artistName, artistName) || NOT_THE_SONG.test(r.trackName || '')) continue;
+    if (!isOwn(r, artistName, artistId) || NOT_THE_SONG.test(r.trackName || '')) continue;
     const key = songTitleKey(r.trackName);
     if (!key || seen.has(key)) continue;
     seen.add(key);
@@ -132,12 +147,12 @@ export const pickSongs = (results, artistName, { cap, now = Date.now() }) => {
 };
 
 /** Albums and EPs to keep: no singles, no look-alikes, one per title, `cap` plus the newest. */
-export const pickAlbums = (results, artistName, { cap, now = Date.now() }) => {
+export const pickAlbums = (results, artistName, { cap, now = Date.now(), artistId = null }) => {
   const seen = new Set();
   const kept = [];
   const recent = [];
   for (const r of results) {
-    if (r.wrapperType !== 'collection' || !isMainArtist(r.artistName, artistName)) continue;
+    if (r.wrapperType !== 'collection' || !isOwn(r, artistName, artistId)) continue;
     const name = r.collectionName || '';
     if (/ - Single$/.test(name) || NOT_THE_ALBUM.test(name)) continue;
     // Deluxe and anniversary editions are the same album: ignore anything in brackets.
@@ -239,27 +254,41 @@ export const importCoreArtist = async (
 ) => {
   const tier = file.tiers[row.tier];
   let appleId = row.appleArtistId || file.appleIds?.[row.name] || null;
-  let appleName = row.appleName;
+  let songRows = null;
   if (!appleId) {
-    const match = pickArtist(row.name, await apple().searchArtists(row.name));
-    if (!match) return { status: 'unmatched' };
-    appleId = String(match.artistId);
-    appleName = match.artistName;
+    // Apple often has several entries under one name, and the first can be an empty stub (the
+    // real "Mohammed Rafi" has 200 songs, the first match had none): of the exact matches, take
+    // the one with the most songs.
+    const exact = (await apple().searchArtists(row.name)).filter(
+      (c) => normalizeText(c.artistName) === normalizeText(row.name),
+    );
+    if (!exact.length) return { status: 'unmatched' };
+    let best = null;
+    for (const candidate of exact.slice(0, 3)) {
+      const rows = await apple().lookupRaw({ id: candidate.artistId, entity: 'song', limit: 200 });
+      const count = rows.filter((r) => r.wrapperType === 'track').length;
+      if (!best || count > best.count) best = { candidate, rows, count };
+      if (count >= 40) break; // clearly the real one; don't spend more calls
+    }
+    appleId = String(best.candidate.artistId);
+    songRows = best.rows;
   }
-  const songRows = await apple().lookupRaw({ id: appleId, entity: 'song', limit: 200 });
+  songRows ||= await apple().lookupRaw({ id: appleId, entity: 'song', limit: 200 });
   const albumRows = await apple().lookupRaw({ id: appleId, entity: 'album', limit: 100 });
   const artistRow = [...songRows, ...albumRows].find((r) => r.wrapperType === 'artist') || {};
+  // The name Apple credits ("Jung Kook", "S.S. Thaman"), which songs are matched against.
+  const appleName = artistRow.artistName || row.appleName || row.name;
 
   const songs = withPopularity(
-    pickSongs(songRows, appleName || row.name, { cap: tier.songs, now }),
+    pickSongs(songRows, appleName, { cap: tier.songs, now, artistId: appleId }),
   );
   const albums = withPopularity(
-    pickAlbums(albumRows, appleName || row.name, { cap: tier.albums, now }),
+    pickAlbums(albumRows, appleName, { cap: tier.albums, now, artistId: appleId }),
   );
   const artistHit = hitFromResult({
     wrapperType: 'artist',
     artistId: appleId,
-    artistName: appleName || row.name,
+    artistName: appleName,
     primaryGenreName: artistRow.primaryGenreName,
   });
   artistHit.popularity = ARTIST_POPULARITY;
@@ -268,7 +297,7 @@ export const importCoreArtist = async (
   return {
     status: 'done',
     appleArtistId: appleId,
-    appleName: appleName || row.name,
+    appleName,
     genre: artistRow.primaryGenreName || '',
     songs: songs.length,
     albums: albums.length,
@@ -362,7 +391,7 @@ export const refreshCore = async ({
         const fresh = recent.filter(
           (r) =>
             r.wrapperType === 'collection' &&
-            isMainArtist(r.artistName, row.appleName || row.name) &&
+            isOwn(r, row.appleName || row.name, row.appleArtistId) &&
             new Date(r.releaseDate) > since &&
             !NOT_THE_ALBUM.test(r.collectionName || ''),
         );
@@ -373,7 +402,11 @@ export const refreshCore = async ({
             limit: 60,
           });
           const songs = withPopularity(
-            pickSongs(tracks, row.appleName || row.name, { cap: 40, now }),
+            pickSongs(tracks, row.appleName || row.name, {
+              cap: 40,
+              now,
+              artistId: row.appleArtistId,
+            }),
             () => RECENT_POPULARITY,
           ).map((h) => ({ ...h, popularity: RECENT_POPULARITY }));
           const hits = [...songs];
