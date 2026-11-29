@@ -14,7 +14,8 @@ const catalogImportArtistSchema = new mongoose.Schema(
     priority: { type: Number, default: 0 },
     // 'in' = Indian (or recorded with an Indian artist, until the import confirms it).
     region: { type: String, enum: ['in', null], default: null },
-    status: { type: String, enum: ['pending', 'done', 'failed'], default: 'pending' },
+    // 'removed' = taken out by the obscure-artist cleanup (spec §5.5); never queued again.
+    status: { type: String, enum: ['pending', 'done', 'failed', 'removed'], default: 'pending' },
     attempts: { type: Number, default: 0 },
     items: { type: Number, default: 0 },
     doneAt: { type: Date, default: null },

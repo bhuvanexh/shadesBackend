@@ -49,6 +49,7 @@ const SKIP_ARTISTS = new Set([
   'f731ccc4-e22a-43af-a747-64213329e088', // [anonymous]
   '33cf029c-63b0-41a0-9855-be2a3665fb3b', // [data]
   '314e1c25-dde7-4e4d-b2f4-0a7b9f7c56dc', // [dialogue]
+  '9be7f096-97ec-4615-8957-8d40b5dcbc41', // Traditional
 ]);
 const MBID = /^[0-9a-f-]{36}$/i;
 const JOB = 'catalog-import';
