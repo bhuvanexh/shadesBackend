@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { cellToLatLng, cellToParent } from 'h3-js';
 import User from '../../models/User.js';
 import { findOccurrence } from '../../modules/events/events.query.js';
 import InterlinkedTest from '../../models/InterlinkedTest.js';
@@ -14,6 +13,8 @@ import { getShadesFor } from '../../modules/shades/shade.service.js';
 import { getStats } from '../../modules/people/people.service.js';
 import { archetypeFor } from '../archetypes/index.js';
 import { rarityFor } from '../rarity/index.js';
+import { fetchCovers } from './covers.js';
+import { rarestPick } from './rarityLine.js';
 import { renderPng } from './render.js';
 import { SIZES, allShadesCard, interlinkedCard, ogCard, shadeCard } from './templates.js';
 
@@ -26,42 +27,57 @@ const CACHE_TTL = 7 * 24 * 60 * 60;
 const host = () => appPublicUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
 const hashKey = (parts) => createHash('sha1').update(JSON.stringify(parts)).digest('hex');
 
+// A card missing some covers (slow or failed fetch) is kept only briefly, so they come back soon.
+const PARTIAL_TTL = 10 * 60;
+
+// `draw` returns the element tree, or { tree, partial } when some covers couldn't be fetched.
 const cached = async (kind, parts, draw, size) => {
-  // The avatar set version is in the key, so new avatar art re-renders every card.
-  const key = `card:v1:${AVATAR_SET_VERSION}:${kind}:${hashKey(parts)}`;
+  // The avatar set version is in the key, so new avatar art re-renders every card. v2: cards no
+  // longer show a location, and carry cover tiles and the new status line.
+  const key = `card:v2:${AVATAR_SET_VERSION}:${kind}:${hashKey(parts)}`;
   try {
     const hit = await redis.get(key);
     if (hit) return { png: Buffer.from(hit, 'base64'), cached: true };
   } catch {
     /* render */
   }
-  const png = await renderPng(draw(), size);
+  const drawn = await draw();
+  const png = await renderPng(drawn?.tree || drawn, size);
   try {
-    await redis.set(key, png.toString('base64'), 'EX', CACHE_TTL);
+    await redis.set(key, png.toString('base64'), 'EX', drawn?.partial ? PARTIAL_TTL : CACHE_TTL);
   } catch {
     /* non-fatal */
   }
   return { png, cached: false };
 };
 
-/** The person's AREA (res-6 group, ~3 km), never their own cell, for the glowing outline. */
-const areaOf = (user) => {
-  const cell = user.location?.h3Cell;
-  if (!cell) return null;
-  const [lat, lng] = cellToLatLng(cellToParent(cell, 6));
-  return [lng, lat];
-};
-
+// Items as drawn: title, cover URL (turned into image data when the card is drawn) and how many
+// people list it (for the "Only N people in Delhi have…" line).
 const flattenLists = (shade) =>
   Object.entries(shade.lists).map(([id, entries]) => ({
     id,
-    items: entries.map((e) => e.item.title),
+    items: entries.map((e) => ({
+      title: e.item.title,
+      thumbUrl: e.item.thumbUrl || null,
+      userCount: e.item.userCount ?? null,
+    })),
   }));
 
-const statusOf = async (user, shade) => {
+/** Swap each item's cover URL for fetched image data (or null). → { items, missed } per card. */
+const withCovers = async (itemLists) => {
+  const urls = itemLists.flatMap((items) => items.map((i) => i.thumbUrl));
+  const { covers, missed } = await fetchCovers(urls);
+  const drawn = itemLists.map((items) =>
+    items.map(({ title, thumbUrl }) => ({ title, cover: covers.get(thumbUrl) || null })),
+  );
+  return { drawn, missed };
+};
+
+const statusOf = async (user, shade, items) => {
   const r = shade === 'all' ? { percent: null } : await rarityFor(user._id, shade);
   return {
     rarity: r.percent,
+    rarest: rarestPick(items),
     foundingNumber: user.foundingNumber || null,
     population: (await getStats()).dotsLit,
   };
@@ -74,8 +90,6 @@ export const myCard = async (user, shade) => {
   const common = {
     username: user.username,
     avatarId: user.avatarId,
-    locality: user.location?.localityName || 'Delhi NCR',
-    area: areaOf(user),
     link: `${host()}/u/${user.username}`,
   };
   if (shade === 'all') {
@@ -83,32 +97,59 @@ export const myCard = async (user, shade) => {
     const items = await Promise.all(
       filled.map(async (s) => ({
         shade: s.shade,
+        all: flattenLists(s).flatMap((l) => l.items),
         top: flattenLists(s)
           .flatMap((l) => l.items)
           .slice(0, 3),
         archetype: (await archetypeFor(user._id, s.shade))?.archetype || null,
       })),
     );
-    const status = await statusOf(user, 'all');
-    const data = { ...common, ...status, shades: items };
+    const status = await statusOf(
+      user,
+      'all',
+      items.flatMap((i) => i.all),
+    );
+    const data = {
+      ...common,
+      ...status,
+      shades: items.map(({ shade: id, top, archetype }) => ({ shade: id, top, archetype })),
+    };
     const parts = [
       user._id,
       filled.map((s) => `${s.shade}:${s.version}`),
       items.map((i) => i.archetype?.id),
       data,
     ];
-    return cached('all', parts, () => allShadesCard(data), SIZES.story);
+    return cached(
+      'all',
+      parts,
+      async () => {
+        const { drawn, missed } = await withCovers(data.shades.map((s) => s.top));
+        const shades = data.shades.map((s, i) => ({ ...s, top: drawn[i] }));
+        return { tree: allShadesCard({ ...data, shades }), partial: missed > 0 };
+      },
+      SIZES.story,
+    );
   }
   if (!SHADE_IDS.includes(shade)) throw new ApiError(404, 'Unknown shade');
   const s = filled.find((x) => x.shade === shade);
   if (!s) throw new ApiError(404, 'Fill this shade first', [], 'NO_SHADE');
   const archetype = (await archetypeFor(user._id, shade))?.archetype || null;
-  const status = await statusOf(user, shade);
-  const data = { ...common, ...status, shade, lists: flattenLists(s), archetype };
+  const lists = flattenLists(s);
+  const status = await statusOf(
+    user,
+    shade,
+    lists.flatMap((l) => l.items),
+  );
+  const data = { ...common, ...status, shade, lists, archetype };
   return cached(
     'shade',
     [user._id, shade, s.version, archetype?.id, data],
-    () => shadeCard(data),
+    async () => {
+      const { drawn, missed } = await withCovers(lists.map((l) => l.items));
+      const drawnLists = lists.map((l, i) => ({ id: l.id, items: drawn[i] }));
+      return { tree: shadeCard({ ...data, lists: drawnLists }), partial: missed > 0 };
+    },
     SIZES.story,
   );
 };
@@ -133,7 +174,7 @@ export const ogProfile = async (username) => {
     avatarId: user.avatarId,
     title: `@${user.username} on Shades`,
     lines: lines.length ? lines : ['Taste-first people map of Delhi NCR'],
-    footer: `${user.location?.localityName || 'Delhi NCR'} · Delhi NCR`,
+    footer: 'Delhi NCR',
   };
   return cached('og-u', [data, shades.map((s) => s.version)], () => ogCard(data), SIZES.og);
 };

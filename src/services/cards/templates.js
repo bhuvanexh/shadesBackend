@@ -1,7 +1,9 @@
 import { avatarDataUri, clip, h } from './render.js';
 import { ncrOutlineDataUri } from './ncr.js';
+import { rarityLine } from './rarityLine.js';
 
-// Card templates (spec §11.1, §11.2): typographic, no cover art, Delhi noir. Every text is clipped
+// Card templates (spec §11.1, §11.2): typographic with small cover tiles where an item has one,
+// Delhi noir. No location on a person's card: the NCR outline is plain and unlit. Every text is clipped
 // to a character budget so long and Devanagari titles never overflow.
 
 export const SIZES = {
@@ -63,13 +65,9 @@ const brand = (accent, size = 30) =>
 const avatar = (avatarId, px) =>
   h('img', { src: avatarDataUri(avatarId), width: px, height: px, style: { borderRadius: px } });
 
-const statusLine = ({ rarity, foundingNumber, population }) => {
-  if (rarity !== null && rarity !== undefined) return `Rarer than ${rarity}% of Delhi`;
-  if (foundingNumber) return `Founding dot #${foundingNumber}`;
-  return `One of the first ${Math.max(population || 0, 1)} dots in Delhi`;
-};
+const statusLine = rarityLine;
 
-const footer = ({ accent, link, outline, locality }) =>
+const footer = ({ accent, link, outline }) =>
   h(
     'div',
     {
@@ -83,24 +81,31 @@ const footer = ({ accent, link, outline, locality }) =>
     h(
       'div',
       { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
-      h(
-        'div',
-        { style: { fontFamily: MONO, fontSize: 26, color: C.muted } },
-        clip(locality || 'Delhi NCR', 30),
-      ),
       h('div', { style: { fontFamily: MONO, fontSize: 30, color: accent } }, clip(link, 44)),
     ),
     outline ? h('img', { src: outline.src, width: outline.width, height: outline.height }) : null,
   );
 
+/** A cover tile (or, in a list where only some items have one, an empty gutter of the same size). */
+const tile = (cover, px, radius = 10) =>
+  cover
+    ? h('img', {
+        src: cover,
+        width: px,
+        height: px,
+        style: { width: px, height: px, borderRadius: radius, objectFit: 'cover' },
+      })
+    : h('div', { style: { width: px, height: px } });
+
 /** One shade, story size. data: { username, avatarId, shade, lists: [{ id, items: [title] }],
- *  archetype: { name, line }, rarity, foundingNumber, population, locality, area, link } */
+ *  archetype: { name, line }, rarity, rarest, foundingNumber, population, link }
+ *  lists[].items: [{ title, cover }] where cover is an image data URI or null */
 export const shadeCard = (d) => {
   const accent = SHADE_COLOR[d.shade] || C.cyan;
   const lists = d.lists.filter((l) => l.items.length);
   const rows = lists.reduce((n, l) => n + l.items.length, 0);
   const itemSize = rows > 11 ? 38 : rows > 7 ? 44 : 52;
-  const outline = ncrOutlineDataUri({ size: 260, area: d.area, color: accent });
+  const outline = ncrOutlineDataUri({ size: 260, area: null, color: accent });
   return page(
     SIZES.story,
     accent,
@@ -178,13 +183,15 @@ export const shadeCard = (d) => {
               { style: { fontFamily: MONO, fontSize: 26, color: C.muted, letterSpacing: 4 } },
               LIST_LABEL[l.id].toUpperCase(),
             ),
-            ...l.items.map((title, i) =>
-              h(
+            ...l.items.map((item, i) => {
+              const covered = l.items.some((x) => x.cover);
+              const px = Math.round(itemSize * (rows <= 7 ? 1.35 : 1.15)); // room to spare on short lists
+              return h(
                 'div',
                 {
                   style: {
                     display: 'flex',
-                    alignItems: 'baseline',
+                    alignItems: covered ? 'center' : 'baseline',
                     gap: 22,
                     fontFamily: DISPLAY,
                     fontWeight: 600,
@@ -199,9 +206,17 @@ export const shadeCard = (d) => {
                   },
                   String(i + 1),
                 ),
-                h('span', {}, clip(title, itemSize >= 52 ? 30 : itemSize >= 44 ? 34 : 38)),
-              ),
-            ),
+                covered ? tile(item.cover, px) : null,
+                h(
+                  'span',
+                  {},
+                  clip(
+                    item.title,
+                    (itemSize >= 52 ? 30 : itemSize >= 44 ? 34 : 38) - (covered ? 4 : 0),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
       ),
@@ -210,14 +225,14 @@ export const shadeCard = (d) => {
         { style: { fontFamily: MONO, fontSize: 30, color: C.amber, marginTop: 40 } },
         statusLine(d),
       ),
-      footer({ accent, link: d.link, outline, locality: d.locality }),
+      footer({ accent, link: d.link, outline }),
     ),
   );
 };
 
-/** Every filled shade: top 3 + archetype name. data.shades: [{ shade, top: [title], archetype }] */
+/** Every filled shade: top 3 + archetype name. data.shades: [{ shade, top: [{ title, cover }], archetype }] */
 export const allShadesCard = (d) => {
-  const outline = ncrOutlineDataUri({ size: 260, area: d.area, color: C.cyan });
+  const outline = ncrOutlineDataUri({ size: 260, area: null, color: C.cyan });
   return page(
     SIZES.story,
     C.cyan,
@@ -279,12 +294,14 @@ export const allShadesCard = (d) => {
                 ? h('div', { style: { fontSize: 30, color: C.muted } }, clip(s.archetype.name, 28))
                 : null,
             ),
-            ...s.top.map((title, i) =>
-              h(
+            ...s.top.map((item, i) => {
+              const covered = s.top.some((x) => x.cover);
+              return h(
                 'div',
                 {
                   style: {
                     display: 'flex',
+                    alignItems: covered ? 'center' : 'baseline',
                     gap: 20,
                     fontFamily: DISPLAY,
                     fontWeight: 600,
@@ -304,9 +321,10 @@ export const allShadesCard = (d) => {
                   },
                   String(i + 1),
                 ),
-                h('span', {}, clip(title, 34)),
-              ),
-            ),
+                covered ? tile(item.cover, 52, 8) : null,
+                h('span', {}, clip(item.title, covered ? 30 : 34)),
+              );
+            }),
           ),
         ),
       ),
@@ -315,7 +333,7 @@ export const allShadesCard = (d) => {
         { style: { fontFamily: MONO, fontSize: 30, color: C.amber, marginTop: 40 } },
         statusLine(d),
       ),
-      footer({ accent: C.cyan, link: d.link, outline, locality: d.locality }),
+      footer({ accent: C.cyan, link: d.link, outline }),
     ),
   );
 };
