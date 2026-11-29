@@ -353,6 +353,31 @@ const popular = await request.get('/api/v1/catalog/popular?kind=artist').set(aut
 if (popular.status !== 200 || popular.body.data[0]?.title !== bonIver.title)
   fail('popular on Shades lists the most picked first', popular.body);
 ok('GET /catalog/search?source=local and /catalog/popular → picked items, instantly');
+
+// --- Phase 12d: admin "add by name" (Alice is the admin made above) ---
+{
+  const denied = await request
+    .get('/api/v1/admin/catalog/lookup?kind=film&q=masaan')
+    .set(auth(bobToken));
+  if (denied.status !== 403) fail('add by name is admin only', denied.body);
+  const found = await request
+    .get('/api/v1/admin/catalog/lookup?kind=film&q=masaan')
+    .set(auth(aliceToken));
+  const film = found.body?.data?.results?.[0];
+  if (found.status !== 200 || film?.title !== 'Masaan') fail('admin lookup by name', found.body);
+  const added = await request
+    .post('/api/v1/admin/catalog/add-by-name')
+    .set(auth(aliceToken))
+    .send({ kind: film.kind, provider: film.provider, providerId: film.providerId });
+  if (added.status !== 200 || added.body.data.item.boost !== 1)
+    fail('add by name adds the film, slightly boosted', added.body);
+  const again = await request
+    .post('/api/v1/admin/catalog/add-by-name')
+    .set(auth(aliceToken))
+    .send({ kind: film.kind, provider: film.provider, providerId: film.providerId });
+  if (again.body.data.created !== false) fail('adding it again reports it exists', again.body);
+  ok('Admin add by name: lookup, add (boost 1), repeat is a no-op; non-admin refused');
+}
 {
   const { resolveTyped, recountItems } = await import('../src/services/catalog/index.js');
   const { runReconcile } = await import('../src/services/catalog/reconcile.js');
