@@ -10,6 +10,7 @@ import { ITEM_KINDS } from '../../constants/shades.js';
 import { isProfane } from '../moderation/profanity.js';
 import { cleanTitle, normalizeText, typedKey } from './normalize.js';
 import { derivedFields } from './derived.js';
+import { isAppleCover, isSlowCover } from './covers.js';
 import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as itunes from './itunes.js';
@@ -213,6 +214,18 @@ export const createFromHit = async (hit, { source = 'pick' } = {}) => {
   if (hit.provider === 'itunes') {
     const same = await sameItemElsewhere(hit);
     if (same) return same;
+  }
+  // A MusicBrainz album or song whose cover is missing or slow (Cover Art Archive takes ~3 s,
+  // Apple ~60 ms) takes Apple's cover when Apple's catalogue already has the same one.
+  if (
+    hit.provider === 'musicbrainz' &&
+    (hit.kind === 'album' || hit.kind === 'song') &&
+    (!hit.thumbUrl || isSlowCover(hit.thumbUrl))
+  ) {
+    const twin = await sameItemElsewhere(hit);
+    if (twin?.provider === 'itunes' && isAppleCover(twin.thumbUrl)) {
+      hit = { ...hit, thumbUrl: twin.thumbUrl };
+    }
   }
   // Many recordings, one song: reuse the song another user already picked (same title + artist).
   if (hit.kind === 'song' && hit.matchKey) {

@@ -8,6 +8,7 @@ import { rankScore } from './derived.js';
 import { normalizeText } from './normalize.js';
 import { MUSIC_KINDS } from './search.js';
 import { addAppleItem } from './core.js';
+import { upgradeTwinCovers } from './coverUpgrade.js';
 import { addToIndex, clearListCaches } from './freshness.js';
 import {
   adapterForProvider,
@@ -177,6 +178,8 @@ export const addByName = async ({ kind, provider, providerId, tier = 'standard' 
     const hit = await lookupOrFail(kind, provider, id);
     const same = before || (await sameItemElsewhere(hit));
     if (same) {
+      // Already here under MusicBrainz: keep that item, give it Apple's faster cover.
+      await upgradeTwinCovers([hit]);
       item = await CatalogItem.findById(same._id).lean();
       created = false;
     } else {

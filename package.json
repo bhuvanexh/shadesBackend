@@ -27,6 +27,7 @@
     "catalog:charts": "node scripts/catalog.js charts",
     "catalog:core": "node scripts/catalog.js core",
     "catalog:core-refresh": "node scripts/catalog.js core-refresh",
+    "catalog:covers": "node scripts/catalog-covers.js",
     "bench:catalog": "node scripts/bench-catalog-search.js",
     "db:up": "docker compose up -d mongo redis",
     "db:down": "docker compose down",

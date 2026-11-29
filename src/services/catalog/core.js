@@ -17,6 +17,7 @@ import { catalog as catalogConfig } from '../../config/env.js';
 import { withJobLock } from './jobLock.js';
 import { rankScore } from './derived.js';
 import { fieldsFromHit } from './index.js';
+import { upgradeTwinCovers } from './coverUpgrade.js';
 import { normalizeText, songTitleKey } from './normalize.js';
 import * as itunesReal from './itunes.js';
 import * as itunesMock from './itunesMock.js';
@@ -204,6 +205,7 @@ const writeHits = async (hits, known) => {
   );
   const fresh = [];
   const ops = [];
+  const skipped = [];
   for (const hit of hits) {
     const fields = fieldsFromHit(hit, { source: 'core' });
     const have = existing.get(fields.key);
@@ -219,7 +221,10 @@ const writeHits = async (hits, known) => {
       });
     } else {
       const twin = `${hit.kind}|${fields.cleanTitle}|${normalizeText(hit.creatorNames?.[0] || '')}`;
-      if (hit.kind !== 'artist' && known.has(twin)) continue; // someone already picked this song
+      if (hit.kind !== 'artist' && known.has(twin)) {
+        skipped.push(hit); // someone already picked this song
+        continue;
+      }
       fresh.push(fields);
     }
   }
@@ -228,6 +233,8 @@ const writeHits = async (hits, known) => {
       if (err.code !== 11000 && !err.writeErrors) throw err; // duplicates are fine
     });
   if (ops.length) await CatalogItem.bulkWrite(ops, { ordered: false });
+  // The copy someone picked from MusicBrainz keeps its place; it gets Apple's faster cover.
+  if (skipped.length) await upgradeTwinCovers(skipped);
   return { added: fresh.length, updated: ops.length };
 };
 
