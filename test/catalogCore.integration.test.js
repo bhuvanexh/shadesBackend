@@ -118,6 +118,23 @@ describe('choosing songs', () => {
   });
 });
 
+describe('spellings that differ from the artist name', () => {
+  it('keeps songs whose primary artist id is the artist’s, and duets they are credited on', () => {
+    const own = (id, name, credit) => ({ ...track(id, name, credit), artistId: 18056692 });
+    const results = [
+      own(1, 'Baar Baar Din Ye Aaye', 'Mohd. Rafi'),
+      { ...track(2, 'Duet', 'Lata Mangeshkar & Mohd. Rafi'), artistId: 99 },
+      { ...track(3, 'Someone Else', 'Kishore Kumar'), artistId: 7 },
+    ];
+    const kept = pickSongs(results, 'Mohd. Rafi', { cap: 10, now: NOW, artistId: 18056692 });
+    expect(kept.map((p) => p.result.trackName)).toEqual(['Baar Baar Din Ye Aaye', 'Duet']);
+    // Even when the credit is spelled another way, the id says it is theirs.
+    expect(
+      pickSongs(results, 'Mohammed Rafi', { cap: 10, now: NOW, artistId: 18056692 }),
+    ).toHaveLength(1);
+  });
+});
+
 describe('choosing albums', () => {
   it('skips singles, tributes and repeats, keeps EPs', () => {
     const picked = pickAlbums(
