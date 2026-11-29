@@ -1,5 +1,38 @@
 {
-  "_comment": "DRAFT for the owner to edit (Phase 12b, spec §5.5). The music 'core set': artists whose best songs and albums are kept in our own database, so the commonest searches answer instantly and still work when Apple's catalogue can't be reached. Grouped by genre, Indian music first. Names only: each is matched on Apple's India store by exact name. Add, remove or move names freely; group names are labels only. About 25 songs and 6 albums per artist at ~2 KB each: 500 artists ≈ 15,500 items ≈ 31 MB.",
+  "_comment": "DRAFT for the owner to edit (Phase 12b, spec §5.5). The music 'core set': artists whose best songs and albums are kept in our own database, so the commonest searches answer instantly and still work when Apple's catalogue can't be reached. Grouped by genre, Indian music first. Names only: each is matched on Apple's India store by exact name. Add, remove or move names freely. `groupTier` says how deep each group goes (an artist in several groups gets the deepest): focus 120 songs + 20 albums, standard 60 + 10, limited 20 + 5. `limitedButPopular` artists in limited groups get the standard depth. Songs come in Apple's popularity order, plus every song released in the last 18 months. `appleIds` pins a name to an Apple artist id when the automatic match picks the wrong artist.",
+  "tiers": {
+    "focus": { "songs": 120, "albums": 20 },
+    "standard": { "songs": 60, "albums": 10 },
+    "limited": { "songs": 20, "albums": 5 }
+  },
+  "groupTier": {
+    "Indian hip-hop": "focus",
+    "Indian indie, pop & electronic": "focus",
+    "Pop": "focus",
+    "Hip-hop & rap": "focus",
+    "R&B & soul": "focus",
+    "Rock & alternative": "focus",
+    "Bollywood & Hindi film": "standard",
+    "Hindi classics & ghazal": "standard",
+    "Punjabi": "standard",
+    "Bengali, Marathi & other Indian": "standard",
+    "Electronic & dance": "standard",
+    "Latin": "standard",
+    "K-pop & Asian pop": "standard",
+    "Afrobeats & world": "standard",
+    "Classic hits & legends": "standard",
+    "Singer-songwriter, folk & acoustic": "standard",
+    "Film scores & instrumental": "standard",
+    "Sufi, qawwali & Pakistani": "limited",
+    "South Indian film": "limited",
+    "Indian classical": "limited"
+  },
+  "limitedButPopular": [
+    "Anirudh Ravichander", "Sid Sriram", "Ilaiyaraaja", "Yuvan Shankar Raja", "Nusrat Fateh Ali Khan",
+    "Rahat Fateh Ali Khan", "Atif Aslam", "Ali Sethi", "Abida Parveen", "Arooj Aftab", "Hasan Raheem",
+    "Kaifi Khalil", "Ravi Shankar", "Zakir Hussain", "Devi Sri Prasad", "Harris Jayaraj", "Hiphop Tamizha"
+  ],
+  "appleIds": {},
   "groups": {
     "Bollywood & Hindi film": [
       "A. R. Rahman", "Arijit Singh", "Shreya Ghoshal", "Pritam", "Vishal–Shekhar", "Shankar–Ehsaan–Loy",

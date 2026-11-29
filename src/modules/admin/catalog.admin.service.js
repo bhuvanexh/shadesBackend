@@ -69,6 +69,8 @@ export const status = async () => {
         'catalog-refresh',
         'catalog-releases',
         'catalog-charts',
+        'catalog-core',
+        'catalog-core-refresh',
       ].map(async (name) => [name, await getJobState(name)]),
     ),
     Setting.find({ _id: /^lock:catalog-/ }).lean(),
@@ -257,6 +259,8 @@ const INLINE_LIMITS = {
   refresh: { deadlineMs: 20 * 60 * 1000 },
   trending: {},
   charts: {},
+  core: { maxArtists: 40, deadlineMs: 10 * 60 * 1000 },
+  'core-refresh': { maxArtists: 60, deadlineMs: 15 * 60 * 1000 },
 };
 
 export const runJob = async (name) => {

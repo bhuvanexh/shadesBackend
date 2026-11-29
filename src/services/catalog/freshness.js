@@ -16,6 +16,7 @@ import * as lbMock from './listenbrainzMock.js';
 import { createFromHit } from './index.js';
 import { BOOST_MAX, derivedFields, rankScore } from './derived.js';
 import { queueArtist, upsertIndexItems } from './importer.js';
+import { addAppleRef } from './core.js';
 import { withJobLock, setJobState } from './jobLock.js';
 import { userAgent } from './http.js';
 
@@ -207,6 +208,12 @@ const releaseGroupCover = async (mbid) => {
  * follow on the next import run. Returns the stored item.
  */
 export const addToIndex = async ({ ref, kind }) => {
+  // A music.apple.com link: artist (joins the core set), album (with its songs) or song.
+  const fromApple = await addAppleRef(ref);
+  if (fromApple) {
+    await clearListCaches(fromApple.kind);
+    return fromApple;
+  }
   const parsed = parseMusicBrainzRef(ref, kind);
   const hit = await mb().lookup(parsed.kind, parsed.mbid);
   if (!hit) throw new ApiError(404, 'MusicBrainz doesn’t know that id', [], 'ITEM_NOT_FOUND');

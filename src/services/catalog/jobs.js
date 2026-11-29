@@ -4,8 +4,18 @@ import { runImport } from './importer.js';
 import { runReconcile } from './reconcile.js';
 import { checkNewReleases, recountTrending, refreshPopularity } from './freshness.js';
 import { refreshIndiaCharts } from './charts.js';
+import { refreshCore, runCore } from './core.js';
 
-export const CATALOG_JOBS = ['import', 'reconcile', 'trending', 'refresh', 'releases', 'charts'];
+export const CATALOG_JOBS = [
+  'import',
+  'reconcile',
+  'trending',
+  'refresh',
+  'releases',
+  'charts',
+  'core',
+  'core-refresh',
+];
 
 export const runCatalogJob = (name, options = {}) => {
   switch (name) {
@@ -21,6 +31,10 @@ export const runCatalogJob = (name, options = {}) => {
       return checkNewReleases(options);
     case 'charts':
       return refreshIndiaCharts(options);
+    case 'core':
+      return runCore(options);
+    case 'core-refresh':
+      return refreshCore(options);
     default:
       throw new Error(`Unknown catalogue job: ${name}`);
   }

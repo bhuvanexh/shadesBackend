@@ -40,7 +40,11 @@ const catalogItemSchema = new mongoose.Schema(
 
     // --- Phase 12: the local music index and reconcile (spec §5.5) ---
     // Where the item came from: a user's pick, the popularity importer, or an admin.
-    source: { type: String, enum: ['pick', 'import', 'admin', 'chart'], default: 'pick' },
+    source: {
+      type: String,
+      enum: ['pick', 'import', 'admin', 'chart', 'core'],
+      default: 'pick',
+    },
     // ListenBrainz listeners (total_user_count). 0 = no data (films, books, typed items).
     popularity: { type: Number, default: 0, min: 0 },
     popularityAt: { type: Date, default: null },

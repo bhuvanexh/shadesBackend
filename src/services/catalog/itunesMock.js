@@ -58,6 +58,22 @@ export const lookup = async (kind, id) => {
 
 export const search = async () => [];
 
+// Core set building (see itunes.js): artists by name, and an artist's songs / albums / releases.
+let artists = [];
+let catalog = {};
+export const __setItunesCatalog = ({ artists: a = [], catalog: c = {} } = {}) => {
+  artists = a;
+  catalog = c;
+};
+export const searchArtists = async (name) =>
+  artists.filter((r) => String(r.artistName).toLowerCase().includes(String(name).toLowerCase()));
+/** catalog[`${id}:${entity}`] → raw results (without the leading artist row). */
+export const lookupRaw = async ({ id, entity }) => {
+  const rows = catalog[`${id}:${entity || 'self'}`] || [];
+  const artist = artists.find((a) => String(a.artistId) === String(id));
+  return [artist || { wrapperType: 'artist', artistId: id }, ...rows];
+};
+
 export const mostPlayedInIndia = async (type = 'songs') => {
   calls.chart += 1;
   return chart.filter((h) => (type === 'albums' ? h.kind === 'album' : h.kind === 'song'));

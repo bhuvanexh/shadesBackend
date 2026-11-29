@@ -9,6 +9,7 @@ export const CATALOG_SCHEDULES = Object.freeze({
   reconcile: '15 3 * * *', // nightly 03:15
   releases: '0 2 * * 6', // Saturdays 02:00
   refresh: '30 4 * * 0', // Sundays 04:30
+  'core-refresh': '30 5 * * 0', // Sundays 05:30: new releases by the core artists
   import: '*/30 * * * *', // every 30 min until the target is reached (only when enabled)
 });
 

@@ -7,6 +7,8 @@
 //   npm run catalog:refresh
 //   npm run catalog:releases  -- [--limit 200]
 //   npm run catalog:charts      (Apple's India most-played chart into the hot set)
+//   npm run catalog:core        -- [--minutes 180] [--limit 20] [--only "Drake"]   build the core set
+//   npm run catalog:core-refresh -- [--minutes 120]   new releases by the core artists
 //
 // Like the migrations, it targets the local database (MONGO_LOCAL_URI, default the Compose
 // Mongo) and refuses a remote one unless --allow-remote is passed with --uri.
@@ -55,6 +57,11 @@ if (job === 'import') {
 }
 if (job === 'reconcile' && num('budget') !== undefined) options.mbBudget = num('budget');
 if (job === 'releases' && num('limit')) options.maxArtists = num('limit');
+if (job === 'core' || job === 'core-refresh') {
+  options.deadlineMs = (minutes || 12 * 60) * 60 * 1000;
+  if (num('limit')) options.maxArtists = num('limit');
+  if (flag('only')) options.only = flag('only');
+}
 
 await mongoose.connect(uri);
 console.log(`[${job}] connected to ${uri.split('@').pop()}`);

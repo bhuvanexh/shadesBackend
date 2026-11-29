@@ -1,9 +1,11 @@
 // Apple's catalogue (iTunes Search API, India storefront) for music (spec §5.2, Phase 12b).
 //
-// Searching happens in each person's browser (the API allows it and limits per IP, about 20 calls
-// a minute), so this server never searches. It only:
+// Searching for what people type happens in each person's browser (the API allows it and limits
+// per IP, about 20 calls a minute), so this server never does that. It only:
 //   - looks up the items people actually pick, so titles and covers come from Apple, never from
-//     the request (many ids per call, so picks are cheap), and
+//     the request (many ids per call, so picks are cheap),
+//   - builds the core set in the background (finding each listed artist, reading their songs and
+//     albums, in Apple's popularity order), and keeps it current weekly, and
 //   - reads Apple's free "most played in India" chart once a day for the hot set.
 // Checked 29 Nov 2026: lookup and search answer with Access-Control-Allow-Origin: *; the India
 // storefront (country=IN) ranks by popularity there; the chart feed needs no key.
@@ -111,6 +113,23 @@ export const lookupMany = async (ids) => {
   }
   return out;
 };
+
+/** Raw results of a lookup (the first one is the artist or album itself). */
+export const lookupRaw = async (params) =>
+  (await get(LOOKUP, { country: 'IN', ...params }))?.results || [];
+
+/** Artists named like `name` on the India store, most relevant first (core set building only). */
+export const searchArtists = async (name, limit = 8) =>
+  (
+    (
+      await get('https://itunes.apple.com/search', {
+        term: name,
+        entity: 'musicArtist',
+        country: 'IN',
+        limit,
+      })
+    )?.results || []
+  ).filter((r) => r.wrapperType === 'artist');
 
 /** Adapter shape shared with the other providers: one id. */
 export const lookup = async (kind, id) => {
