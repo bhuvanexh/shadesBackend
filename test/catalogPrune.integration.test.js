@@ -9,6 +9,7 @@ import {
   applyPlan,
   buildPlan,
   decide,
+  isFamous,
   isPlaceholder,
   restoreBackup,
 } from '../src/services/catalog/prune.js';
@@ -33,7 +34,7 @@ describe('decide', () => {
   });
 
   it('keeps an artist as soon as one signal is strong', () => {
-    expect(decide({ ...base, listeners: 5000 }).remove).toBe(false);
+    expect(decide({ ...base, listeners: 20_000 }).remove).toBe(false);
     expect(decide({ ...base, subs: 10_000 }).reason).toBe('youtube');
     expect(decide({ ...base, wikiViews: 5000 }).reason).toBe('wikipedia');
     expect(decide({ ...base, hidden: true, channelViews: 6_000_000 }).reason).toBe('youtube-views');
@@ -108,7 +109,7 @@ const noSignals = {
 describe('plan and apply', () => {
   it('plans removals only for unprotected, known-area, weak artists', async () => {
     const weak = await makeArtist(1, { name: 'Weak Band' });
-    await makeArtist(2, { name: 'Popular Band', listeners: 9000 });
+    await makeArtist(2, { name: 'Popular Band', listeners: 25_000 });
     await makeArtist(3, { name: 'Unknown Area', area: '' });
     await makeArtist(4, { name: 'Starter Act', source: 'seed' });
     await makeArtist(5, { name: 'Dhaka Band', area: 'Bangladesh' });
@@ -174,6 +175,86 @@ describe('plan and apply', () => {
     const restored = await CatalogItem.findById(a.song._id).lean();
     expect(restored.createdAt).toBeInstanceOf(Date);
     expect((await CatalogImportArtist.findOne({ mbid: a.mbid })).status).toBe('done');
+    fs.unlinkSync(backupFile);
+  });
+});
+
+describe('tail trim', () => {
+  const addAlbums = async (artist, n, { popularity = (i) => 1000 - i } = {}) => {
+    const ids = [];
+    for (let i = 0; i < n; i += 1) {
+      const album = await CatalogItem.create({
+        kind: 'album',
+        provider: 'musicbrainz',
+        providerId: uuid(5000 + artist.n * 100 + i),
+        key: `musicbrainz:album:${uuid(5000 + artist.n * 100 + i)}`,
+        title: `Album ${i}`,
+        subtitle: artist.name,
+        source: 'import',
+        verified: true,
+        popularity: popularity(i),
+        creatorIds: [`musicbrainz:artist:${artist.mbid}`],
+      });
+      ids.push(album);
+    }
+    return ids;
+  };
+
+  it('knows who is famous', () => {
+    expect(isFamous({ listeners: 150_000 })).toBe(true);
+    expect(isFamous({ listeners: 500, subs: 2_000_000 })).toBe(true);
+    expect(isFamous({ listeners: 500, subs: 5000, wikiViews: 900_000 })).toBe(true);
+    expect(isFamous({ listeners: 30_000, subs: 50_000, wikiViews: 20_000 })).toBe(false);
+  });
+
+  it('plans to cut albums past the best 7 for a mid-level global artist only', async () => {
+    const mid = await makeArtist(1, { name: 'Mid Band', listeners: 30_000 });
+    const famous = await makeArtist(2, { name: 'Famous Band', listeners: 400_000 });
+    const indian = await makeArtist(3, { name: 'Indian Act', area: 'India', listeners: 30_000 });
+    const midAlbums = await addAlbums({ ...mid, name: 'Mid Band', n: 1 }, 10);
+    await addAlbums({ ...famous, name: 'Famous Band', n: 2 }, 10);
+    await addAlbums({ ...indian, name: 'Indian Act', n: 3 }, 10);
+    const plan = await buildPlan({ signals: noSignals });
+    expect(plan.trim.map((t) => t.name)).toEqual(['Mid Band']);
+    const cut = plan.trim[0].albums.map(String);
+    expect(cut).toHaveLength(3); // the best 7 stay; albums 8, 9 and 10 go
+    for (const album of midAlbums.slice(7)) expect(cut).toContain(String(album._id));
+    for (const album of midAlbums.slice(0, 7)) expect(cut).not.toContain(String(album._id));
+    expect(plan.trimItems).toBe(3);
+  });
+
+  it('leaves an artist whole when anyone has picked something of theirs', async () => {
+    const mid = await makeArtist(1, { name: 'Picked Band', listeners: 30_000 });
+    const albums = await addAlbums({ ...mid, name: 'Picked Band', n: 1 }, 10);
+    await CatalogItem.updateOne({ _id: albums[0]._id }, { $set: { userCount: 1 } });
+    const plan = await buildPlan({ signals: noSignals });
+    expect(plan.trim).toEqual([]);
+  });
+
+  it('deletes the tail on apply, re-checks picks, and restores from the backup', async () => {
+    const mid = await makeArtist(1, { name: 'Mid Band', listeners: 30_000 });
+    const albums = await addAlbums({ ...mid, name: 'Mid Band', n: 1 }, 10);
+    const plan = await buildPlan({ signals: noSignals });
+    expect(plan.trim[0].albums).toHaveLength(3);
+
+    // Someone lists one of the tail albums after the plan was made.
+    await UserShade.collection.insertOne({
+      userId: mid.song._id,
+      shadeId: mid.song._id,
+      itemIds: [albums[8]._id],
+      lists: {},
+    });
+    const backupFile = path.join(os.tmpdir(), `prune-trim-${Date.now()}.ndjson`);
+    const res = await applyPlan(plan, { backupFile });
+    expect(res.trimmed).toBe(2);
+    expect(await CatalogItem.exists({ _id: albums[7]._id })).toBeNull();
+    expect(await CatalogItem.exists({ _id: albums[8]._id })).not.toBeNull();
+    expect(await CatalogItem.exists({ _id: albums[6]._id })).not.toBeNull(); // top 7 untouched
+    expect((await CatalogImportArtist.findOne({ mbid: mid.mbid })).status).toBe('done');
+
+    const back = await restoreBackup(backupFile);
+    expect(back.restored).toBe(2);
+    expect(await CatalogItem.exists({ _id: albums[7]._id })).not.toBeNull();
     fs.unlinkSync(backupFile);
   });
 });

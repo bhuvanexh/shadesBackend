@@ -7,6 +7,7 @@
 // Anything a user has picked is never touched, and nothing here runs on a schedule.
 import fs from 'node:fs';
 import { EJSON } from 'bson';
+import mongoose from 'mongoose';
 import CatalogItem from '../../models/CatalogItem.js';
 import CatalogImportArtist from '../../models/CatalogImportArtist.js';
 import CatalogMatchReview from '../../models/CatalogMatchReview.js';
@@ -48,13 +49,28 @@ const COUNTRIES = (() => {
 })();
 export const isCountry = (area) => COUNTRIES.has(area);
 
-// An artist is kept if any one of these is met. (Owner-approved, 29 Nov 2026.)
+// An artist is kept if any one of these is met. (Owner-approved, 29 Nov 2026; the listener bar was
+// raised from 5,000 to 20,000 the same day, with the YouTube and Wikipedia checks as the rescue.)
 export const RULES = {
-  listeners: 5_000, // ListenBrainz listeners
+  listeners: 20_000, // ListenBrainz listeners
   subs: 10_000, // YouTube subscribers of their channel
   hiddenChannelViews: 5_000_000, // channel views, when the channel hides its subscribers
   wikiViews: 5_000, // English Wikipedia views in the last 12 months
 };
+
+// The tail trim: mid-level and small global artists keep only their best albums and songs.
+// Famous artists (any one of the `famous*` signals) and Indian-linked artists are left whole.
+export const TRIM = {
+  albums: 7,
+  songs: 20,
+  famousListeners: 100_000,
+  famousSubs: 1_000_000,
+  famousWikiViews: 500_000,
+};
+export const isFamous = (f, trim = TRIM) =>
+  (f.listeners || 0) >= trim.famousListeners ||
+  (f.subs || 0) >= trim.famousSubs ||
+  (f.wikiViews || 0) >= trim.famousWikiViews;
 
 // Entries that aren't artists: MusicBrainz's special "Traditional" and dummy names.
 export const PLACEHOLDER_MBIDS = new Set([
@@ -129,6 +145,25 @@ const batches = (list, size) => {
   return out;
 };
 
+/** An artist's albums and songs past the best `TRIM` ones (by listeners); never ones in use. */
+const tailOf = async (mbid, trim = TRIM) => {
+  const items = await CatalogItem.find({
+    source: 'import',
+    kind: { $in: ['album', 'song'] },
+    'creatorIds.0': `${PREFIX}${mbid}`,
+  })
+    .select('kind popularity userCount boost')
+    .sort({ popularity: -1 })
+    .lean();
+  const tail = (kind, keep) =>
+    items
+      .filter((i) => i.kind === kind)
+      .slice(keep)
+      .filter((i) => !(i.userCount > 0) && !(i.boost > 0))
+      .map((i) => String(i._id));
+  return { albums: tail('album', trim.albums), songs: tail('song', trim.songs) };
+};
+
 /** Judge every done artist. Writes nothing to the database. Returns the plan. */
 export const buildPlan = async ({ signals = realSignals, rules = RULES, log = () => {} } = {}) => {
   const { rows, indianIds, picked, withIndian } = await protections();
@@ -161,13 +196,13 @@ export const buildPlan = async ({ signals = realSignals, rules = RULES, log = ()
   }
   log(`${rows.length} imported artists`);
 
-  // Only artists that are still undecided after the cheap checks need the slow lookups.
-  const undecided = () =>
-    [...facts.values()].filter((f) => {
-      const d = decide({ ...f, checked: true, subs: 0, wikiViews: 0 }, { ...rules });
-      return d.remove && d.reason !== 'placeholder';
-    });
-  const candidates = undecided();
+  // Artists we can judge at all (no protection, a known country outside South Asia) and who aren't
+  // famous on ListenBrainz alone need the slow lookups: for removal and for the tail trim.
+  const judgeable = (f) =>
+    !f.protectedBy && !isPlaceholder(f) && f.area && !SOUTH_ASIA.has(f.area) && isCountry(f.area);
+  const candidates = [...facts.values()].filter(
+    (f) => judgeable(f) && f.listeners < Math.max(rules.listeners, TRIM.famousListeners),
+  );
   log(`${candidates.length} artists to look up`);
 
   const wd = new Map();
@@ -202,10 +237,11 @@ export const buildPlan = async ({ signals = realSignals, rules = RULES, log = ()
     f.channelViews = s.views;
   }
 
-  // Page views only for those the other signals haven't already saved.
+  // Page views only for those the other signals haven't already settled (a channel with a million
+  // subscribers is famous without them).
   const needViews = candidates.filter((f) => {
     if (!f.checked || !wd.get(f.mbid)?.enTitle) return false;
-    return decide({ ...f, wikiViews: 0 }, rules).remove;
+    return (f.subs || 0) < TRIM.famousSubs;
   });
   log(`${needViews.length} artists need Wikipedia page views`);
   let v = 0;
@@ -222,8 +258,15 @@ export const buildPlan = async ({ signals = realSignals, rules = RULES, log = ()
 
   const remove = [];
   const kept = {};
+  const trim = [];
   for (const f of facts.values()) {
     const d = decide(f, rules);
+    if (!d.remove && judgeable(f) && f.checked && !isFamous(f)) {
+      const cut = await tailOf(f.mbid);
+      if (cut.albums.length || cut.songs.length) {
+        trim.push({ mbid: f.mbid, name: f.name, listeners: f.listeners, ...cut });
+      }
+    }
     if (d.remove) {
       remove.push({
         mbid: f.mbid,
@@ -244,6 +287,9 @@ export const buildPlan = async ({ signals = realSignals, rules = RULES, log = ()
     kept,
     remove,
     removeItems: remove.reduce((sum, a) => sum + a.items, 0),
+    trimRules: TRIM,
+    trim,
+    trimItems: trim.reduce((sum, a) => sum + a.albums.length + a.songs.length, 0),
   };
 };
 
@@ -303,6 +349,30 @@ export const applyPlan = async (plan, { backupFile, log = () => {} } = {}) => {
     }
     log(`removed ${totals.artists} artists, ${totals.items} items so far`);
   }
+
+  // The tail trim: the same checks per item, then delete.
+  totals.trimmed = 0;
+  for (const t of plan.trim || []) {
+    const ids = [...t.albums, ...t.songs].map((id) => new mongoose.Types.ObjectId(id));
+    if (!ids.length) continue;
+    const live = new Set(
+      (await UserShade.distinct('itemIds', { itemIds: { $in: ids } })).map(String),
+    );
+    const docs = (await CatalogItem.find({ _id: { $in: ids }, source: 'import' }).lean()).filter(
+      (i) =>
+        !live.has(String(i._id)) &&
+        !(i.userCount > 0) &&
+        !(i.boost > 0) &&
+        !referenced.has(String(i._id)) &&
+        !mergedTargets.has(String(i._id)),
+    );
+    if (!docs.length) continue;
+    fs.appendFileSync(backupFile, `${docs.map((i) => EJSON.stringify(i)).join('\n')}\n`);
+    await CatalogItem.deleteMany({ _id: { $in: docs.map((i) => i._id) } });
+    await CatalogImportArtist.updateOne({ mbid: t.mbid }, { $inc: { items: -docs.length } });
+    totals.trimmed += docs.length;
+  }
+  log(`trimmed ${totals.trimmed} tail items`);
   return totals;
 };
 

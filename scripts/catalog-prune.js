@@ -39,6 +39,9 @@ if (mode === 'plan') {
   for (const a of plan.remove) by[a.reason] = (by[a.reason] || 0) + 1;
   log(`artists judged: ${plan.artists}`);
   log(`to remove: ${plan.remove.length} artists, ${plan.removeItems} items ${JSON.stringify(by)}`);
+  log(
+    `tail trim: ${plan.trim.length} artists, ${plan.trimItems} albums/songs past their best ones`,
+  );
   log(`kept, by reason: ${JSON.stringify(plan.kept)}`);
   log(`plan written to ${out}`);
 } else if (mode === 'apply') {
