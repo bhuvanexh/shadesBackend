@@ -36,7 +36,7 @@ const adapterFor = (kind) =>
 const MUSIC_PROVIDERS = new Set(['musicbrainz', 'itunes']);
 export const providerAllowed = (kind, provider) =>
   MUSIC_KINDS.has(kind) ? MUSIC_PROVIDERS.has(provider) : provider === PROVIDER_FOR_KIND[kind];
-const adapterForProvider = (kind, provider) => {
+export const adapterForProvider = (kind, provider) => {
   if (provider === 'itunes') return catalogConfig.mock ? itunesMock : itunes;
   return adapterFor(kind);
 };

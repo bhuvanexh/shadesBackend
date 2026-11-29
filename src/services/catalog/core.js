@@ -451,16 +451,14 @@ export const parseAppleRef = (ref) => {
 };
 
 /**
- * Admin "add to index" for an Apple link. An artist joins the core list (standard depth) and is
- * imported at once; an album brings its songs; a song is added alone. → the item added.
+ * Add one Apple item for an admin. An artist joins the core list at `tier` (the chosen depth) and is
+ * imported at once; an album brings its songs; a song is added alone.
+ * → { item, row, keys }: the item added (or found); for an artist its work-list row (songs, albums);
+ * otherwise the keys of everything written.
  */
-export const addAppleRef = async (ref) => {
-  const parsed = parseAppleRef(ref);
-  if (!parsed) return null;
-  if (parsed.kind === 'artist') {
-    const found = (await apple().lookupRaw({ id: parsed.id })).find(
-      (r) => r.wrapperType === 'artist',
-    );
+export const addAppleItem = async ({ kind, id }, { tier = 'standard' } = {}) => {
+  if (kind === 'artist') {
+    const found = (await apple().lookupRaw({ id })).find((r) => r.wrapperType === 'artist');
     if (!found) throw new ApiError(404, 'Apple doesn’t know that artist', [], 'ITEM_NOT_FOUND');
     const key = normalizeText(found.artistName);
     const row = await CatalogCoreArtist.findOneAndUpdate(
@@ -470,25 +468,28 @@ export const addAppleRef = async (ref) => {
           name: found.artistName,
           appleArtistId: String(found.artistId),
           appleName: found.artistName,
+          tier,
         },
-        $setOnInsert: { key, group: 'Added by an admin', tier: 'standard', status: 'pending' },
+        $setOnInsert: { key, group: 'Added by an admin', status: 'pending' },
       },
       { upsert: true, new: true },
     ).lean();
     const result = await importCoreArtist(row);
     await CatalogCoreArtist.updateOne({ _id: row._id }, { $set: result });
-    return CatalogItem.findOne({ key: `itunes:artist:${parsed.id}` }).lean();
+    return {
+      item: await CatalogItem.findOne({ key: `itunes:artist:${id}` }).lean(),
+      row: result,
+      keys: [],
+    };
   }
   const rows = await apple().lookupRaw({
-    id: parsed.id,
-    entity: parsed.kind === 'album' ? 'song' : undefined,
+    id,
+    entity: kind === 'album' ? 'song' : undefined,
   });
-  const main = rows.find(
-    (r) => r.wrapperType === (parsed.kind === 'album' ? 'collection' : 'track'),
-  );
+  const main = rows.find((r) => r.wrapperType === (kind === 'album' ? 'collection' : 'track'));
   if (!main) throw new ApiError(404, 'Apple doesn’t know that item', [], 'ITEM_NOT_FOUND');
   const hits = [hitFromResult(main)];
-  if (parsed.kind === 'album') {
+  if (kind === 'album') {
     hits.push(
       ...rows
         .filter((r) => r.wrapperType === 'track' && r.kind === 'song')
@@ -498,5 +499,18 @@ export const addAppleRef = async (ref) => {
   }
   const clean = hits.filter(Boolean).map((h) => ({ ...h, popularity: RECENT_POPULARITY }));
   await writeHits(clean, new Set());
-  return CatalogItem.findOne({ key: `itunes:${clean[0].kind}:${clean[0].providerId}` }).lean();
+  return {
+    item: await CatalogItem.findOne({
+      key: `itunes:${clean[0].kind}:${clean[0].providerId}`,
+    }).lean(),
+    row: null,
+    // Everything written: the item itself and (for an album) its songs.
+    keys: clean.map((h) => fieldsFromHit(h, { source: 'core' }).key),
+  };
+};
+
+/** Admin "add to index" for an Apple link (artist, album or song): see addAppleItem. */
+export const addAppleRef = async (ref) => {
+  const parsed = parseAppleRef(ref);
+  return parsed ? (await addAppleItem(parsed)).item : null;
 };

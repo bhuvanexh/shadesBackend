@@ -58,6 +58,20 @@ export const lookup = async (kind, id) => {
 
 export const search = async () => [];
 
+/** Admin "add by name" search (see itunes.js): title or artist contains the text. */
+export const searchApple = async (kind, q, limit = 8) => {
+  const needle = String(q).toLowerCase();
+  return results
+    .map(hitFromResult)
+    .filter(
+      (h) =>
+        h &&
+        h.kind === kind &&
+        `${h.title} ${(h.creatorNames || []).join(' ')}`.toLowerCase().includes(needle),
+    )
+    .slice(0, limit);
+};
+
 // Core set building (see itunes.js): artists by name, and an artist's songs / albums / releases.
 let artists = [];
 let catalog = {};

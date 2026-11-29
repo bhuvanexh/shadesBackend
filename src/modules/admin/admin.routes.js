@@ -9,7 +9,9 @@ import {
   auditListSchema,
   banSchema,
   boardSchema,
+  catalogAddByNameSchema,
   catalogAddSchema,
+  catalogLookupSchema,
   catalogBoostSchema,
   catalogItemListSchema,
   catalogMergeSchema,
@@ -133,6 +135,16 @@ router.post(
   '/catalog/index',
   validate(catalogAddSchema),
   ok((req) => catalogAdmin.addToIndex(req.body)),
+);
+router.get(
+  '/catalog/lookup',
+  validate(catalogLookupSchema, 'query'),
+  ok((req) => catalogAdmin.lookupByName(req.query)),
+);
+router.post(
+  '/catalog/add-by-name',
+  validate(catalogAddByNameSchema),
+  ok((req) => catalogAdmin.addByName(req.body)),
 );
 router.post(
   '/catalog/jobs/:job',

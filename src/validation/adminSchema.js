@@ -80,6 +80,24 @@ export const catalogBoostSchema = Joi.object({
   boost: Joi.number().integer().min(0).max(3).required(),
 });
 
+// Add by name (Phase 12d): search a name, then add the chosen result.
+export const catalogLookupSchema = Joi.object({
+  kind: Joi.string()
+    .valid(...ITEM_KINDS)
+    .required(),
+  q: Joi.string().trim().min(1).max(100).required(),
+});
+
+export const catalogAddByNameSchema = Joi.object({
+  kind: Joi.string()
+    .valid(...ITEM_KINDS)
+    .required(),
+  provider: Joi.string().valid('itunes', 'musicbrainz', 'tmdb', 'openlibrary').required(),
+  providerId: Joi.string().trim().max(200).required(),
+  // How deep an artist's catalogue goes: focus 120 songs, standard 60, limited 20.
+  tier: Joi.string().valid('focus', 'standard', 'limited').default('standard'),
+});
+
 export const catalogAddSchema = Joi.object({
   // A MusicBrainz artist / release-group / recording link, or a bare id with its kind.
   ref: Joi.string().trim().max(300).required(),

@@ -137,6 +137,24 @@ export const searchArtists = async (name, limit = 8) =>
     )?.results || []
   ).filter((r) => r.wrapperType === 'artist');
 
+const SEARCH_ENTITY = { song: 'song', album: 'album', artist: 'musicArtist' };
+
+/**
+ * Search the India store by name. Only the admin "add by name" screen uses this (a few calls at a
+ * time, paced); people's searches run in their own browsers, see the top of the file.
+ */
+export const searchApple = async (kind, q, limit = 8) => {
+  const entity = SEARCH_ENTITY[kind];
+  if (!entity) return [];
+  const data = await get('https://itunes.apple.com/search', {
+    term: q,
+    entity,
+    country: 'IN',
+    limit,
+  });
+  return (data?.results || []).map(hitFromResult).filter((h) => h && h.kind === kind);
+};
+
 /** Adapter shape shared with the other providers: one id. */
 export const lookup = async (kind, id) => {
   const hit = (await lookupMany([id])).get(String(id));

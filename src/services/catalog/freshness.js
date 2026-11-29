@@ -26,7 +26,7 @@ const MUSIC = ['artist', 'album', 'song'];
 const DAY = 24 * 3600 * 1000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const clearListCaches = async (kind) => {
+export const clearListCaches = async (kind) => {
   try {
     await redis.del(`catalog:popular:${kind}`);
   } catch {

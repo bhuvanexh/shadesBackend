@@ -14,6 +14,7 @@ import { CATALOG_JOBS, runCatalogJob } from '../../services/catalog/jobs.js';
 import { DISMISSED_ATTEMPTS, mergeIntoCandidate } from '../../services/catalog/reconcile.js';
 import { undoMerge } from '../../services/catalog/merge.js';
 import { addToIndex as addItem, setBoost as boostItem } from '../../services/catalog/freshness.js';
+import { addByName as addNamed, searchForAdmin } from '../../services/catalog/adminAdd.js';
 import Setting from '../../models/Setting.js';
 
 const MUSIC = ['artist', 'album', 'song'];
@@ -247,6 +248,21 @@ export const setBoost = async (id, { boost }) => {
 };
 
 export const addToIndex = async ({ ref, kind }) => adminItem(await addItem({ ref, kind }));
+
+/** Add by name, step 1: what each source has for a name, marked with what we already hold. */
+export const lookupByName = async ({ kind, q }) => searchForAdmin(kind, q);
+
+/** Add by name, step 2: add the chosen result (with its songs, director, author …). */
+export const addByName = async (body) => {
+  const out = await addNamed(body);
+  return {
+    created: out.created,
+    item: adminItem(out.item),
+    related: out.related.map((r) => ({ created: r.created, item: adminItem(r.item) })),
+    counts: out.counts,
+    boosted: out.boosted,
+  };
+};
 
 /**
  * "Run now". With the worker (real Redis) the job is queued; without it (dev:local) it runs in
