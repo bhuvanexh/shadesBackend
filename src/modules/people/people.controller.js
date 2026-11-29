@@ -15,5 +15,10 @@ export const getAreas = asyncWrapper(async (req, res) =>
 export const getStats = asyncWrapper(async (_req, res) => ok(res, await PeopleService.getStats()));
 
 export const getPicks = asyncWrapper(async (req, res) =>
-  ok(res, await PeopleService.getPicks(req.query.shade, req.query.ids.split(','), req.user?._id)),
+  ok(
+    res,
+    await PeopleService.getPicks(req.query.shade, req.query.ids.split(','), req.user?._id, {
+      covers: req.query.covers,
+    }),
+  ),
 );

@@ -285,9 +285,11 @@ export const PICKS_PER_LIST = 3;
  * Public like the dots (owner, Phase 10: visitors see the same rows). Only people on the globe in
  * that shade are answered; blocks apply. Payload:
  *   { v: 2, shade, items: [[title, kind]…], people: { <id>: [[item index…] per list…] } }
- * with lists in the shade's definition order (empty arrays for empty lists).
+ * with lists in the shade's definition order (empty arrays for empty lists). With `covers`, an item
+ * that has a cover image is [title, kind, thumbUrl] (the person preview asks for these; the long
+ * people list doesn't, to keep its payload small).
  */
-export const getPicks = async (shade, ids, viewerId) => {
+export const getPicks = async (shade, ids, viewerId, { covers = false } = {}) => {
   const base = await loadBase();
   const blocked = await blockedIdsFor(viewerId);
   const onGlobe = new Set(
@@ -316,9 +318,12 @@ export const getPicks = async (shade, ids, viewerId) => {
   const catalog = new Map(
     (
       await CatalogItem.find({ _id: { $in: [...itemIds] } })
-        .select('title kind')
+        .select('title kind thumbUrl')
         .lean()
-    ).map((item) => [String(item._id), [item.title, item.kind]]),
+    ).map((item) => [
+      String(item._id),
+      covers && item.thumbUrl ? [item.title, item.kind, item.thumbUrl] : [item.title, item.kind],
+    ]),
   );
   const items = table();
   const people = {};

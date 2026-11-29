@@ -233,6 +233,34 @@ describe('GET /people/picks', () => {
     expect(JSON.stringify(res.body.data)).not.toContain('2016'); // no subtitles
   });
 
+  it('adds cover URLs only when asked (the person preview), and only where an item has one', async () => {
+    const withCover = await CatalogItem.create({
+      kind: 'album',
+      provider: 'musicbrainz',
+      providerId: 'blonde-mbid',
+      key: 'musicbrainz:album:blonde-mbid',
+      title: 'Blonde',
+      thumbUrl: 'https://coverartarchive.org/release/x/1-250.jpg',
+      verified: true,
+    });
+    const without = await item('Mitski', 'artist');
+    const ana = await person({
+      username: 'ana',
+      shades: { music: { artists: [without], albums: [withCover] } },
+    });
+    const url = (extra = '') =>
+      request.get(`/api/v1/people/picks?shade=music&ids=${ana._id}${extra}`);
+    const plain = (await url()).body.data;
+    expect(plain.items.every((row) => row.length === 2)).toBe(true);
+    expect(JSON.stringify(plain)).not.toContain('coverartarchive');
+
+    const covered = (await url('&covers=1')).body.data;
+    const rows = Object.fromEntries(covered.items.map((row) => [row[0], row]));
+    expect(rows.Blonde[2]).toBe('https://coverartarchive.org/release/x/1-250.jpg');
+    expect(rows.Mitski).toHaveLength(2);
+    expect((await url('&covers=maybe')).status).toBe(400);
+  });
+
   it('answers only people on the globe in that shade, and applies blocks both ways', async () => {
     const a = await item('Mitski', 'artist');
     const f = await item('Masaan', 'film');

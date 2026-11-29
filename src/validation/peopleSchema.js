@@ -16,4 +16,6 @@ export const peoplePicksSchema = Joi.object({
     .pattern(/^[a-f0-9]{24}(,[a-f0-9]{24}){0,99}$/)
     .required()
     .messages({ 'string.pattern.base': 'ids must be up to 100 comma-separated user ids' }),
+  // The person preview asks for cover image URLs too; the long list never does (payload size).
+  covers: Joi.boolean().truthy('1').falsy('0').default(false),
 });
