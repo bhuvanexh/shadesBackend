@@ -28,6 +28,12 @@ export const artwork = (url, size = 300) =>
 const subtitleOf = (artist, date) => [artist, yearFrom(date)].filter(Boolean).join(' · ');
 
 /** One iTunes result (song, album or artist) → a catalogue hit, or null. */
+const albumTitle = (name) =>
+  String(name || '')
+    .replace(/ - (Single|EP)$/, '')
+    .replace(/\s*[([](?:deluxe|expanded|special|anniversary|bonus|remaster)[^)\]]*[)\]]$/i, '')
+    .trim();
+
 export const hitFromResult = (r) => {
   if (!r) return null;
   if (r.wrapperType === 'track' && r.kind === 'song') {
@@ -49,8 +55,8 @@ export const hitFromResult = (r) => {
       kind: 'album',
       provider: PROVIDER,
       providerId: String(r.collectionId),
-      // "Name - Single" / "- EP" are Apple's labels, not part of the title.
-      title: String(r.collectionName || '').replace(/ - (Single|EP)$/, ''),
+      // "Name - Single" / "- EP" and "(Deluxe)" are Apple's labels, not part of the title.
+      title: albumTitle(r.collectionName),
       subtitle: subtitleOf(r.artistName, r.releaseDate),
       year: yearFrom(r.releaseDate),
       genres: r.primaryGenreName ? [r.primaryGenreName.toLowerCase()] : [],

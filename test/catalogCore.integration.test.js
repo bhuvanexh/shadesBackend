@@ -271,3 +271,18 @@ describe('adding by hand', () => {
     expect(item).toMatchObject({ provider: 'itunes', kind: 'song', title: "God's Plan" });
   });
 });
+
+describe('titles and search words', () => {
+  it('finds "God’s Plan" by "gods plan", and cleans deluxe labels from album titles', async () => {
+    const { searchKeysFor } = await import('../src/services/catalog/normalize.js');
+    const keys = searchKeysFor(["God's Plan", 'Drake']);
+    expect(keys).toContain('gods');
+    expect(keys).toContain('god');
+    const { hitFromResult } = await import('../src/services/catalog/itunes.js');
+    expect(hitFromResult(album(1, 'Take Care (Deluxe Version)', 'Drake')).title).toBe('Take Care');
+    expect(hitFromResult(album(2, 'Care Package - EP', 'Drake')).title).toBe('Care Package');
+    expect(hitFromResult(album(3, 'Dark Lane Demo Tapes', 'Drake')).title).toBe(
+      'Dark Lane Demo Tapes',
+    );
+  });
+});

@@ -116,6 +116,8 @@ const wordsOf = (texts) => {
   for (const text of texts) {
     const raw = String(text ?? '');
     const variants = raw.includes('&') ? [raw, raw.replace(/&/g, ' and ')] : [raw];
+    // "God's Plan" is also found by "gods plan": the apostrophe-free spelling is a word too.
+    if (/['’‘`]/.test(raw)) variants.push(raw.replace(/['’‘`]/g, ''));
     for (const variant of variants) words.push(...normalizeText(variant).split(' '));
   }
   return [...new Set(words.filter(Boolean))].slice(0, MAX_WORDS);
