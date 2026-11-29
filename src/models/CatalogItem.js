@@ -7,7 +7,7 @@ import { ITEM_KINDS } from '../constants/shades.js';
 // provider 'text' = "Can't find it? Add as text": providerId is the normalised text and the item
 // is unverified (matches only on that text).
 
-export const CATALOG_PROVIDERS = ['musicbrainz', 'tmdb', 'openlibrary', 'text'];
+export const CATALOG_PROVIDERS = ['musicbrainz', 'itunes', 'tmdb', 'openlibrary', 'text'];
 
 const catalogItemSchema = new mongoose.Schema(
   {
@@ -40,7 +40,7 @@ const catalogItemSchema = new mongoose.Schema(
 
     // --- Phase 12: the local music index and reconcile (spec §5.5) ---
     // Where the item came from: a user's pick, the popularity importer, or an admin.
-    source: { type: String, enum: ['pick', 'import', 'admin'], default: 'pick' },
+    source: { type: String, enum: ['pick', 'import', 'admin', 'chart'], default: 'pick' },
     // ListenBrainz listeners (total_user_count). 0 = no data (films, books, typed items).
     popularity: { type: Number, default: 0, min: 0 },
     popularityAt: { type: Date, default: null },
@@ -55,6 +55,9 @@ const catalogItemSchema = new mongoose.Schema(
     aliases: { type: [String], default: [] },
     // Picks in the last 7 days, recounted daily ("trending" in Popular on Shades).
     trendingCount: { type: Number, default: 0, min: 0 },
+    // Position on Apple's "most played in India" chart (1–100), refreshed daily; null off it.
+    chartRank: { type: Number, default: null },
+    chartAt: { type: Date, default: null },
     // Typed items only: the verified item they were merged into. Kept so undo works and so the
     // same text keeps resolving to the verified item.
     mergedInto: { type: mongoose.Schema.Types.ObjectId, ref: 'CatalogItem', default: null },

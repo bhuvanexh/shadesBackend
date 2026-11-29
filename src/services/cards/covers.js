@@ -5,7 +5,12 @@
 import axios from 'axios';
 import { userAgent } from '../catalog/http.js';
 
-const HOSTS = [/^coverartarchive\.org$/, /^image\.tmdb\.org$/, /^covers\.openlibrary\.org$/];
+const HOSTS = [
+  /^coverartarchive\.org$/,
+  /^is\d+-ssl\.mzstatic\.com$/, // Apple Music artwork (Phase 12b)
+  /^image\.tmdb\.org$/,
+  /^covers\.openlibrary\.org$/,
+];
 const TYPES = new Set(['image/jpeg', 'image/png', 'image/gif']);
 const MAX_BYTES = 400_000;
 const FETCH_TIMEOUT_MS = 4000; // Cover Art Archive redirects twice and takes about 3 s

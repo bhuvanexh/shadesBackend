@@ -5,10 +5,16 @@ import { cleanTitle, searchKeysFor } from './normalize.js';
 
 export const BOOST_MAX = 3;
 
-/** Listener count, lifted by an admin boost (each level ×10). Items with no data rank equal. */
-export const rankScore = (popularity = 0, boost = 0) =>
+// What India is playing right now (Apple's most-played chart, Phase 12b) outranks ListenBrainz's
+// listener counts, which lean old and Western: #1 scores 800k, #100 305k (Drake's best-known song
+// on ListenBrainz has about 47k listeners). Leaving the chart drops the lift.
+export const CHART_FLOOR = (chartRank) => (chartRank ? 300_000 + (101 - chartRank) * 5_000 : 0);
+
+/** Listener count (or chart position), lifted by an admin boost (each level ×10). */
+export const rankScore = (popularity = 0, boost = 0, chartRank = null) =>
   Math.round(
-    (Math.max(0, popularity || 0) + 100) * 10 ** Math.min(BOOST_MAX, Math.max(0, boost || 0)),
+    (Math.max(0, popularity || 0, CHART_FLOOR(chartRank)) + 100) *
+      10 ** Math.min(BOOST_MAX, Math.max(0, boost || 0)),
   );
 
 export const derivedFields = ({
@@ -19,9 +25,10 @@ export const derivedFields = ({
   aliases = [],
   popularity = 0,
   boost = 0,
+  chartRank = null,
 }) => ({
   // Typed items are never search results; they're found through reconcile instead.
   searchKeys: provider === 'text' ? [] : searchKeysFor([title, ...creatorNames, ...aliases]),
   cleanTitle: cleanTitle(kind, title),
-  rankScore: rankScore(popularity, boost),
+  rankScore: rankScore(popularity, boost, chartRank),
 });

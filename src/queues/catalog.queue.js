@@ -4,6 +4,7 @@ import { makeQueue } from '../config/bull.js';
 export const CATALOG_QUEUE = 'catalog-maintenance';
 
 export const CATALOG_SCHEDULES = Object.freeze({
+  charts: '45 2 * * *', // daily 02:45: Apple's India chart, before trending
   trending: '5 3 * * *', // daily 03:05
   reconcile: '15 3 * * *', // nightly 03:15
   releases: '0 2 * * 6', // Saturdays 02:00

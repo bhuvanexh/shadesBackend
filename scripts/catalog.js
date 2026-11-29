@@ -6,6 +6,7 @@
 //   npm run catalog:trending
 //   npm run catalog:refresh
 //   npm run catalog:releases  -- [--limit 200]
+//   npm run catalog:charts      (Apple's India most-played chart into the hot set)
 //
 // Like the migrations, it targets the local database (MONGO_LOCAL_URI, default the Compose
 // Mongo) and refuses a remote one unless --allow-remote is passed with --uri.

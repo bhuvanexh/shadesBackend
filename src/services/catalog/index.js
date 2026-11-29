@@ -8,10 +8,12 @@ import redis from '../../config/redis.js';
 import { catalog as catalogConfig } from '../../config/env.js';
 import { ITEM_KINDS } from '../../constants/shades.js';
 import { isProfane } from '../moderation/profanity.js';
-import { normalizeText, typedKey } from './normalize.js';
+import { cleanTitle, normalizeText, typedKey } from './normalize.js';
 import { derivedFields } from './derived.js';
 import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
+import * as itunes from './itunes.js';
+import * as itunesMock from './itunesMock.js';
 import * as tmdb from './tmdb.js';
 import * as openlibrary from './openlibrary.js';
 import * as mockProvider from './mockProvider.js';
@@ -28,6 +30,16 @@ export const PROVIDER_FOR_KIND = Object.freeze({
 const ADAPTERS = { musicbrainz, tmdb, openlibrary };
 const adapterFor = (kind) =>
   catalogConfig.mock ? mockProvider : ADAPTERS[PROVIDER_FOR_KIND[kind]];
+
+// Music can also be picked from Apple's catalogue (Phase 12b): the browser searches it, the
+// server looks picks up. Everything else has one provider per kind.
+const MUSIC_PROVIDERS = new Set(['musicbrainz', 'itunes']);
+export const providerAllowed = (kind, provider) =>
+  MUSIC_KINDS.has(kind) ? MUSIC_PROVIDERS.has(provider) : provider === PROVIDER_FOR_KIND[kind];
+const adapterForProvider = (kind, provider) => {
+  if (provider === 'itunes') return catalogConfig.mock ? itunesMock : itunes;
+  return adapterFor(kind);
+};
 
 const SEARCH_TTL_SEC = 24 * 60 * 60;
 const REF_TTL_SEC = 24 * 60 * 60;
@@ -172,7 +184,34 @@ export const fieldsFromHit = (hit, { source = 'pick' } = {}) => {
   };
 };
 
+/**
+ * The same song, album or artist already in the catalogue under another provider (an Apple pick
+ * of a song someone picked from MusicBrainz, or the index has): same cleaned title and same main
+ * artist name. Picks of one song must be one item, or matching and rarity break.
+ */
+export const sameItemElsewhere = async (hit) => {
+  const clean = cleanTitle(hit.kind, hit.title);
+  if (!clean) return null;
+  const candidates = await CatalogItem.find({
+    kind: hit.kind,
+    cleanTitle: clean,
+    verified: true,
+    mergedInto: null,
+    provider: { $ne: hit.provider },
+  })
+    .sort({ userCount: -1, popularity: -1 })
+    .limit(20);
+  if (hit.kind === 'artist') return candidates[0] || null;
+  const artist = normalizeText(hit.creatorNames?.[0] || '');
+  if (!artist) return null;
+  return candidates.find((c) => normalizeText(c.creatorNames?.[0] || '') === artist) || null;
+};
+
 export const createFromHit = async (hit, { source = 'pick' } = {}) => {
+  if (hit.provider === 'itunes') {
+    const same = await sameItemElsewhere(hit);
+    if (same) return same;
+  }
   // Many recordings, one song: reuse the song another user already picked (same title + artist).
   if (hit.kind === 'song' && hit.matchKey) {
     const same = await CatalogItem.findOne({
@@ -242,7 +281,7 @@ export const resolveEntry = async (kind, entry) => {
 
   const provider = entry?.provider;
   const providerId = String(entry?.providerId ?? '');
-  if (provider !== PROVIDER_FOR_KIND[kind] || !providerId || providerId.length > 200) {
+  if (!providerAllowed(kind, provider) || !providerId || providerId.length > 200) {
     throw new ApiError(400, 'That item can’t be added here', [], 'INVALID_ITEM');
   }
   const existing = await CatalogItem.findOne({ key: catalogKey(provider, kind, providerId) });
@@ -251,7 +290,9 @@ export const resolveEntry = async (kind, entry) => {
   // Prefer the remembered search hit; otherwise look the id up at the provider. Either way the
   // title comes from the provider, never from the request.
   const cached = await redis.get(refKey(provider, kind, providerId));
-  const hit = cached ? JSON.parse(cached) : await adapterFor(kind).lookup(kind, providerId);
+  const hit = cached
+    ? JSON.parse(cached)
+    : await adapterForProvider(kind, provider).lookup(kind, providerId);
   if (!hit || hit.kind !== kind)
     throw new ApiError(400, 'That item wasn’t found', [], 'ITEM_NOT_FOUND');
   return createFromHit(hit);
@@ -285,7 +326,8 @@ export const enrichItems = async (itemIds) => {
   const items = await CatalogItem.find({
     _id: { $in: itemIds },
     enrichedAt: null,
-    provider: { $ne: 'text' },
+    // Apple picks arrive complete from the lookup; nothing to enrich.
+    provider: { $nin: ['text', 'itunes'] },
   });
   let enriched = 0;
   for (const item of items) {

@@ -4,7 +4,7 @@ import { ITEM_KINDS, LIST_MAX } from '../constants/shades.js';
 // Shape only; list names, kinds, counts and duplicates are checked in shade.service.js.
 const entry = Joi.alternatives().try(
   Joi.object({
-    provider: Joi.string().valid('musicbrainz', 'tmdb', 'openlibrary').required(),
+    provider: Joi.string().valid('musicbrainz', 'itunes', 'tmdb', 'openlibrary').required(),
     providerId: Joi.string().max(200).required(),
   }),
   Joi.object({ text: Joi.string().trim().min(1).max(120).required() }),

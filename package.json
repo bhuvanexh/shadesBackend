@@ -24,6 +24,7 @@
     "catalog:trending": "node scripts/catalog.js trending",
     "catalog:refresh": "node scripts/catalog.js refresh",
     "catalog:releases": "node scripts/catalog.js releases",
+    "catalog:charts": "node scripts/catalog.js charts",
     "bench:catalog": "node scripts/bench-catalog-search.js",
     "db:up": "docker compose up -d mongo redis",
     "db:down": "docker compose down",

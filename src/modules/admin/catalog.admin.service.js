@@ -68,6 +68,7 @@ export const status = async () => {
         'catalog-trending',
         'catalog-refresh',
         'catalog-releases',
+        'catalog-charts',
       ].map(async (name) => [name, await getJobState(name)]),
     ),
     Setting.find({ _id: /^lock:catalog-/ }).lean(),
@@ -255,6 +256,7 @@ const INLINE_LIMITS = {
   reconcile: { deadlineMs: 20 * 60 * 1000 },
   refresh: { deadlineMs: 20 * 60 * 1000 },
   trending: {},
+  charts: {},
 };
 
 export const runJob = async (name) => {

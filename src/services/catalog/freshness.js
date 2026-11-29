@@ -74,7 +74,7 @@ export const refreshPopularity = async ({ deadlineMs = 2 * 3600 * 1000 } = {}) =
         })
           .sort({ _id: 1 })
           .limit(lbLive.BATCH_MAX)
-          .select('providerId boost popularity')
+          .select('providerId boost popularity chartRank')
           .lean();
         if (!batch.length) break;
         after = batch[batch.length - 1]._id;
@@ -95,7 +95,7 @@ export const refreshPopularity = async ({ deadlineMs = 2 * 3600 * 1000 } = {}) =
                   $set: {
                     popularity,
                     popularityAt: now,
-                    rankScore: rankScore(popularity, item.boost),
+                    rankScore: rankScore(popularity, item.boost, item.chartRank),
                   },
                 },
               },
@@ -224,7 +224,11 @@ export const addToIndex = async ({ ref, kind }) => {
       $set: {
         popularity: Math.max(item.popularity || 0, hit.popularity || 0),
         popularityAt: new Date(),
-        rankScore: rankScore(Math.max(item.popularity || 0, hit.popularity || 0), item.boost),
+        rankScore: rankScore(
+          Math.max(item.popularity || 0, hit.popularity || 0),
+          item.boost,
+          item.chartRank,
+        ),
         ...(!item.thumbUrl && hit.thumbUrl && { thumbUrl: hit.thumbUrl }),
       },
     },
