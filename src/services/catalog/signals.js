@@ -58,6 +58,7 @@ export const wikidataFor = async (mbids) => {
         new URLSearchParams({ query, format: 'json' }),
         {
           timeout: 60_000,
+          signal: AbortSignal.timeout(75_000), // a hung connection must not stall a long run
           headers: {
             'User-Agent': 'Shades/0.3 (music catalogue cleanup)',
             Accept: 'application/json',
@@ -96,6 +97,7 @@ export const wikipediaViews = async (title, now = new Date(), attempt = 0) => {
   try {
     const { data } = await axios.get(url, {
       timeout: 20_000,
+      signal: AbortSignal.timeout(25_000), // a hung connection must not stall a long run
       headers: { 'User-Agent': 'Shades/0.3 (music catalogue cleanup)' },
     });
     await sleep(250); // polite: a few calls a second, one at a time
@@ -103,7 +105,8 @@ export const wikipediaViews = async (title, now = new Date(), attempt = 0) => {
   } catch (err) {
     const status = err?.response?.status;
     if (status === 404) return 0; // no views recorded
-    if ((status === 429 || status >= 500) && attempt < 4) {
+    const dropped = ['ERR_CANCELED', 'ECONNABORTED', 'ECONNRESET', 'ETIMEDOUT'].includes(err?.code);
+    if ((status === 429 || status >= 500 || dropped) && attempt < 4) {
       const wait = Number(err?.response?.headers?.['retry-after']);
       await sleep(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 3000 * (attempt + 1));
       return wikipediaViews(title, now, attempt + 1);
@@ -157,6 +160,7 @@ const ytList = async (params) => {
     const { data } = await axios.get('https://www.googleapis.com/youtube/v3/channels', {
       params: { part: 'statistics,snippet', key: catalog.youtubeKey, ...params },
       timeout: 20_000,
+      signal: AbortSignal.timeout(25_000),
     });
     return data.items || [];
   } catch (err) {

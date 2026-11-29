@@ -164,6 +164,37 @@ const tailOf = async (mbid, trim = TRIM) => {
   return { albums: tail('album', trim.albums), songs: tail('song', trim.songs) };
 };
 
+/**
+ * Signals remembered in `cache` ({ wd: {}, views: {} }), so a run that is stopped or fails halfway
+ * resumes instead of starting over (a full plan is half an hour of lookups). `save` is called as
+ * the cache grows. Wraps the real signals; nothing about the decisions changes.
+ */
+export const cachedSignals = (signals, cache, save = () => {}) => {
+  let fresh = 0;
+  return {
+    ...signals,
+    wikidataFor: async (mbids) => {
+      const missing = mbids.filter((m) => !(m in cache.wd));
+      if (missing.length) {
+        const found = await signals.wikidataFor(missing);
+        for (const m of missing) {
+          cache.wd[m] = found.get(m) || { youtubeId: null, enTitle: null, wikis: 0 };
+        }
+        save();
+      }
+      return new Map(mbids.map((m) => [m, cache.wd[m]]));
+    },
+    wikipediaViews: async (title, ...rest) => {
+      if (title in cache.views) return cache.views[title];
+      const views = await signals.wikipediaViews(title, ...rest);
+      cache.views[title] = views;
+      fresh += 1;
+      if (fresh % 25 === 0) save();
+      return views;
+    },
+  };
+};
+
 /** Judge every done artist. Writes nothing to the database. Returns the plan. */
 export const buildPlan = async ({ signals = realSignals, rules = RULES, log = () => {} } = {}) => {
   const { rows, indianIds, picked, withIndian } = await protections();

@@ -8,6 +8,7 @@ import UserShade from '../src/models/UserShade.js';
 import {
   applyPlan,
   buildPlan,
+  cachedSignals,
   decide,
   isFamous,
   isPlaceholder,
@@ -256,5 +257,44 @@ describe('tail trim', () => {
     expect(back.restored).toBe(2);
     expect(await CatalogItem.exists({ _id: albums[7]._id })).not.toBeNull();
     fs.unlinkSync(backupFile);
+  });
+});
+
+describe('cachedSignals', () => {
+  it('asks the provider only for what it has not seen, and saves as it learns', async () => {
+    const calls = { wd: [], views: [] };
+    const real = {
+      wikidataFor: async (mbids) => {
+        calls.wd.push(mbids);
+        return new Map(
+          mbids
+            .filter((m) => m !== uuid(9))
+            .map((m) => [m, { youtubeId: null, enTitle: 'T', wikis: 2 }]),
+        );
+      },
+      wikipediaViews: async (title) => {
+        calls.views.push(title);
+        return 123;
+      },
+    };
+    const cache = { wd: {}, views: {} };
+    let saved = 0;
+    const signals = cachedSignals(real, cache, () => (saved += 1));
+
+    const first = await signals.wikidataFor([uuid(1), uuid(9)]);
+    expect(first.get(uuid(1)).enTitle).toBe('T');
+    // An artist Wikidata doesn't know is remembered as "nothing", not asked about again.
+    expect(first.get(uuid(9))).toEqual({ youtubeId: null, enTitle: null, wikis: 0 });
+    await signals.wikidataFor([uuid(1), uuid(9), uuid(2)]);
+    expect(calls.wd).toEqual([[uuid(1), uuid(9)], [uuid(2)]]);
+    expect(saved).toBe(2);
+
+    expect(await signals.wikipediaViews('Frank Ocean')).toBe(123);
+    expect(await signals.wikipediaViews('Frank Ocean')).toBe(123);
+    expect(calls.views).toEqual(['Frank Ocean']);
+    // It survives a restart: the cache is plain JSON.
+    const again = cachedSignals(real, JSON.parse(JSON.stringify(cache)));
+    await again.wikidataFor([uuid(1)]);
+    expect(calls.wd).toHaveLength(2);
   });
 });

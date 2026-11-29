@@ -1,6 +1,6 @@
 // Remove obscure global artists from the music index (spec §5.5). Local database only.
 //
-//   node scripts/catalog-prune.js plan    --out plan.json             judge artists, change nothing
+//   node scripts/catalog-prune.js plan    --out plan.json [--cache lookups.json]   judge artists, change nothing
 //   node scripts/catalog-prune.js apply   --plan plan.json --backup removed.ndjson
 //   node scripts/catalog-prune.js restore --backup removed.ndjson     undo an apply
 //
@@ -33,7 +33,23 @@ log(`connected to ${uri.split('@').pop()}`);
 
 if (mode === 'plan') {
   const out = flag('out') || 'prune-plan.json';
-  const plan = await prune.buildPlan({ log });
+  // --cache <file> remembers lookups, so stopping and rerunning resumes where it left off.
+  const cacheFile = flag('cache');
+  const options = { log };
+  if (cacheFile) {
+    const cache = fs.existsSync(cacheFile)
+      ? JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
+      : { wd: {}, views: {} };
+    const real = await import('../src/services/catalog/signals.js');
+    const save = () => fs.writeFileSync(cacheFile, JSON.stringify(cache));
+    options.signals = prune.cachedSignals(real, cache, save);
+    options.onDone = save;
+    log(
+      `lookup cache: ${Object.keys(cache.wd).length} artists, ${Object.keys(cache.views).length} pages`,
+    );
+  }
+  const plan = await prune.buildPlan(options);
+  options.onDone?.();
   fs.writeFileSync(out, JSON.stringify(plan, null, 1));
   const by = {};
   for (const a of plan.remove) by[a.reason] = (by[a.reason] || 0) + 1;
