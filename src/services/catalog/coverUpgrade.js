@@ -4,9 +4,14 @@
 //   - upgradeTwinCovers: during imports and admin adds, when an Apple hit meets its MusicBrainz twin.
 // Only the cover changes; the item keeps its provider, key, picks and boost.
 import CatalogItem from '../../models/CatalogItem.js';
+import { catalog as catalogConfig } from '../../config/env.js';
 import { cleanTitle, normalizeText } from './normalize.js';
 import { isAppleCover, needsBetterCover } from './covers.js';
 import { sameItemElsewhere } from './index.js';
+import * as itunesReal from './itunes.js';
+import * as itunesMock from './itunesMock.js';
+
+const apple = () => (catalogConfig.mock ? itunesMock : itunesReal);
 
 const KINDS = ['album', 'song'];
 const candidateFilter = () => ({
@@ -29,18 +34,51 @@ export const appleCoverFor = async (item) => {
 };
 
 /**
+ * Ask Apple for the same album or song by name (one paced call). Used when the catalogue holds no
+ * Apple copy, which is the usual case: the importer skips what someone already picked from
+ * MusicBrainz. Needs the same cleaned title and main artist, so a cover is never borrowed from a
+ * look-alike. → Apple's cover URL, or null.
+ */
+export const appleCoverFromSearch = async (item) => {
+  const artist = normalizeText(item.creatorNames?.[0] || '');
+  const clean = cleanTitle(item.kind, item.title);
+  if (!artist || !clean) return null;
+  const hits = await apple().searchApple(item.kind, `${item.title} ${item.creatorNames[0]}`, 8);
+  const match = hits.find(
+    (h) =>
+      cleanTitle(h.kind, h.title) === clean &&
+      normalizeText(h.creatorNames?.[0] || '') === artist &&
+      isAppleCover(h.thumbUrl),
+  );
+  return match?.thumbUrl || null;
+};
+
+/**
  * What the one-off pass would change. → { total, slow, plan: [{ id, kind, title, artist, from, to }] }
  * `total` = MusicBrainz albums and songs with a missing or slow cover; `plan` = those Apple can fix.
+ * With `search`, an item with no Apple copy stored is looked up on Apple by name (a paced call each);
+ * `onProgress(done, total)` reports how far it has got; failed lookups are counted, not fatal.
  */
-export const planCoverUpgrades = async ({ limit = Infinity } = {}) => {
+export const planCoverUpgrades = async ({ limit = Infinity, search = false, onProgress } = {}) => {
   const plan = [];
+  let failed = 0;
+  let done = 0;
   const total = await CatalogItem.countDocuments(candidateFilter());
   const cursor = CatalogItem.find(candidateFilter())
     .select('kind title creatorNames provider thumbUrl')
     .lean()
     .cursor();
   for await (const item of cursor) {
-    const to = await appleCoverFor(item);
+    let to = await appleCoverFor(item);
+    if (!to && search) {
+      try {
+        to = await appleCoverFromSearch(item);
+      } catch {
+        failed += 1;
+      }
+    }
+    done += 1;
+    onProgress?.(done, total);
     if (to) {
       plan.push({
         id: item._id,
@@ -53,7 +91,7 @@ export const planCoverUpgrades = async ({ limit = Infinity } = {}) => {
       if (plan.length >= limit) break;
     }
   }
-  return { total, plan };
+  return { total, plan, failed };
 };
 
 /** Write a plan. Each row only applies if the cover is still what the plan saw. → rows changed. */

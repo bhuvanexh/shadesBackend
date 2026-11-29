@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import CatalogItem from '../src/models/CatalogItem.js';
 import { createFromHit, fieldsFromHit } from '../src/services/catalog/index.js';
 import * as itunesMock from '../src/services/catalog/itunesMock.js';
@@ -108,6 +108,70 @@ describe('the one-off pass', () => {
     );
     expect(await applyCoverUpgrades(plan)).toBe(0);
     expect(await cover(item._id)).toBe('https://example.com/n.jpg');
+  });
+});
+
+describe('asking Apple by name', () => {
+  const collection = (over = {}) => ({
+    wrapperType: 'collection',
+    collectionId: 1440860389,
+    collectionName: 'good kid, m.A.A.d city (Deluxe Version)',
+    collectionType: 'Album',
+    artistId: 1,
+    artistName: 'Kendrick Lamar',
+    releaseDate: '2012-10-22T07:00:00Z',
+    artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/x/100x100bb.jpg',
+    ...over,
+  });
+
+  it('finds the cover on Apple when the catalogue holds no Apple copy (the usual case)', async () => {
+    const item = await createFromHit(mb());
+    itunesMock.__setItunesFixtures({ results: [collection()] });
+    expect((await planCoverUpgrades()).plan).toEqual([]); // local only: nothing to borrow
+    const { plan, total, failed } = await planCoverUpgrades({ search: true });
+    expect(total).toBe(1);
+    expect(failed).toBe(0);
+    expect(plan).toHaveLength(1);
+    expect(plan[0]).toMatchObject({ id: item._id, from: SLOW });
+    expect(plan[0].to).toMatch(/mzstatic\.com.*300x300bb\.jpg$/);
+    await applyCoverUpgrades(plan);
+    expect(await cover(item._id)).toBe(plan[0].to);
+  });
+
+  it('never borrows a cover from a look-alike: same title and main artist only', async () => {
+    await createFromHit(mb());
+    itunesMock.__setItunesFixtures({
+      results: [
+        collection({ artistName: 'Someone Else' }),
+        collection({ collectionId: 3, collectionName: 'Good Kid' }),
+      ],
+    });
+    expect((await planCoverUpgrades({ search: true })).plan).toEqual([]);
+  });
+
+  it('counts a lookup that fails and carries on with the rest', async () => {
+    await createFromHit(mb({ providerId: 'f1' }));
+    await createFromHit(mb({ providerId: 'f2', title: 'Another Album' }));
+    itunesMock.__setItunesFixtures({ results: [collection()] });
+    const spy = vi
+      .spyOn(itunesMock, 'searchApple')
+      .mockRejectedValueOnce(new Error('limited'))
+      .mockImplementation(async () => []);
+    const out = await planCoverUpgrades({ search: true });
+    spy.mockRestore();
+    expect(out.failed).toBe(1);
+  });
+
+  it('reports progress', async () => {
+    await createFromHit(mb({ providerId: 'p1' }));
+    await createFromHit(mb({ providerId: 'p2', title: 'Second' }));
+    itunesMock.__setItunesFixtures({ results: [] });
+    const seen = [];
+    await planCoverUpgrades({ search: true, onProgress: (d, t) => seen.push([d, t]) });
+    expect(seen).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
   });
 });
 

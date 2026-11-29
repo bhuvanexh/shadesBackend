@@ -46,13 +46,18 @@ if (mode === 'restore') {
   process.exit(0);
 }
 
-const { total, plan } = await planCoverUpgrades();
+log('looking each one up on Apple (about one call every 3.5 seconds)…');
+const { total, plan, failed } = await planCoverUpgrades({
+  search: true,
+  onProgress: (done, all) => done % 10 === 0 && log(`  ${done} of ${all} checked`),
+});
 const kinds = plan.reduce((acc, p) => ({ ...acc, [p.kind]: (acc[p.kind] || 0) + 1 }), {});
 log(`${total} MusicBrainz albums and songs have a missing or slow cover`);
 log(
-  `${plan.length} of them have the same item on Apple and would get Apple's cover ${JSON.stringify(kinds)}`,
+  `${plan.length} of them are on Apple under the same name and artist, and would get its cover ${JSON.stringify(kinds)}`,
 );
 log(`${plan.filter((p) => !p.from).length} of those had no cover at all`);
+if (failed) log(`${failed} lookups failed (Apple busy); run again to retry those`);
 for (const p of plan.slice(0, 15)) log(`  ${p.kind}: ${p.title} — ${p.artist}`);
 if (plan.length > 15) log(`  … and ${plan.length - 15} more`);
 
