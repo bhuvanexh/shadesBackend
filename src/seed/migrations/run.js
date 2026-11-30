@@ -44,6 +44,9 @@ const run = async () => {
 
   await mongoose.disconnect();
   console.log('Done.');
+  // Models open a Redis connection on import (real Redis in production), which would keep the
+  // process alive forever; deploy.sh waits for this to exit.
+  process.exit(0);
 };
 
 run().catch((err) => {

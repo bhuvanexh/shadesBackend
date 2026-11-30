@@ -3,12 +3,17 @@ import connectDB from '../src/config/db.js';
 import User from '../src/models/User.js';
 import { recordAdminAction } from '../src/services/admin/audit.js';
 
-if (process.env.NODE_ENV === 'production') {
-  throw new Error('This local promotion command is disabled in production.');
+// In production it needs --confirm-production, so it can't be run there by accident (Phase 13;
+// the server's deploy/admin.sh passes it). Spec §4.1: the CLI is how the first admin is made.
+const args = process.argv.slice(2);
+const confirmed = args.includes('--confirm-production');
+const [username, ...extra] = args.filter((a) => a !== '--confirm-production');
+if (process.env.NODE_ENV === 'production' && !confirmed) {
+  console.error('In production, add --confirm-production to promote an admin.');
+  process.exit(1);
 }
-const username = process.argv[2];
-if (!username || process.argv.length !== 3) {
-  console.error('Usage: npm run admin:promote -- <username>');
+if (!username || extra.length) {
+  console.error('Usage: npm run admin:promote -- <username> [--confirm-production]');
   process.exit(1);
 }
 await connectDB();
