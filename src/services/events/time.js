@@ -5,7 +5,9 @@
 export const IST_OFFSET_MS = 330 * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
-export const WINDOWS = Object.freeze(['today', 'tomorrow', 'weekend', 'week']);
+export const WINDOWS = Object.freeze(['today', 'tomorrow', 'weekend', 'week', 'upcoming']);
+// "upcoming" is everything from today on, up to this many days ahead (the map's default, Phase 13h).
+export const UPCOMING_DAYS = 90;
 
 const toMs = (value) => (value instanceof Date ? value.getTime() : new Date(value).getTime());
 
@@ -39,6 +41,7 @@ export const isDayKey = (key) => DAY_KEY.test(key || '') && dayKey(istMidnight(k
  *   tomorrow  the next IST date
  *   weekend   Saturday–Sunday on or after today; on a Sunday, just today
  *   week      today and the next six days (Phase 11: browsing what's coming up)
+ *   upcoming  today and the next UPCOMING_DAYS - 1 days: every present and future plan
  */
 export const windowFor = (name, now = new Date()) => {
   const today = dayKey(now);
@@ -54,6 +57,7 @@ export const windowFor = (name, now = new Date()) => {
       length = 2;
     }
   } else if (name === 'week') length = 7;
+  else if (name === 'upcoming') length = UPCOMING_DAYS;
   else if (name !== 'today') throw new Error(`Unknown window ${name}`);
   const days = Array.from({ length }, (_, i) => addDays(start, i));
   return { from: istMidnight(start), to: istMidnight(addDays(start, length)), days };

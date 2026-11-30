@@ -151,6 +151,22 @@ describe('windows and recurrence over HTTP (spec §7.4, §13; fixed clocks)', ()
     expect(ids(await list({ window: 'today' }))).toEqual([String(e._id)]);
   });
 
+  it('upcoming returns every present and future plan, not what has already ended', async () => {
+    const soon = await event({ title: 'Tonight' });
+    const later = await event({
+      title: 'Next month',
+      startsAt: ist('2026-12-20T19:00:00'),
+      endsAt: ist('2026-12-20T22:00:00'),
+    });
+    await event({
+      title: 'Already over',
+      startsAt: ist('2026-11-24T10:00:00'),
+      endsAt: ist('2026-11-24T12:00:00'),
+    });
+    const got = ids(await list({ window: 'upcoming' }));
+    expect(got).toEqual([String(soon._id), String(later._id)]);
+  });
+
   it('end dates and cancelled dates are respected', async () => {
     const w = await weekly({ recurrence: { weekdays: [2, 6], until: '2026-11-24' } });
     expect(ids(await list({ window: 'today' }))).toEqual([`${w._id}_20261124`]);

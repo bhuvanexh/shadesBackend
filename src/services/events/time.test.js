@@ -48,6 +48,15 @@ describe('windows (spec §7.4)', () => {
       '2026-11-30',
     ]);
   });
+  it('upcoming: today and the next 89 days (every present and future plan)', () => {
+    const now = ist('2026-11-24T10:00:00');
+    const w = windowFor('upcoming', now);
+    expect(w.days).toHaveLength(90);
+    expect(w.days[0]).toBe('2026-11-24');
+    expect(w.days[89]).toBe('2027-02-21');
+    expect(w.from.toISOString()).toBe('2026-11-23T18:30:00.000Z');
+    expect(w.to.toISOString()).toBe('2027-02-21T18:30:00.000Z');
+  });
   it('flips at IST midnight, not UTC midnight', () => {
     expect(windowFor('today', ist('2026-11-25T00:05:00')).days).toEqual(['2026-11-25']);
     // 05:00 IST is still the previous UTC date
