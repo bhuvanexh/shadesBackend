@@ -186,6 +186,24 @@ describe('GET /people/dots', () => {
     expect(await areas(ben)).toBe(2);
   });
 
+  it('moves a dot and the area counts straight after the location changes', async () => {
+    const mitski = await item('Mitski', 'artist');
+    const shades = { music: { artists: [mitski] } };
+    const mover = await person({ username: 'mover', shades });
+    await person({ username: 'stayer', shades });
+    const counts = async () =>
+      (await request.get('/api/v1/people/areas?shade=music')).body.data.areas.map((a) => a.count);
+    expect(await counts()).toEqual([2]); // fills the areas cache
+    expect((await dots()).people).toHaveLength(2);
+
+    const res = await request
+      .put('/api/v1/users/me/location')
+      .set(bearer(mover))
+      .send({ h3Cell: NOIDA_CELL });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await counts()).sort()).toEqual([1, 1]);
+  });
+
   it('shows a new dot straight after the shade is saved (cache invalidated)', async () => {
     await dots(); // empty, cached
     const res = await request

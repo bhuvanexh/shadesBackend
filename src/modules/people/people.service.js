@@ -132,7 +132,7 @@ export const loadBase = async () => {
 /** Drop the short-lived caches after a change that adds, moves or removes a dot. */
 export const invalidatePeople = async () => {
   try {
-    await redis.del(BASE_KEY, ...PEOPLE_SHADES.map(DOTS_KEY));
+    await redis.del(BASE_KEY, ...PEOPLE_SHADES.map(DOTS_KEY), ...PEOPLE_SHADES.map(AREAS_KEY));
   } catch {
     /* non-fatal */
   }
