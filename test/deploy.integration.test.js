@@ -86,3 +86,10 @@ describe('production settings', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('headers', () => {
+  it("lets Google's sign-in popup talk back to the page", async () => {
+    const res = await request.get('/api/v1/health');
+    expect(res.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+  });
+});

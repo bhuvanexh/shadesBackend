@@ -22,6 +22,9 @@ app.use(
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // Google's sign-in popup must be able to talk back to this page; Helmet's default
+    // (same-origin) leaves it stuck on a white screen.
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   }),
 );
 app.use(cors({ origin: corsOrigin, credentials: true }));
