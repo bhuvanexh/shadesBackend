@@ -5,15 +5,20 @@ import supertest from 'supertest';
 // import time, so load a fresh app with NODE_ENV=production.
 describe('dev login in production', () => {
   let request;
-  const saved = { NODE_ENV: process.env.NODE_ENV, GOOGLE_AUTH_MOCK: process.env.GOOGLE_AUTH_MOCK };
+  const saved = {
+    NODE_ENV: process.env.NODE_ENV, GOOGLE_AUTH_MOCK: process.env.GOOGLE_AUTH_MOCK,
+    CATALOG_PROVIDER_MOCK: process.env.CATALOG_PROVIDER_MOCK,
+  };
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'production';
     process.env.GOOGLE_AUTH_MOCK = 'false';
+    // Production refuses to start with mock providers (Phase 13).
+    process.env.CATALOG_PROVIDER_MOCK = 'false';
     vi.resetModules();
     // Production wiring would connect to a real Redis; this test only checks route registration.
     const { default: RedisMock } = await import('ioredis-mock');
-    vi.doMock('../src/config/redis.js', () => ({ default: new RedisMock() }));
+    vi.doMock('../src/config/redis.js', () => ({ default: new RedisMock(), isRedisMock: true }));
     vi.doMock('rate-limit-redis', () => ({ default: class {} }));
     vi.doMock('express-rate-limit', () => ({ default: () => (_req, _res, next) => next() }));
     const { default: app } = await import('../src/app.js');
@@ -40,7 +45,7 @@ describe('dev login in production', () => {
   it('the Google mock refuses to load in production', async () => {
     process.env.GOOGLE_AUTH_MOCK = 'true';
     vi.resetModules();
-    await expect(import('../src/services/auth/google.js')).rejects.toThrow(/must not be enabled/);
+    await expect(import('../src/services/auth/google.js')).rejects.toThrow(/GOOGLE_AUTH_MOCK|must not be enabled/);
     process.env.GOOGLE_AUTH_MOCK = 'false';
   });
 });

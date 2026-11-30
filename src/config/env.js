@@ -33,6 +33,24 @@ const validateJwtSecret = (secret) => {
 
 validateJwtSecret(process.env.JWT_SECRET);
 
+// Production refuses settings that only make sense on a laptop (Phase 13): a mocked Google
+// sign-in would let anyone sign in as anyone, and a mocked catalogue would serve fixture data.
+const DEV_ONLY_IN_PRODUCTION = {
+  GOOGLE_AUTH_MOCK: 'mocked Google sign-in lets anyone sign in as anyone',
+  CATALOG_PROVIDER_MOCK: 'the mock catalogue serves fixture data instead of real search',
+};
+if ((process.env.NODE_ENV || 'development') === 'production') {
+  const wrong = Object.entries(DEV_ONLY_IN_PRODUCTION).filter(
+    ([key]) => process.env[key] === 'true',
+  );
+  if (wrong.length)
+    throw new Error(
+      `Refusing to start in production: ${wrong
+        .map(([key, why]) => `${key}=true (${why})`)
+        .join('; ')}. Set them to false in the production .env.`,
+    );
+}
+
 export const port = Number(process.env.PORT) || 5000;
 export const nodeEnv = process.env.NODE_ENV || 'development';
 export const mongoUri = process.env.MONGO_URI;
@@ -74,6 +92,18 @@ export const catalog = {
 // their data to AI models (DECISIONS, Phase 2). "Same corner" uses genres/tags/era/language.
 export const shadeEmbeddings = process.env.SHADE_EMBEDDINGS === 'true';
 export const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+
+/**
+ * Which proxies in front of the API Express trusts for the visitor's IP (X-Forwarded-For), used by
+ * every per-IP rate limit (Phase 13). In production the API sits behind Caddy on Docker's private
+ * network, so private and loopback addresses are trusted; anything else would make every visitor
+ * look like the proxy and share one rate-limit bucket. TRUST_PROXY overrides it (Express syntax).
+ */
+export const trustProxy =
+  process.env.TRUST_PROXY ??
+  ((process.env.NODE_ENV || 'development') === 'production'
+    ? 'loopback, linklocal, uniquelocal'
+    : false);
 // Email (spec §10). Development and tests log emails to the console; production sends through
 // Resend's HTTP API. A missing key never crashes the app: the email is skipped with a warning.
 export const email = {

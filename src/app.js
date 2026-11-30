@@ -8,10 +8,12 @@ import RedisStore from 'rate-limit-redis';
 import redis from './config/redis.js';
 import routes from './routes/index.js';
 import errorHandler from './middlewares/errorHandler.js';
-import { corsOrigin, nodeEnv } from './config/env.js';
+import { corsOrigin, nodeEnv, trustProxy } from './config/env.js';
 import { mountPreviews } from './modules/previews/previews.js';
 
 const app = express();
+// The real visitor IP behind Caddy (and later Cloudflare), so per-IP limits are per visitor.
+app.set('trust proxy', trustProxy);
 
 // Card images are shown cross-origin by the web app, so CORP must allow it. CSP is off: the API
 // serves JSON and PNGs, and the built SPA (when served from here) loads Mapbox workers and tiles.
@@ -23,7 +25,7 @@ app.use(
   }),
 );
 app.use(cors({ origin: corsOrigin, credentials: true }));
-app.use(morgan('dev'));
+app.use(morgan(nodeEnv === 'production' ? 'combined' : 'dev'));
 // gzip responses over 1 kB: the People dots payload is mostly repeated text (spec §17 budget).
 app.use(compression({ threshold: 1024 }));
 app.use(express.json({ limit: '1mb' }));
