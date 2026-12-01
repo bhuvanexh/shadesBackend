@@ -10,7 +10,8 @@ import { resolveMapsLink } from '../../services/geo/mapsLink.js';
 // The places library and venue search (spec §13, §14; Phase 14). Everything comes from our own
 // database: the seeded Delhi NCR places, venues admins added, and approved submissions. No
 // geocoder. A venue that isn't listed is typed in (name, address, area) or given by a Google Maps
-// link; without a link its point is the area's centre and the event is marked approximate.
+// link; without a link its point is the centre of the area they picked (optional), or none at all,
+// and the event is marked approximate until an admin sets the exact spot (Phase 15).
 
 const PAGE = 50;
 const RESULTS = 8;
@@ -233,8 +234,9 @@ export const remove = async (id) => {
  * An event's venue input → { venue, venueName, area, areaKey, address, location, approximate }.
  *   { venueId }                                   a library venue
  *   { place: { name, address, lng, lat, … } }     a point from a pin or a Google Maps link
- *   { place: { name, address, areaKey } }         typed in without a point: the area's centre,
- *                                                 marked approximate (an admin fixes the pin)
+ *   { place: { name, address, area, areaKey? } }  typed in without a point: the picked area's
+ *                                                 centre, or no point at all; marked approximate
+ *                                                 (an admin sets the exact spot before approving)
  */
 export const resolveVenueInput = async ({ venueId, place }, userId, { save = false } = {}) => {
   if (venueId) {
@@ -253,31 +255,36 @@ export const resolveVenueInput = async ({ venueId, place }, userId, { save = fal
   }
   if (!place) throw new ApiError(400, 'Choose a venue');
   checkName(place.name);
+  // The name, full address and area are always typed in; our area list and a map spot are extras.
+  if (!place.address?.trim())
+    throw new ApiError(400, 'Add the venue’s full address', [], 'ADDRESS_REQUIRED');
+  const typedArea = (place.area || '').trim();
+  if (!typedArea) throw new ApiError(400, 'Add the area the venue is in', [], 'AREA_REQUIRED');
+  checkName(typedArea);
   if (place.lng == null || place.lat == null) {
-    if (!place.areaKey)
-      throw new ApiError(400, 'Choose the area the venue is in', [], 'AREA_REQUIRED');
-    if (!place.address?.trim())
-      throw new ApiError(400, 'Add the venue’s full address', [], 'ADDRESS_REQUIRED');
-    const area = await areaByKey(place.areaKey);
-    if (!area) throw new ApiError(400, 'Choose an area from the list', [], 'BAD_AREA');
+    const picked = place.areaKey ? await areaByKey(place.areaKey) : null;
+    if (place.areaKey && !picked)
+      throw new ApiError(400, 'Choose an area from the list', [], 'BAD_AREA');
     return {
       venue: null,
       venueName: place.name,
-      area: area.label,
-      areaKey: area.key,
+      area: typedArea.slice(0, 120),
+      areaKey: picked?.key || null,
       address: place.address.trim().slice(0, 300),
-      location: { type: 'Point', coordinates: [area.lng, area.lat] },
+      // The picked area's centre keeps it near the right place for the admin; otherwise no point.
+      location: picked ? { type: 'Point', coordinates: [picked.lng, picked.lat] } : undefined,
       approximate: true,
     };
   }
   assertInNcr(place.lng, place.lat);
   const where = await areaFor(place);
+  where.area = typedArea.slice(0, 120);
   if (save) {
     const saved = await create({ ...place, ...where }, userId);
     return {
       venue: saved._id,
       venueName: saved.name,
-      area: saved.area,
+      area: where.area,
       areaKey: saved.areaKey,
       address: (place.address || saved.address || '').slice(0, 300),
       location: { type: 'Point', coordinates: [saved.lng, saved.lat] },

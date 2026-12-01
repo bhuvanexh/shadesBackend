@@ -43,9 +43,21 @@ const person = (over = {}) => {
 const guest = () => person({ role: 'guest', googleSub: undefined, email: undefined });
 const admin = () => person({ role: 'admin' });
 
-const PIANO_MAN = { name: 'Piano Man Jazz Club', area: 'Safdarjung', lng: 77.1956, lat: 28.5639 };
+const PIANO_MAN = {
+  name: 'Piano Man Jazz Club',
+  address: 'B-6/2, Safdarjung Enclave Market, New Delhi',
+  area: 'Safdarjung',
+  lng: 77.1956,
+  lat: 28.5639,
+};
 const HKV = [77.1947, 28.5535];
-const MUMBAI = { name: 'Somewhere', area: 'Bandra', lng: 72.8777, lat: 19.076 };
+const MUMBAI = {
+  name: 'Somewhere',
+  address: '1 Linking Rd, Bandra',
+  area: 'Bandra',
+  lng: 72.8777,
+  lat: 19.076,
+};
 
 let types;
 const makeTypes = async () => {
@@ -91,7 +103,14 @@ const submission = (over = {}) => ({
   type: String(types.music._id),
   startsAt: ist('2026-11-28T20:00:00').toISOString(),
   endsAt: ist('2026-11-28T23:00:00').toISOString(),
-  place: { name: 'Depot48', area: 'Hauz Khas', lng: HKV[0], lat: HKV[1], source: 'search' },
+  place: {
+    name: 'Depot48',
+    address: 'Hauz Khas Village, New Delhi',
+    area: 'Hauz Khas',
+    lng: HKV[0],
+    lat: HKV[1],
+    source: 'search',
+  },
   price: { kind: 'paid', amountInr: 499 },
   sourceUrl: 'https://instagram.com/p/abc',
   note: 'Found this on their page',

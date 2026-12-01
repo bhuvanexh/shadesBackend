@@ -160,7 +160,7 @@ export const toPublicOccurrence = (occ, { going, viewer, now = new Date() } = {}
     area: event.area,
     address: event.address || '',
     approximate: Boolean(event.approximate),
-    location: event.location,
+    location: event.location || null,
     price: event.price,
     sourceUrl: event.sourceUrl,
     recurrence: recurring
