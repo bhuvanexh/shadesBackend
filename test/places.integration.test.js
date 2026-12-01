@@ -234,7 +234,8 @@ describe('venues from our places list (spec §13, Phase 14)', () => {
     await Venue.updateOne({ datasetId: 'delhi--music--piano-man' }, { hidden: true });
     expect((await search('piano')).venues).toEqual([]);
     const guest = await person({ role: 'guest', googleSub: undefined, email: undefined });
-    expect((await request.get('/api/v1/venues/search?q=priya').set(as(guest))).status).toBe(403);
+    expect((await request.get('/api/v1/venues/search?q=priya').set(as(guest))).status).toBe(200);
+    expect((await request.get('/api/v1/venues/search?q=priya')).status).toBe(401);
   });
 
   it('a dropped pin is named by our nearest area', async () => {
@@ -370,6 +371,74 @@ describe('event venues: listed, linked or typed in (Phase 14)', () => {
     const e = await Event.findById(id).lean();
     expect(e).toMatchObject({ status: 'published', approximate: false });
     expect(e.location.coordinates).toEqual([77.3219, 28.5707]);
+  });
+
+  it('for an admin the spot comes first: the address is only needed when there is none', async () => {
+    const adm = await person({ role: 'admin' });
+    const create = (place, status = 'published') =>
+      request
+        .post('/api/v1/events/admin/events')
+        .set(as(adm))
+        .send({ ...base(), sourceUrl: '', place, status });
+    // A spot alone is enough: no address, no typed area (named by our nearest area).
+    const spot = await create({ name: 'Pop-up', lng: 77.2005, lat: 28.5497, source: 'link' });
+    expect(spot.status).toBe(201);
+    expect(await Event.findById(spot.body.data._id)).toMatchObject({
+      area: 'Hauz Khas',
+      address: '',
+      approximate: false,
+    });
+    // No spot and no address: asked for the address.
+    const bare = await create({ name: 'Pop-up' }, 'draft');
+    expect(bare.status).toBe(400);
+    expect(bare.body.code).toBe('ADDRESS_REQUIRED');
+    // The address as the fallback: fine as a draft, but it can't be published without a spot.
+    const place = { name: 'Pop-up', address: '3 Some Lane, Sector 18, Noida' };
+    const draft = await create(place, 'draft');
+    expect(draft.status).toBe(201);
+    expect((await Event.findById(draft.body.data._id).lean()).location).toBeUndefined();
+    const pub = await create(place, 'published');
+    expect(pub.status).toBe(409);
+    expect(pub.body.code).toBe('LOCATION_REQUIRED');
+    // Submitters still need the address and the area.
+    const u = await person();
+    expect(
+      (await submit(u, { ...base(), place: { name: 'Pop-up', lng: 77.2, lat: 28.55 } })).status,
+    ).toBe(400);
+  });
+
+  it('for an admin the spot comes first: the address is only needed when there is none', async () => {
+    const adm = await person({ role: 'admin' });
+    const create = (place, status = 'published') =>
+      request
+        .post('/api/v1/events/admin/events')
+        .set(as(adm))
+        .send({ ...base(), sourceUrl: '', place, status });
+    // A spot alone is enough: no address, no typed area (named by our nearest area).
+    const spot = await create({ name: 'Pop-up', lng: 77.2005, lat: 28.5497, source: 'link' });
+    expect(spot.status).toBe(201);
+    expect(await Event.findById(spot.body.data._id)).toMatchObject({
+      area: 'Hauz Khas',
+      address: '',
+      approximate: false,
+    });
+    // No spot and no address: asked for the address.
+    const bare = await create({ name: 'Pop-up' }, 'draft');
+    expect(bare.status).toBe(400);
+    expect(bare.body.code).toBe('ADDRESS_REQUIRED');
+    // The address as the fallback: fine as a draft, but it can't be published without a spot.
+    const place = { name: 'Pop-up', address: '3 Some Lane, Sector 18, Noida' };
+    const draft = await create(place, 'draft');
+    expect(draft.status).toBe(201);
+    expect((await Event.findById(draft.body.data._id).lean()).location).toBeUndefined();
+    const pub = await create(place, 'published');
+    expect(pub.status).toBe(409);
+    expect(pub.body.code).toBe('LOCATION_REQUIRED');
+    // Submitters still need the address and the area.
+    const u = await person();
+    expect(
+      (await submit(u, { ...base(), place: { name: 'Pop-up', lng: 77.2, lat: 28.55 } })).status,
+    ).toBe(400);
   });
 
   it('a point from a pin or link is exact and named by our area; the public event carries the address', async () => {

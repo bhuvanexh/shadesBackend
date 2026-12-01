@@ -238,7 +238,13 @@ export const remove = async (id) => {
  *                                                 centre, or no point at all; marked approximate
  *                                                 (an admin sets the exact spot before approving)
  */
-export const resolveVenueInput = async ({ venueId, place }, userId, { save = false } = {}) => {
+// `strict` (public submissions): name, full address and area are all required. An admin (not strict)
+// picks a listed place or sets the spot first; the address is only needed when there is no spot.
+export const resolveVenueInput = async (
+  { venueId, place },
+  userId,
+  { save = false, strict = true } = {},
+) => {
   if (venueId) {
     if (!mongoose.isValidObjectId(venueId)) throw new ApiError(400, 'Choose a venue');
     const venue = await Venue.findById(venueId).lean();
@@ -255,20 +261,23 @@ export const resolveVenueInput = async ({ venueId, place }, userId, { save = fal
   }
   if (!place) throw new ApiError(400, 'Choose a venue');
   checkName(place.name);
-  // The name, full address and area are always typed in; our area list and a map spot are extras.
-  if (!place.address?.trim())
+  // Submissions: the name, full address and area are always typed in; our area list and a map spot
+  // are extras. Admins: a spot (or a listed place) is enough; with no spot, the address is needed.
+  const hasSpot = place.lng != null && place.lat != null;
+  if (!place.address?.trim() && (strict || !hasSpot))
     throw new ApiError(400, 'Add the venue’s full address', [], 'ADDRESS_REQUIRED');
   const typedArea = (place.area || '').trim();
-  if (!typedArea) throw new ApiError(400, 'Add the area the venue is in', [], 'AREA_REQUIRED');
+  if (!typedArea && strict)
+    throw new ApiError(400, 'Add the area the venue is in', [], 'AREA_REQUIRED');
   checkName(typedArea);
-  if (place.lng == null || place.lat == null) {
+  if (!hasSpot) {
     const picked = place.areaKey ? await areaByKey(place.areaKey) : null;
     if (place.areaKey && !picked)
       throw new ApiError(400, 'Choose an area from the list', [], 'BAD_AREA');
     return {
       venue: null,
       venueName: place.name,
-      area: typedArea.slice(0, 120),
+      area: (typedArea || picked?.label || 'Delhi NCR').slice(0, 120),
       areaKey: picked?.key || null,
       address: place.address.trim().slice(0, 300),
       // The picked area's centre keeps it near the right place for the admin; otherwise no point.
@@ -278,7 +287,7 @@ export const resolveVenueInput = async ({ venueId, place }, userId, { save = fal
   }
   assertInNcr(place.lng, place.lat);
   const where = await areaFor(place);
-  where.area = typedArea.slice(0, 120);
+  if (typedArea) where.area = typedArea.slice(0, 120);
   if (save) {
     const saved = await create({ ...place, ...where }, userId);
     return {

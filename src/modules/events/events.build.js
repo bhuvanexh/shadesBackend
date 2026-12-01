@@ -94,6 +94,7 @@ export const buildEventFields = async (
       out,
       await resolveVenueInput(body, userId, {
         save: !submission && saveVenue && Boolean(body.place),
+        strict: submission,
       }),
     );
   return out;
