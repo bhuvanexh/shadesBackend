@@ -25,7 +25,7 @@ const UPCOMING_MAX = 100; // plans listed on one group page
 
 const LINK_ERRORS = {
   instagram: 'That Instagram handle or link doesn’t look right',
-  whatsapp: 'Use a WhatsApp group invite (chat.whatsapp.com/…) or channel link',
+  whatsapp: 'Use a full link starting with https://',
   website: 'Use a full https:// website link',
 };
 const NORMALISE = {

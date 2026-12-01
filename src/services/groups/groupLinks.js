@@ -16,17 +16,21 @@ export const normalizeInstagram = (raw) => {
   return IG_HANDLE.test(handle) && !/^\.|\.$|\.\./.test(handle) ? handle.toLowerCase() : null;
 };
 
-/** A WhatsApp group invite or channel link, https only. '' stays ''. Otherwise null. */
+/**
+ * The group's chat link. Any http(s) link is fine (WhatsApp, Telegram, Discord…); other schemes
+ * such as javascript: are refused because the link is rendered as an href. '' stays ''. Otherwise null.
+ */
 export const normalizeWhatsapp = (raw) => {
   const value = String(raw ?? '').trim();
   if (!value) return '';
-  const invite = value.match(/^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9]{10,40})\/?$/);
-  if (invite) return `https://chat.whatsapp.com/${invite[1]}`;
-  const channel = value.match(
-    /^https:\/\/(?:www\.)?whatsapp\.com\/channel\/([A-Za-z0-9]{10,40})\/?$/,
-  );
-  if (channel) return `https://whatsapp.com/channel/${channel[1]}`;
-  return null;
+  try {
+    const u = new URL(value);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.')
+      ? u.toString()
+      : null;
+  } catch {
+    return null;
+  }
 };
 
 /** An https website. '' stays ''. Otherwise null. */
