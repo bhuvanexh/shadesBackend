@@ -234,7 +234,8 @@ describe('venues from our places list (spec §13, Phase 14)', () => {
     await Venue.updateOne({ datasetId: 'delhi--music--piano-man' }, { hidden: true });
     expect((await search('piano')).venues).toEqual([]);
     const guest = await person({ role: 'guest', googleSub: undefined, email: undefined });
-    expect((await request.get('/api/v1/venues/search?q=priya').set(as(guest))).status).toBe(403);
+    expect((await request.get('/api/v1/venues/search?q=priya').set(as(guest))).status).toBe(200);
+    expect((await request.get('/api/v1/venues/search?q=priya')).status).toBe(401);
   });
 
   it('a dropped pin is named by our nearest area', async () => {
@@ -435,7 +436,9 @@ describe('event venues: listed, linked or typed in (Phase 14)', () => {
     expect(pub.body.code).toBe('LOCATION_REQUIRED');
     // Submitters still need the address and the area.
     const u = await person();
-    expect((await submit(u, { ...base(), place: { name: 'Pop-up', lng: 77.2, lat: 28.55 } })).status).toBe(400);
+    expect(
+      (await submit(u, { ...base(), place: { name: 'Pop-up', lng: 77.2, lat: 28.55 } })).status,
+    ).toBe(400);
   });
 
   it('a point from a pin or link is exact and named by our area; the public event carries the address', async () => {

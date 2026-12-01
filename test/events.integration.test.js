@@ -301,10 +301,17 @@ describe("I'm in, who's going, Save (spec §7.4, §18 rule 3)", () => {
 });
 
 describe('submissions (spec §13)', () => {
-  it('needs the flag and a Google account', async () => {
+  it('needs the flag and a signed-in account (a guest can submit, and hears back in the app)', async () => {
     const g = await guest();
     const u = await person();
-    expect((await submit(g, submission())).body.code).toBe('GOOGLE_REQUIRED');
+    const sent = await submit(g, submission());
+    expect(sent.status).toBe(201);
+    const adm = await admin();
+    const ok = await request
+      .post(`/api/v1/events/admin/events/${sent.body.data._id}/approve`)
+      .set(as(adm));
+    expect(ok.status).toBe(200);
+    expect(await Notification.findOne({ userId: g._id, type: 'submission_approved' })).toBeTruthy();
     expect((await submit(null, submission())).status).toBe(401);
     flags.eventSubmissions = false;
     expect((await submit(u, submission())).status).toBe(404);
@@ -592,12 +599,13 @@ describe('admin events (spec §14)', () => {
 });
 
 describe('venues (spec §13, §14)', () => {
-  it('the library is admin-only; search needs a Google account (places list: test/places)', async () => {
+  it('the library is admin-only; search needs an account (a guest’s too) (places list: test/places)', async () => {
     const adm = await admin();
     const u = await person();
     const g = await guest();
     await request.post('/api/v1/venues').set(as(adm)).send(PIANO_MAN);
-    expect((await request.get('/api/v1/venues/search?q=piano').set(as(g))).status).toBe(403);
+    expect((await request.get('/api/v1/venues/search?q=piano').set(as(g))).status).toBe(200);
+    expect((await request.get('/api/v1/venues').set(as(g))).status).toBe(403);
     const r = await request.get('/api/v1/venues/search?q=piano').set(as(u));
     expect(r.body.data.venues.map((v) => v.name)).toEqual([PIANO_MAN.name]);
     expect((await request.get('/api/v1/venues').set(as(u))).status).toBe(403);

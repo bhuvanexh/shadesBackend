@@ -2,7 +2,6 @@ import { Router } from 'express';
 import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
 import requireAdmin from '../../middlewares/admin.js';
 import requireFeature from '../../middlewares/feature.js';
-import requireGoogleUser from '../../middlewares/google.js';
 import validate from '../../middlewares/validate.js';
 import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
@@ -141,8 +140,8 @@ router.post(
   ok((req) => admin.reject(req.params.id, req.body, req.user._id)),
 );
 
-// Submissions (Google users, behind the flag)
-const submitter = [requireFeature('eventSubmissions'), authenticate, requireGoogleUser];
+// Submissions (any signed-in account, guests included; behind the flag; every one is reviewed)
+const submitter = [requireFeature('eventSubmissions'), authenticate];
 router.post(
   '/submissions',
   submitter,

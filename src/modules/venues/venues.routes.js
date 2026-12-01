@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import authenticate from '../../middlewares/auth.js';
 import requireAdmin from '../../middlewares/admin.js';
-import requireGoogleUser from '../../middlewares/google.js';
 import rateLimit from '../../middlewares/rateLimit.js';
 import validate from '../../middlewares/validate.js';
 import asyncWrapper from '../../utils/asyncWrapper.js';
@@ -16,8 +15,8 @@ import {
 } from '../../validation/venueSchema.js';
 import * as service from './venues.service.js';
 
-// Venue search (our places list), pin and Google Maps link lookups for submitters and admins
-// (Google users only), and the admin places library.
+// Venue search (our places list), pin and Google Maps link lookups for submitters (any signed-in
+// account, guests included) and admins, and the admin places library (admins only).
 const router = Router();
 const send = (fn) =>
   asyncWrapper(async (req, res) => res.json(new ApiResponse(200, await fn(req))));
@@ -28,7 +27,7 @@ const searchLimit = rateLimit({
   windowSec: 60,
 });
 
-router.use(authenticate, requireGoogleUser);
+router.use(authenticate);
 router.get(
   '/search',
   searchLimit,

@@ -9,7 +9,8 @@ import { buildEventFields } from './events.build.js';
 import { TYPE_FIELDS } from './events.query.js';
 import { suggestGroup } from '../groups/groups.service.js';
 
-// Public event submissions (spec §13): Google users, ≤ 5 per IST day, become drafts for review.
+// Public event submissions (spec §13): any signed-in account (guests too, Phase 15), ≤ 5 per IST day,
+// become drafts for review. A guest has no email, so they hear back in the app only.
 
 export const DAILY_SUBMISSIONS = 5;
 
