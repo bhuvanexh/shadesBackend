@@ -29,10 +29,14 @@ describe('normalizeWhatsapp', () => {
     );
     expect(normalizeWhatsapp('')).toBe('');
   });
-  it('rejects other links, phone links and http', () => {
-    expect(normalizeWhatsapp('http://chat.whatsapp.com/AbCdEf1234567890')).toBeNull();
-    expect(normalizeWhatsapp('https://wa.me/919999999999')).toBeNull();
-    expect(normalizeWhatsapp('https://chat.whatsapp.com.evil.example/AbCdEf1234567890')).toBeNull();
+  it('accepts any http(s) link', () => {
+    expect(normalizeWhatsapp('https://wa.me/919999999999')).toBe('https://wa.me/919999999999');
+    expect(normalizeWhatsapp('https://t.me/delhiruns')).toBe('https://t.me/delhiruns');
+    expect(normalizeWhatsapp('http://example.com/join')).toBe('http://example.com/join');
+  });
+  it('rejects non-web schemes and junk', () => {
+    expect(normalizeWhatsapp('javascript:alert(1)')).toBeNull();
+    expect(normalizeWhatsapp('not a link')).toBeNull();
   });
 });
 
