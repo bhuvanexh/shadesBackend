@@ -249,12 +249,15 @@ export const resolveVenueInput = async (
     if (!mongoose.isValidObjectId(venueId)) throw new ApiError(400, 'Choose a venue');
     const venue = await Venue.findById(venueId).lean();
     if (!venue) throw new ApiError(400, 'That venue no longer exists');
+    const address = (place?.address?.trim() || venue.address || '').slice(0, 300);
+    if (strict && !address)
+      throw new ApiError(400, 'Add the venue’s full address', [], 'ADDRESS_REQUIRED');
     return {
       venue: venue._id,
       venueName: venue.name,
       area: venue.area,
       areaKey: venue.areaKey || null,
-      address: (place?.address ?? venue.address ?? '').slice(0, 300),
+      address,
       location: venue.location,
       approximate: false,
     };

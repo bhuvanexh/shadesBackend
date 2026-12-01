@@ -68,15 +68,13 @@ export const adminEventCreateSchema = Joi.object({
   recurrence,
   saveVenue: Joi.boolean().default(true),
   status: Joi.string().valid('draft', 'published').default('published'),
-}).xor('venueId', 'place');
+}).or('venueId', 'place'); // a listed venue may come with the typed address
 
 export const adminEventUpdateSchema = Joi.object({
   ...fields,
   recurrence,
   saveVenue: Joi.boolean(),
-})
-  .oxor('venueId', 'place')
-  .min(1);
+}).min(1);
 
 export const approveSchema = Joi.object({
   edits: adminEventUpdateSchema.optional(),
@@ -111,7 +109,7 @@ export const submissionSchema = Joi.object({
   // Pick an organising group, or suggest a new one (reviewed with the event).
   newGroup: suggestedGroupSchema,
 })
-  .xor('venueId', 'place')
+  .or('venueId', 'place') // a listed venue may come with the typed address
   .oxor('group', 'newGroup');
 
 export const eventTypeCreateSchema = Joi.object({

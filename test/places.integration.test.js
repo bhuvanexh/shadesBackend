@@ -305,6 +305,24 @@ describe('event venues: listed, linked or typed in (Phase 14)', () => {
     });
   });
 
+  it('a listed venue with no address on file still needs one typed by a submitter', async () => {
+    const u = await person();
+    const v = await Venue.findOne({ datasetId: 'delhi--music--depot48' });
+    await Venue.updateOne({ _id: v._id }, { address: '' });
+    const bare = await submit(u, { ...base(), venueId: String(v._id) });
+    expect(bare.status).toBe(400);
+    expect(bare.body.code).toBe('ADDRESS_REQUIRED');
+    const typed = await submit(u, {
+      ...base(),
+      venueId: String(v._id),
+      place: { name: 'Depot48', address: 'Mira Corporate Suites, Saket', area: 'Saket' },
+    });
+    expect(typed.status).toBe(201);
+    expect((await Event.findById(typed.body.data._id)).address).toBe(
+      'Mira Corporate Suites, Saket',
+    );
+  });
+
   it('a typed-in venue needs a name, a full address and an area; our area list and a map spot are optional', async () => {
     const u = await person();
     const place = {
