@@ -25,8 +25,10 @@ export const eventListSchema = Joi.object({
 const place = Joi.object({
   ...placeFields,
   name: placeFields.name.required(),
-  address: Joi.string().trim().min(3).max(300).required(),
-  area: placeFields.area.required(),
+  // Submissions must give an address and an area; for an admin they are the fallback when no spot
+  // is set. The service enforces which (resolveVenueInput), so the schema only bounds them.
+  address: Joi.string().trim().max(300).allow(''),
+  area: placeFields.area.allow(''),
 }).and('lng', 'lat');
 
 const fields = {
