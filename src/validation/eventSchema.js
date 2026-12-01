@@ -19,13 +19,15 @@ export const eventListSchema = Joi.object({
   shade: Joi.string().valid(...EVENT_SHADES),
 }).oxor('window', 'from');
 
-// A point (pin or Google Maps link) or one of our areas (typed-in venue, placed approximately).
+// A venue typed in (Phase 15): name, full address and area are always required. A point (pin or
+// Google Maps link) and one of our areas (areaKey) are optional extras; an event without a point is
+// placed on the map by an admin before it is approved.
 const place = Joi.object({
   ...placeFields,
   name: placeFields.name.required(),
-})
-  .and('lng', 'lat')
-  .or('lng', 'areaKey');
+  address: Joi.string().trim().min(3).max(300).required(),
+  area: placeFields.area.required(),
+}).and('lng', 'lat');
 
 const fields = {
   title: Joi.string().trim().min(3).max(120),

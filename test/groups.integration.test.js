@@ -213,6 +213,7 @@ describe('suggesting a group with a submission', () => {
     endsAt: ist('2026-11-28T20:00:00').toISOString(),
     place: {
       name: 'Café Turtle',
+      address: '2 Khan Market, New Delhi',
       area: 'Khan Market',
       lng: 77.2273,
       lat: 28.6003,

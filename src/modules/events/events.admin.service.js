@@ -121,6 +121,7 @@ export const getEvent = async (id, now = new Date()) => {
 export const createEvent = async (body, adminId) => {
   const { status, saveVenue, ...rest } = body;
   const fields = await buildEventFields(rest, { userId: adminId, saveVenue });
+  if (status === EVENT_STATUS.PUBLISHED) assertPlaced(fields);
   const event = await Event.create({
     ...fields,
     status,
@@ -135,12 +136,28 @@ export const updateEvent = async (id, body, adminId) => {
   const { saveVenue, ...rest } = body;
   const fields = await buildEventFields(rest, { existing: event, userId: adminId, saveVenue });
   event.set(fields);
+  if (event.status === EVENT_STATUS.PUBLISHED) assertPlaced(event, { exact: false });
   await event.save();
   return populated(event._id);
 };
 
+// Publishing puts an event on the map, so it needs an exact spot (Phase 15): not missing, not just
+// the centre of an area its submitter picked. A published event that already is placed can be
+// edited freely.
+const assertPlaced = (event, { exact = true } = {}) => {
+  const placed = event.location?.coordinates?.length === 2;
+  if (!placed || (exact && event.approximate))
+    throw new ApiError(
+      409,
+      'Set the exact map spot (search our places, paste a Google Maps link or drop a pin) first',
+      [],
+      'LOCATION_REQUIRED',
+    );
+};
+
 export const publishEvent = async (id) => {
   const event = await loadEvent(id);
+  assertPlaced(event);
   event.status = EVENT_STATUS.PUBLISHED;
   await event.save();
   return populated(event._id);
@@ -180,7 +197,8 @@ export const restoreDate = async (id, date) => {
  */
 export const duplicatesFor = async (event, now = new Date()) => {
   const shade = event.type?.shade;
-  if (!shade) return [];
+  // Duplicates are judged by distance: an event nobody has placed yet can't be compared.
+  if (!shade || !event.location?.coordinates) return [];
   const own = isRecurring(event)
     ? expand(event, now, now.getTime() + 28 * DAY_MS)
     : [{ date: dayKey(event.startsAt), startsAt: new Date(event.startsAt) }];
@@ -192,7 +210,7 @@ export const duplicatesFor = async (event, now = new Date()) => {
         occ.startsAt.getTime() + DUP_WINDOW_MS + 1,
         { statuses: [EVENT_STATUS.PUBLISHED, EVENT_STATUS.DRAFT] },
       )
-    ).filter((o) => String(o.event._id) !== String(event._id));
+    ).filter((o) => String(o.event._id) !== String(event._id) && o.event.location?.coordinates);
     const candidate = {
       shade,
       title: event.title,
@@ -269,6 +287,7 @@ export const approve = async (id, { edits, saveVenue = false } = {}, adminId) =>
     const { saveVenue: _ignored, ...rest } = edits;
     event.set(await buildEventFields(rest, { existing: event, userId: adminId, saveVenue }));
   }
+  assertPlaced(event);
   event.status = EVENT_STATUS.PUBLISHED;
   event.review = { by: adminId, at: new Date(), reason: '' };
   await event.save();

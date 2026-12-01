@@ -177,7 +177,7 @@ describe('seeding areas and places', () => {
   it('GET /areas is public and compact', async () => {
     const r = await request.get('/api/v1/areas');
     expect(r.status).toBe(200);
-    expect(r.headers['cache-control']).toContain('max-age=3600');
+    expect(r.headers['cache-control']).toBe('no-cache'); // browsers revalidate (a long max-age once pinned an empty list)
     expect(r.body.data.areas).toContainEqual([
       'delhi--saket',
       'Saket',
@@ -304,33 +304,72 @@ describe('event venues: listed, linked or typed in (Phase 14)', () => {
     });
   });
 
-  it('a typed-in venue needs a name, a full address and one of our areas; it sits at the area, approximately', async () => {
+  it('a typed-in venue needs a name, a full address and an area; our area list and a map spot are optional', async () => {
     const u = await person();
     const place = {
       name: 'Rooftop at Lado Sarai',
       address: '12 Lado Sarai Main Rd, New Delhi',
-      areaKey: 'delhi--saket',
+      area: 'Lado Sarai, New Delhi',
       source: 'manual',
     };
-    const r = await submit(u, { ...base(), place });
-    expect(r.status).toBe(201);
-    const e = await Event.findById(r.body.data._id);
+    // Nothing but the three typed fields: accepted, with no point on the map yet.
+    const bare = await submit(u, { ...base(), place });
+    expect(bare.status).toBe(201);
+    const e = await Event.findById(bare.body.data._id).lean();
     expect(e).toMatchObject({
       venueName: place.name,
       address: place.address,
-      area: 'Saket',
+      area: 'Lado Sarai, New Delhi',
+      areaKey: null,
+      approximate: true,
+      status: 'draft',
+    });
+    expect(e.location).toBeUndefined();
+
+    // One of our areas picked as well: it sits at that area's centre, still approximate.
+    const picked = await submit(u, { ...base(), place: { ...place, areaKey: 'delhi--saket' } });
+    expect(picked.status).toBe(201);
+    const p = await Event.findById(picked.body.data._id).lean();
+    expect(p).toMatchObject({
+      area: 'Lado Sarai, New Delhi',
+      areaKey: 'delhi--saket',
       approximate: true,
     });
-    expect(e.location.coordinates).toEqual([77.2066, 28.5245]);
-    expect((await submit(u, { ...base(), place: { ...place, address: '' } })).body.code).toBe(
-      'ADDRESS_REQUIRED',
-    );
+    expect(p.location.coordinates).toEqual([77.2066, 28.5245]);
+
+    // The address and the area are mandatory.
+    expect((await submit(u, { ...base(), place: { ...place, address: '' } })).status).toBe(400);
+    expect((await submit(u, { ...base(), place: { ...place, area: undefined } })).status).toBe(400);
     expect(
       (await submit(u, { ...base(), place: { ...place, areaKey: 'delhi--nowhere' } })).body.code,
     ).toBe('BAD_AREA');
-    expect(
-      (await submit(u, { ...base(), place: { name: 'X place', address: 'somewhere' } })).status,
-    ).toBe(400);
+  });
+
+  it('an event with no exact map spot can’t be approved until an admin sets one', async () => {
+    const u = await person();
+    const adm = await person({ role: 'admin' });
+    const place = {
+      name: 'Basement Bar',
+      address: '4 Some Lane, Sector 18',
+      area: 'Sector 18, Noida',
+    };
+    const { body } = await submit(u, { ...base(), place });
+    const id = body.data._id;
+    const approve = (edits) =>
+      request
+        .post(`/api/v1/events/admin/events/${id}/approve`)
+        .set(as(adm))
+        .send(edits ? { edits } : {});
+    // No point at all, and only an area centre: both refused, the draft stays a draft.
+    const none = await approve();
+    expect(none.status).toBe(409);
+    expect(none.body.code).toBe('LOCATION_REQUIRED');
+    // The admin sets the spot (a pin or Google Maps link) in the same call: approved, on the map.
+    const ok = await approve({ place: { ...place, lng: 77.3219, lat: 28.5707, source: 'link' } });
+    expect(ok.status).toBe(200);
+    const e = await Event.findById(id).lean();
+    expect(e).toMatchObject({ status: 'published', approximate: false });
+    expect(e.location.coordinates).toEqual([77.3219, 28.5707]);
   });
 
   it('a point from a pin or link is exact and named by our area; the public event carries the address', async () => {
@@ -338,6 +377,7 @@ describe('event venues: listed, linked or typed in (Phase 14)', () => {
     const place = {
       name: 'New Studio',
       address: 'B-12, Hauz Khas',
+      area: 'Hauz Khas',
       lng: 77.2005,
       lat: 28.5497,
       source: 'link',

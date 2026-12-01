@@ -38,6 +38,14 @@ const reviewSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const pointSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ['Point'], default: 'Point' },
+    coordinates: { type: [Number], required: true },
+  },
+  { _id: false },
+);
+
 const eventSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 120 },
@@ -60,12 +68,11 @@ const eventSchema = new mongoose.Schema(
     area: { type: String, required: true, trim: true, maxlength: 120 },
     areaKey: { type: String, default: null }, // our areas list (Phase 14)
     address: { type: String, default: '', trim: true, maxlength: 300 },
-    location: {
-      type: { type: String, enum: ['Point'], default: 'Point' },
-      coordinates: { type: [Number], required: true },
-    },
-    // The point is the area's centre, not the venue (Phase 14: a venue typed in by a submitter
-    // without a map link). Directions then use the name and address; admins fix the pin.
+    // Absent while nobody has placed it: a submission that gave neither a map link, a pin nor one of
+    // our areas. A draft only; publishing needs a point (Phase 15; events.admin.service).
+    location: { type: pointSchema, default: undefined },
+    // The point is the area's centre, or missing, not the venue (a venue typed in by a submitter
+    // without a map link). Directions then use the name and address; admins set the exact spot.
     approximate: { type: Boolean, default: false },
     price: {
       kind: { type: String, enum: ['free', 'paid', 'unknown'], default: 'unknown' },
