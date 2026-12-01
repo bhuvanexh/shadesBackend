@@ -172,6 +172,7 @@ const eventRes = await request
     // Admins place events from venue search or a pin (no typed coordinates in the UI).
     place: {
       name: 'Test Cafe',
+      address: '1 Test Lane, Connaught Place, New Delhi',
       area: 'Connaught Place',
       lng: 77.2167,
       lat: 28.6315,
@@ -254,7 +255,14 @@ const sub = {
   type: typeRes.body.data._id,
   startsAt: new Date(Date.now() + 86_400_000).toISOString(),
   endsAt: new Date(Date.now() + 90_000_000).toISOString(),
-  place: { name: 'Test Cafe', area: 'Connaught Place', lng: 77.2167, lat: 28.6315, source: 'pin' },
+  place: {
+    name: 'Test Cafe',
+    address: '1 Test Lane, Connaught Place, New Delhi',
+    area: 'Connaught Place',
+    lng: 77.2167,
+    lat: 28.6315,
+    source: 'pin',
+  },
   price: { kind: 'free' },
   sourceUrl: 'https://example.com/gig',
 };
