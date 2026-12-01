@@ -118,14 +118,14 @@ export const getEvent = async (id, now = new Date()) => {
   return { ...event, dates };
 };
 
-export const createEvent = async (body, adminId) => {
+export const createEvent = async (body, adminId, { origin = EVENT_ORIGIN.ADMIN } = {}) => {
   const { status, saveVenue, ...rest } = body;
   const fields = await buildEventFields(rest, { userId: adminId, saveVenue });
   if (status === EVENT_STATUS.PUBLISHED) assertPlaced(fields);
   const event = await Event.create({
     ...fields,
     status,
-    origin: EVENT_ORIGIN.ADMIN,
+    origin,
     createdBy: adminId,
   });
   return populated(event._id);
