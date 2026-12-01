@@ -573,32 +573,14 @@ describe('admin events (spec §14)', () => {
 });
 
 describe('venues (spec §13, §14)', () => {
-  it('search: saved venues first, then places (mock geocoder), with attribution', async () => {
+  it('the library is admin-only; search needs a Google account (places list: test/places)', async () => {
     const adm = await admin();
     const u = await person();
     const g = await guest();
-    await request
-      .post('/api/v1/venues')
-      .set(as(adm))
-      .send({ ...PIANO_MAN, source: 'search' });
+    await request.post('/api/v1/venues').set(as(adm)).send(PIANO_MAN);
     expect((await request.get('/api/v1/venues/search?q=piano').set(as(g))).status).toBe(403);
     const r = await request.get('/api/v1/venues/search?q=piano').set(as(u));
-    expect(r.status).toBe(200);
-    expect(r.body.data.saved.map((v) => v.name)).toEqual([PIANO_MAN.name]);
-    expect(r.body.data.places.length).toBeGreaterThan(0);
-    expect(r.body.data.places[0]).toMatchObject({ source: 'search' });
-    expect(r.body.data.attribution).toContain('MapTiler');
-    const pin = await request
-      .get('/api/v1/venues/reverse')
-      .query({ lng: 77.2066, lat: 28.5245 })
-      .set(as(u));
-    expect(pin.body.data.area).toBe('Saket');
-    const far = await request
-      .get('/api/v1/venues/reverse')
-      .query({ lng: 72.87, lat: 19.07 })
-      .set(as(u));
-    expect(far.body.code).toBe('OUTSIDE_NCR');
-    // Library is admin-only
+    expect(r.body.data.venues.map((v) => v.name)).toEqual([PIANO_MAN.name]);
     expect((await request.get('/api/v1/venues').set(as(u))).status).toBe(403);
   });
 

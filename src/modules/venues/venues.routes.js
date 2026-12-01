@@ -8,6 +8,7 @@ import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
 import {
   venueCreateSchema,
+  venueLinkSchema,
   venueListSchema,
   venueReverseSchema,
   venueSearchSchema,
@@ -15,7 +16,8 @@ import {
 } from '../../validation/venueSchema.js';
 import * as service from './venues.service.js';
 
-// Venue search for submitters and admins (Google users only), and the admin venues library.
+// Venue search (our places list), pin and Google Maps link lookups for submitters and admins
+// (Google users only), and the admin places library.
 const router = Router();
 const send = (fn) =>
   asyncWrapper(async (req, res) => res.json(new ApiResponse(200, await fn(req))));
@@ -38,6 +40,13 @@ router.get(
   searchLimit,
   validate(venueReverseSchema, 'query'),
   send((req) => service.reverse(req.query)),
+);
+
+router.post(
+  '/link',
+  searchLimit,
+  validate(venueLinkSchema),
+  send((req) => service.fromMapsLink(req.body)),
 );
 
 router.get(

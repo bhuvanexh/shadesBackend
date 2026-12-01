@@ -19,13 +19,13 @@ export const eventListSchema = Joi.object({
   shade: Joi.string().valid(...EVENT_SHADES),
 }).oxor('window', 'from');
 
+// A point (pin or Google Maps link) or one of our areas (typed-in venue, placed approximately).
 const place = Joi.object({
   ...placeFields,
   name: placeFields.name.required(),
-  area: placeFields.area.required(),
-  lng: placeFields.lng.required(),
-  lat: placeFields.lat.required(),
-});
+})
+  .and('lng', 'lat')
+  .or('lng', 'areaKey');
 
 const fields = {
   title: Joi.string().trim().min(3).max(120),
