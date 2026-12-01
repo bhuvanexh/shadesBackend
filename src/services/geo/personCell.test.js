@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { latLngToCell } from 'h3-js';
 import {
   isCellInsideNcr,
@@ -54,27 +54,44 @@ describe('NCR check', () => {
   });
 });
 
-describe('locality naming', () => {
+describe('locality naming (Phase 14: our areas list)', () => {
   const saket = cell(28.5245, 77.2066);
+  const mk = (key, label, lat, lng, parentKey = null) => ({
+    key,
+    label,
+    lat,
+    lng,
+    parentKey,
+    city: 'delhi',
+  });
+  const list = [
+    mk('delhi--saket', 'Saket', 28.5245, 77.2066),
+    mk('delhi--press-enclave-saket', 'Press Enclave, Saket', 28.528, 77.21, 'delhi--saket'),
+    mk('delhi--malviya-nagar', 'Malviya Nagar', 28.5355, 77.2106),
+  ];
+  const areas = { list, byKey: new Map(list.map((a) => [a.key, a])) };
 
-  it('prefers the geocoder neighbourhood', async () => {
-    const reverse = vi.fn(async () => ({ context: { neighborhood: 'Saket', place: 'New Delhi' } }));
-    expect(await localityNameForCell(saket, reverse)).toBe('Saket');
-    // The geocoder only ever receives the cell centre, never a user's raw point.
-    const [lng, lat] = reverse.mock.calls[0];
-    expect(cell(lat, lng)).toBe(saket);
+  it('uses the area the person picked when the cell is near it', () => {
+    expect(localityNameForCell(saket, { areaKey: 'delhi--malviya-nagar', areas })).toBe(
+      'Malviya Nagar',
+    );
   });
 
-  it('falls back to the nearest curated locality when the geocoder fails or has no key', async () => {
-    const reverse = vi.fn(async () => {
-      throw new Error('MAPTILER_API_KEY is not configured');
-    });
-    expect(await localityNameForCell(saket, reverse)).toBe('Saket');
-    expect(await localityNameForCell(saket, undefined)).toBe('Saket');
+  it('names a sub-area by its parent (a sub-area can be one housing society)', () => {
+    expect(localityNameForCell(saket, { areaKey: 'delhi--press-enclave-saket', areas })).toBe(
+      'Saket',
+    );
   });
 
-  it('uses "Delhi NCR" when nothing better is known', async () => {
+  it('ignores a picked area far from the cell and uses the nearest top-level area', () => {
+    const far = { ...areas, byKey: new Map([...areas.byKey, ['x', mk('x', 'Far', 28.9, 77.5)]]) };
+    expect(localityNameForCell(saket, { areaKey: 'x', areas: far })).toBe('Saket');
+    expect(localityNameForCell(saket, { areas })).toBe('Saket');
+  });
+
+  it('falls back to the curated localities, then "Delhi NCR"', () => {
+    expect(localityNameForCell(saket)).toBe('Saket');
     expect(nearestLocality({ lng: 0, lat: 0 })).toBe(null);
-    expect(await localityNameForCell(cell(19.076, 72.8777), undefined)).toBe('Delhi NCR');
+    expect(localityNameForCell(cell(19.076, 72.8777))).toBe('Delhi NCR');
   });
 });

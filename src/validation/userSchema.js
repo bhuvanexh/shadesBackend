@@ -20,6 +20,8 @@ export const updateMeSchema = Joi.object({
 // lat/lng gets a 400 instead of the server quietly accepting coordinates (spec §4.5).
 export const setLocationSchema = Joi.object({
   h3Cell: Joi.string().hex().length(15).required(),
+  // The area picked from our list (Phase 14), only to name the dot; never coordinates.
+  areaKey: Joi.string().trim().lowercase().pattern(/^[a-z0-9-]+$/).max(120).allow(null, ''),
 }).unknown(false);
 
 export const usernameQuerySchema = Joi.object({

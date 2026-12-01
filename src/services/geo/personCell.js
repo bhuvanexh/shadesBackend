@@ -50,22 +50,28 @@ export const nearestLocality = (point, maxKm = 6) => {
 };
 
 /**
- * Human-readable area for a cell: the geocoder's neighbourhood, else the nearest curated NCR
- * locality, else the geocoder's city, else "Delhi NCR". `reverse` is injected so tests and a
- * missing MapTiler key never break account creation.
+ * Human-readable area for a cell (Phase 14: our own areas list, no geocoder). `areas` is
+ * { list, byKey } from services/geo/areas.js, injected so this stays pure and testable.
+ *   1. the area the person picked, if the cell is near it (≤ 3 km)
+ *   2. else the nearest top-level area within 4 km of the cell centre
+ *   3. else the nearest curated locality, else "Delhi NCR"
+ * Sub-areas are named by their parent area (a sub-area can be a single housing society).
  */
-export const localityNameForCell = async (cell, reverse) => {
+export const localityNameForCell = (cell, { areaKey = null, areas = null } = {}) => {
   const centre = cellCentre(cell);
-  let context = null;
-  if (reverse) {
-    try {
-      context = (await reverse(centre.lng, centre.lat))?.context || null;
-    } catch (err) {
-      console.warn(`[location] reverse geocode unavailable: ${err?.message || err}`);
+  if (areas) {
+    const picked = areaKey ? areas.byKey.get(areaKey) : null;
+    if (picked && distanceKm(centre, picked) <= 3) {
+      const top = picked.parentKey ? areas.byKey.get(picked.parentKey) || picked : picked;
+      return top.label.slice(0, 80);
     }
+    let best = null;
+    for (const a of areas.list) {
+      if (a.parentKey) continue;
+      const km = distanceKm(centre, a);
+      if (km <= 4 && (!best || km < best.km)) best = { a, km };
+    }
+    if (best) return best.a.label.slice(0, 80);
   }
-  return (context?.neighborhood || nearestLocality(centre) || context?.place || 'Delhi NCR').slice(
-    0,
-    80,
-  );
+  return (nearestLocality(centre) || 'Delhi NCR').slice(0, 80);
 };

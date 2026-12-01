@@ -7,6 +7,8 @@ const profileSchema = Joi.object({
   avatarId: Joi.string().max(10).required(),
   // Only a cell id; coordinates are never accepted (spec §4.5).
   h3Cell: Joi.string().hex().length(15).allow(null),
+  // The area picked from our list (Phase 14), only to name the dot; never coordinates.
+  areaKey: Joi.string().trim().lowercase().pattern(/^[a-z0-9-]+$/).max(120).allow(null, ''),
   ageConfirmed: Joi.boolean().valid(true).required(),
 }).unknown(false);
 

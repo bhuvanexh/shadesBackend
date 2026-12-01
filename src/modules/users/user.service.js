@@ -2,7 +2,7 @@ import User from '../../models/User.js';
 import { getShadesFor } from '../shades/shade.service.js';
 import BlockList from '../../models/BlockList.js';
 import ApiError from '../../utils/ApiError.js';
-import { reverseGeocode } from '../../services/geo/geocoding.js';
+import { loadAreas } from '../../services/geo/areas.js';
 import {
   isCellInsideNcr,
   isPersonCell,
@@ -62,8 +62,11 @@ export const requireAvailableUsername = async (raw, opts) => {
 
 // ── Location ────────────────────────────────────────────────────────────────
 
-/** Validate a resolution-7 cell inside NCR and name it. Never sees coordinates. */
-export const resolveLocation = async (h3Cell) => {
+/**
+ * Validate a resolution-7 cell inside NCR and name it. Never sees coordinates: `areaKey` is the
+ * area the person picked from our list (or the one nearest their GPS fix, worked out on the device).
+ */
+export const resolveLocation = async (h3Cell, areaKey = null) => {
   if (!isPersonCell(h3Cell)) {
     throw new ApiError(400, 'Location must be a valid ~1 km area', [], 'INVALID_CELL');
   }
@@ -72,7 +75,7 @@ export const resolveLocation = async (h3Cell) => {
   }
   return {
     h3Cell,
-    localityName: await localityNameForCell(h3Cell, reverseGeocode),
+    localityName: localityNameForCell(h3Cell, { areaKey, areas: await loadAreas() }),
     updatedAt: new Date(),
   };
 };
@@ -100,7 +103,7 @@ export const prepareNewProfile = async (input = {}) => {
     ageConfirmedAt: new Date(),
     lastActiveAt: new Date(),
   };
-  if (input.h3Cell) fields.location = await resolveLocation(input.h3Cell);
+  if (input.h3Cell) fields.location = await resolveLocation(input.h3Cell, input.areaKey);
   return fields;
 };
 
@@ -182,8 +185,8 @@ export const updateMe = async (userId, patch) => {
   }
 };
 
-export const setLocation = async (userId, { h3Cell }) => {
-  const location = await resolveLocation(h3Cell);
+export const setLocation = async (userId, { h3Cell, areaKey }) => {
+  const location = await resolveLocation(h3Cell, areaKey);
   const user = await User.findByIdAndUpdate(userId, { $set: { location } }, { new: true }).select(
     '+email',
   );
