@@ -15,6 +15,7 @@
     "start": "node server.js",
     "worker": "node worker-loader.js",
     "migrate": "node src/seed/migrations/run.js",
+    "places:seed": "node scripts/seed-places.js",
     "admin:promote": "node scripts/promote-admin.js",
     "admin:promote:local": "node scripts/promote-admin-local.js",
     "seed:demo": "node scripts/seed-demo.js",

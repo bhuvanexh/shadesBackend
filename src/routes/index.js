@@ -12,7 +12,7 @@ import interlinkedRoutes from '../modules/interlinked/interlinked.routes.js';
 import baseRoutes from '../modules/base/base.routes.js';
 import messagingRoutes from '../modules/messaging/messaging.routes.js';
 import moderationRoutes from '../modules/moderation/moderation.routes.js';
-import geoRoutes from '../modules/geo/geo.routes.js';
+import areaRoutes from '../modules/areas/areas.routes.js';
 import eventRoutes from '../modules/events/events.routes.js';
 import venueRoutes from '../modules/venues/venues.routes.js';
 import configRoutes from '../modules/config/config.routes.js';
@@ -44,7 +44,7 @@ router.use('/base', requireFeature('baseChat'), baseRoutes);
 // 1:1 chat stays behind FEATURE_CHAT_1TO1 (off): the UI shows 'Chat · coming soon' (spec §9).
 router.use('/conversations', requireFeature('chat1to1'), messagingRoutes);
 router.use('/moderation', moderationRoutes);
-router.use('/geo', geoRoutes);
+router.use('/areas', areaRoutes);
 router.use('/events', eventRoutes);
 router.use('/groups', groupRoutes);
 router.use('/venues', venueRoutes);

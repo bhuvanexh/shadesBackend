@@ -57,11 +57,16 @@ const eventSchema = new mongoose.Schema(
     // Where: a saved venue when there is one, and always a copy for the map.
     venue: { type: mongoose.Schema.Types.ObjectId, ref: 'Venue', default: null },
     venueName: { type: String, required: true, trim: true, maxlength: 150 },
-    area: { type: String, required: true, trim: true, maxlength: 100 },
+    area: { type: String, required: true, trim: true, maxlength: 120 },
+    areaKey: { type: String, default: null }, // our areas list (Phase 14)
+    address: { type: String, default: '', trim: true, maxlength: 300 },
     location: {
       type: { type: String, enum: ['Point'], default: 'Point' },
       coordinates: { type: [Number], required: true },
     },
+    // The point is the area's centre, not the venue (Phase 14: a venue typed in by a submitter
+    // without a map link). Directions then use the name and address; admins fix the pin.
+    approximate: { type: Boolean, default: false },
     price: {
       kind: { type: String, enum: ['free', 'paid', 'unknown'], default: 'unknown' },
       amountInr: { type: Number, min: 0, default: null },
