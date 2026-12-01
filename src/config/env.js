@@ -67,7 +67,6 @@ export const spotify = {
   clientId: process.env.SPOTIFY_CLIENT_ID,
   clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
 };
-export const maptiler = { apiKey: process.env.MAPTILER_API_KEY };
 export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
 // Shade catalogues (spec §5.2). MusicBrainz and Open Library require a contact in the User-Agent.
 // CATALOG_PROVIDER_MOCK=true serves scripts/fixtures/catalog.json instead (tests, offline dev).

@@ -1,7 +1,6 @@
 /*
  * ESM module customization hook for the smoke harness. Substitutes:
  *   - ../src/config/redis.js                → ./mocks/redis.mjs
- *   - ../src/services/geo/geocoding.js      → ./mocks/geocoding.mjs
  *   - bare 'express-rate-limit'             → ./mocks/express-rate-limit.mjs
  *   - bare 'rate-limit-redis'               → ./mocks/rate-limit-redis.mjs
  *
@@ -22,7 +21,6 @@ const MOCKS = {
 
 const PATH_MOCKS = [
   { suffix: '/src/config/redis.js', url: mockUrl('redis.mjs') },
-  { suffix: '/src/services/geo/geocoding.js', url: mockUrl('geocoding.mjs') },
   { suffix: '/src/queues/index.js', url: mockUrl('queues.mjs') },
   { suffix: '/src/services/embedding/index.js', url: mockUrl('embedding.mjs') },
 ];
