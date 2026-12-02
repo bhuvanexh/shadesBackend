@@ -14,6 +14,7 @@ import { blockedIdsFor } from '../people/people.service.js';
 import {
   findOccurrence,
   goingFor,
+  capSeries,
   occurrencesBetween,
   toPublicOccurrence,
   TYPE_FIELDS,
@@ -33,8 +34,10 @@ export const listTypes = async (now = new Date()) => {
   const types = await EventType.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean();
   const occ = await occurrencesBetween(now, new Date(now.getTime() + UPCOMING_TYPE_DAYS * DAY_MS));
   const counts = new Map();
+  const capped = new Set(capSeries(occ.filter((o) => o.endsAt > now)));
   for (const o of occ) {
     if (o.endsAt <= now) continue;
+    if (!capped.has(o)) continue;
     const id = String(o.event.type?._id || o.event.type);
     counts.set(id, (counts.get(id) || 0) + 1);
   }
@@ -67,9 +70,10 @@ export const listEvents = async (query = {}, viewer = null, now = new Date()) =>
     const types = await EventType.find({ shade: query.shade }).select('_id').lean();
     filter.type = { $in: types.map((t) => t._id) };
   }
-  const occurrences = (await occurrencesBetween(from, to, { filter })).filter(
-    (o) => o.endsAt > now,
-  );
+  const live = (await occurrencesBetween(from, to, { filter })).filter((o) => o.endsAt > now);
+  // Named windows (the globe, the catalogue) show a repeating event's next two dates; an explicit
+  // from/to range is returned exactly as asked.
+  const occurrences = query.from || query.to ? live : capSeries(live);
   const going = await goingFor(occurrences, viewer);
   return occurrences.map((o) => toPublicOccurrence(o, { going, viewer, now }));
 };

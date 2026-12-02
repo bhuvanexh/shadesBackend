@@ -56,6 +56,21 @@ export const occurrencesBetween = async (
     .sort((a, b) => a.startsAt - b.startsAt);
 };
 
+// A repeating event (daily, weekly) shows only its next few dates in lists and counts, so one daily
+// series is two plans on the globe, not ninety (Phase 20). The full date list stays on the event page.
+export const SERIES_CAP = 2;
+/** Keep at most `n` occurrences of each repeating event, in the order given (nearest first). */
+export const capSeries = (occurrences, n = SERIES_CAP) => {
+  const seen = new Map();
+  return occurrences.filter((o) => {
+    if (!isRecurring(o.event)) return true;
+    const key = String(o.event._id);
+    const count = seen.get(key) || 0;
+    seen.set(key, count + 1);
+    return count < n;
+  });
+};
+
 /**
  * One occurrence by its key ('<id>' or '<id>_<YYYYMMDD>'). Without a date, a weekly event
  * resolves to its next occurrence (or its first, once the series is over).
