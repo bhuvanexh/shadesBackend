@@ -4,7 +4,7 @@ const { default: Event } = await import('../src/models/Event.js');
 const { default: EventType } = await import('../src/models/EventType.js');
 const { default: OrganizingGroup } = await import('../src/models/OrganizingGroup.js');
 const { default: User } = await import('../src/models/User.js');
-const { importEvents, parseRow, istDate, priceOf } =
+const { importEvents, parseRow, istDate, priceOf, recurrenceOf } =
   await import('../src/services/events/importEvents.js');
 const { useTestDb } = await import('./helpers.js');
 
@@ -39,12 +39,32 @@ describe('parseRow (pure)', () => {
   it('price: none is not sure; free; a number is paid', () => {
     expect(priceOf(null).kind).toBe('unknown');
     expect(priceOf('Free').kind).toBe('free');
-    expect(priceOf('₹500')).toEqual({ kind: 'paid', amountInr: 500 });
+    expect(priceOf('₹500')).toMatchObject({ kind: 'paid', amountInr: 500 });
+    // other text becomes the price note
+    expect(priceOf('Monthly pass ₹399')).toEqual({
+      kind: 'paid',
+      amountInr: null,
+      note: 'Monthly pass ₹399',
+    });
+    expect(priceOf('Pay what you like')).toMatchObject({
+      kind: 'unknown',
+      note: 'Pay what you like',
+    });
   });
   it('publishes with a spot, drafts without one, and refuses repeats', () => {
     expect(parseRow(row()).body.status).toBe('published');
     expect(parseRow(row({ lat: null, lng: null })).body.status).toBe('draft');
-    expect(parseRow(row({ repeats: 'weekly' })).problems.length).toBe(1);
+    expect(parseRow(row({ repeats: 'fortnightly' })).problems.length).toBe(1);
+  });
+  it('repeats: daily, weekly (the date weekday) or listed weekdays, with an optional end', () => {
+    expect(recurrenceOf('daily', '2026-12-05').recurrence.weekdays).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(recurrenceOf('weekly', '2026-12-05').recurrence.weekdays).toEqual([6]); // a Saturday
+    expect(recurrenceOf('mon, wed', '2026-12-05', '2027-03-01').recurrence).toEqual({
+      weekdays: [1, 3],
+      until: '2027-03-01',
+    });
+    expect(recurrenceOf('once').recurrence).toBeNull();
+    expect(parseRow(row({ repeats: 'daily' })).body.recurrence.until).toBeNull();
   });
 });
 
@@ -85,6 +105,18 @@ describe('importEvents', () => {
     expect(await Event.countDocuments()).toBe(2);
   });
 
+  it('a daily row with a price note creates one recurring event', async () => {
+    const adminId = await setup();
+    const res = await importEvents(
+      [row({ title: 'Board Gaming Night', repeats: 'daily', price: 'Monthly pass ₹399' })],
+      { adminId, apply: true },
+    );
+    expect(res[0].action).toBe('create');
+    const e = await Event.findOne({ title: 'Board Gaming Night' }).lean();
+    expect(e.recurrence.weekdays).toHaveLength(7);
+    expect(e.price).toMatchObject({ kind: 'paid', amountInr: null, note: 'Monthly pass ₹399' });
+  });
+
   it('a row without a spot is saved as a draft; bad rows are reported, not thrown', async () => {
     const adminId = await setup();
     const res = await importEvents(
@@ -98,5 +130,39 @@ describe('importEvents', () => {
   it('stops when the group does not exist', async () => {
     const adminId = await setup();
     await expect(importEvents([row({ group: 'Nope' })], { adminId })).rejects.toThrow(/Nope/);
+  });
+});
+
+describe('the shipped import files', () => {
+  it('all-things-fun, takeover and board-gaming import cleanly (and board gaming repeats daily)', async () => {
+    const fs = await import('node:fs');
+    const load = (n) =>
+      JSON.parse(fs.readFileSync(new URL(`../../import/${n}.json`, import.meta.url), 'utf8'));
+    for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF'])
+      await OrganizingGroup.create({ name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') });
+    const admin = await User.create({
+      username: 'owner',
+      email: 'owner@example.com',
+      role: 'admin',
+      ageConfirmedAt: new Date(),
+      avatarId: 'av16',
+    });
+    for (const [file, count] of [
+      ['all-things-fun', 8],
+      ['takeover', 2],
+      ['board-gaming', 5],
+    ]) {
+      const res = await importEvents(load(file), { adminId: admin._id, apply: true });
+      expect(
+        res.filter((r) => r.action === 'error'),
+        file,
+      ).toEqual([]);
+      expect(res.filter((r) => r.action === 'create')).toHaveLength(count);
+    }
+    expect(await Event.countDocuments({ status: 'published' })).toBe(15);
+    const night = await Event.findOne({ venueName: "OG's Pizza & Grill" }).lean();
+    expect(night.recurrence.weekdays).toHaveLength(7);
+    expect(night.price).toMatchObject({ kind: 'paid', note: 'Monthly pass ₹399' });
+    expect(night.endsAt.toISOString()).toBe('2026-12-05T18:00:00.000Z'); // 23:30 IST
   });
 });
