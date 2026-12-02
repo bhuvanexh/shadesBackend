@@ -144,7 +144,7 @@ describe('the shipped import files', () => {
       const fs = await import('node:fs');
       const load = (n) =>
         JSON.parse(fs.readFileSync(new URL(`../../import/${n}.json`, import.meta.url), 'utf8'));
-      for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF'])
+      for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF', 'Lodhi Reads'])
         await OrganizingGroup.create({
           name,
           slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -160,6 +160,7 @@ describe('the shipped import files', () => {
         ['all-things-fun', 8],
         ['takeover', 2],
         ['board-gaming', 5],
+        ['lodhi-reads', 1],
       ]) {
         const res = await importEvents(load(file), { adminId: admin._id, apply: true });
         expect(
@@ -168,7 +169,11 @@ describe('the shipped import files', () => {
         ).toEqual([]);
         expect(res.filter((r) => r.action === 'create')).toHaveLength(count);
       }
-      expect(await Event.countDocuments({ status: 'published' })).toBe(15);
+      expect(await Event.countDocuments({ status: 'published' })).toBe(16);
+      const reads = await Event.findOne({ title: 'Sunday Reading at Lodhi Garden' }).lean();
+      expect(reads.recurrence).toEqual({ weekdays: [0], until: null }); // Sundays, no end
+      expect(reads.price.kind).toBe('free');
+      expect(reads.endsAt.toISOString()).toBe('2026-12-06T08:00:00.000Z'); // 13:30 IST
       const night = await Event.findOne({ venueName: "OG's Pizza & Grill" }).lean();
       expect(night.recurrence.weekdays).toHaveLength(7);
       expect(night.price).toMatchObject({ kind: 'paid', note: 'Monthly pass ₹399' });
