@@ -59,10 +59,12 @@ const person = async ({ shades = {}, cell = SAKET_CELL, ...over } = {}) => {
   return user;
 };
 
+// Phase 23: the people endpoints need an account. A reader has no dot of their own.
+const reader = async () => bearer(await person({ cell: null, username: `reader_${++n}` }));
 const dots = async (viewer, shade = 'all') => {
   const res = await request
     .get(`/api/v1/people/dots?shade=${shade}`)
-    .set(viewer ? bearer(viewer) : {});
+    .set(viewer ? bearer(viewer) : await reader());
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return res.body.data;
 };
@@ -72,8 +74,20 @@ afterEach(async () => {
   await redis.flushall();
 });
 
+describe('visitors (Phase 23)', () => {
+  it('need an account for the dots, the areas and the picks (the stats count stays public)', async () => {
+    const url = [
+      '/api/v1/people/dots',
+      '/api/v1/people/areas?shade=music',
+      '/api/v1/people/picks?shade=music&ids=abc',
+    ];
+    for (const u of url) expect((await request.get(u)).status, u).toBe(401);
+    expect((await request.get('/api/v1/people/stats')).status).toBe(200);
+  });
+});
+
 describe('GET /people/dots', () => {
-  it('shows people with a location and a filled shade, without an account', async () => {
+  it('shows people with a location and a filled shade', async () => {
     const mitski = await item('Mitski', 'artist');
     await person({ username: 'has_both', shades: { music: { artists: [mitski] } } });
     await person({ username: 'no_shade' });
@@ -160,7 +174,9 @@ describe('GET /people/dots', () => {
     expect(usernames(await dots(null, 'music'))).toEqual(['music_only']);
     expect(usernames(await dots(null, 'film'))).toEqual(['film_only']);
     expect(usernames(await dots(null, 'all'))).toEqual(['film_only', 'music_only']);
-    expect((await request.get('/api/v1/people/dots?shade=other')).status).toBe(400);
+    expect((await request.get('/api/v1/people/dots?shade=other').set(await reader())).status).toBe(
+      400,
+    );
   });
 
   it('hides blocked people both ways, after the shared cache', async () => {
@@ -176,10 +192,10 @@ describe('GET /people/dots', () => {
     expect(usernames(await dots(ben))).toEqual(['ben', 'cyra']);
     expect(usernames(await dots(cy))).toEqual(['ana', 'ben', 'cyra']);
 
-    const areas = (viewer) =>
+    const areas = async (viewer) =>
       request
         .get('/api/v1/people/areas?shade=music')
-        .set(viewer ? bearer(viewer) : {})
+        .set(viewer ? bearer(viewer) : await reader())
         .then((r) => r.body.data.areas[0].count);
     expect(await areas()).toBe(3);
     expect(await areas(ana)).toBe(2);
@@ -192,7 +208,9 @@ describe('GET /people/dots', () => {
     const mover = await person({ username: 'mover', shades });
     await person({ username: 'stayer', shades });
     const counts = async () =>
-      (await request.get('/api/v1/people/areas?shade=music')).body.data.areas.map((a) => a.count);
+      (
+        await request.get('/api/v1/people/areas?shade=music').set(await reader())
+      ).body.data.areas.map((a) => a.count);
     expect(await counts()).toEqual([2]); // fills the areas cache
     expect((await dots()).people).toHaveLength(2);
 
@@ -216,12 +234,12 @@ describe('GET /people/dots', () => {
 });
 
 describe('GET /people/picks', () => {
-  const picks = (viewer, shade, ids) =>
+  const picks = async (viewer, shade, ids) =>
     request
       .get(`/api/v1/people/picks?shade=${shade}&ids=${ids.map(String).join(',')}`)
-      .set(viewer ? bearer(viewer) : {});
+      .set(viewer ? bearer(viewer) : await reader());
 
-  it('gives the top 3 titles of each list in the shade, titles only, without an account', async () => {
+  it('gives the top 3 titles of each list in the shade, titles only', async () => {
     const artists = await Promise.all(
       ['Frank Ocean', 'Mitski', 'FKJ', 'Bon Iver'].map((t) => item(t, 'artist')),
     );
@@ -266,8 +284,8 @@ describe('GET /people/picks', () => {
       username: 'ana',
       shades: { music: { artists: [without], albums: [withCover] } },
     });
-    const url = (extra = '') =>
-      request.get(`/api/v1/people/picks?shade=music&ids=${ana._id}${extra}`);
+    const url = async (extra = '') =>
+      request.get(`/api/v1/people/picks?shade=music&ids=${ana._id}${extra}`).set(await reader());
     const plain = (await url()).body.data;
     expect(plain.items.every((row) => row.length === 2)).toBe(true);
     expect(JSON.stringify(plain)).not.toContain('coverartarchive');
@@ -319,7 +337,7 @@ describe('GET /people/areas', () => {
       await person({ shades: { music: { artists: [shared, local] } } });
     for (let i = 0; i < 6; i += 1)
       await person({ cell: NOIDA_CELL, shades: { music: { artists: [shared] } } });
-    const res = await request.get('/api/v1/people/areas?shade=music');
+    const res = await request.get('/api/v1/people/areas?shade=music').set(await reader());
     expect(res.status).toBe(200);
     const { areas, items } = res.body.data;
     expect(areas.map((a) => a.count)).toEqual([6, 5]);

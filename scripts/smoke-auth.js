@@ -410,7 +410,10 @@ ok('GET /catalog/search?source=local and /catalog/popular → picked items, inst
 
 // --- GET /api/v1/people/* — the People globe (Phase 4). Public; nothing more precise than a
 // dot's pos inside the ~1 km cell; the old v1 /globe is unmounted.
-const sDots = await request.get('/api/v1/people/dots');
+// Phase 23: the People endpoints need an account; the stats count stays public.
+if ((await request.get('/api/v1/people/dots')).status !== 401)
+  fail('GET /people/dots without an account → 401');
+const sDots = await request.get('/api/v1/people/dots').set(auth(aliceToken));
 if (sDots.status !== 200 || !Array.isArray(sDots.body.data.people))
   fail('GET /people/dots → 200', sDots.body);
 const aliceRow = sDots.body.data.people.find((row) => row[1] === 'alice_42');
@@ -421,35 +424,43 @@ if (!aliceRow)
   );
 if (/h3Cell|"location"|"lat"|"lng"|email/.test(JSON.stringify(sDots.body)))
   fail('dots payload carries no cells, coordinates or emails', sDots.body);
-const sAreas = await request.get('/api/v1/people/areas?shade=music');
+const sAreas = await request.get('/api/v1/people/areas?shade=music').set(auth(aliceToken));
 if (sAreas.status !== 200 || !sAreas.body.data.areas.length)
   fail('GET /people/areas → 200', sAreas.body);
 const sStats = await request.get('/api/v1/people/stats');
 if (sStats.status !== 200 || sStats.body.data.dotsLit < 1)
   fail('GET /people/stats → 200', sStats.body);
 if ((await request.get('/api/v1/globe')).status !== 404) fail('/globe is unmounted');
-// Richer list rows for one shade (Phase 10): alice's #1 music items, without an account.
-const sPicks = await request.get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}`);
+// Richer list rows for one shade (Phase 10): alice's #1 music items, with an account.
+const sPicks = await request
+  .get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}`)
+  .set(auth(aliceToken));
 const alicePicks = sPicks.body.data?.people?.[aliceRow[0]]?.flat();
 if (sPicks.status !== 200 || !alicePicks?.length)
   fail('GET /people/picks → 200 with alice’s music picks', sPicks.body);
-if ((await request.get('/api/v1/people/picks?shade=all&ids=' + aliceRow[0])).status !== 400)
+if (
+  (await request.get('/api/v1/people/picks?shade=all&ids=' + aliceRow[0]).set(auth(aliceToken)))
+    .status !== 400
+)
   fail('GET /people/picks?shade=all → 400');
 ok(`GET /people/picks → 200 (${alicePicks.length} music title(s) for alice); shade=all → 400`);
 // The person preview asks for cover URLs too (Phase 12b); everyone else's rows stay title-only.
-const sPicksCovers = await request.get(
-  `/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=1`,
-);
+const sPicksCovers = await request
+  .get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=1`)
+  .set(auth(aliceToken));
 if (sPicksCovers.status !== 200 || !sPicksCovers.body.data?.items?.length)
   fail('GET /people/picks?covers=1 → 200', sPicksCovers.body);
 if (
-  (await request.get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=maybe`)).status !==
-  400
+  (
+    await request
+      .get(`/api/v1/people/picks?shade=music&ids=${aliceRow[0]}&covers=maybe`)
+      .set(auth(aliceToken))
+  ).status !== 400
 )
   fail('GET /people/picks?covers=maybe → 400');
 ok('GET /people/picks?covers=1 → 200; a bad covers value → 400');
 ok(
-  `GET /people/dots, /areas, /stats → 200 without an account (${sStats.body.data.dotsLit} dot(s) lit, ` +
+  `GET /people/dots, /areas need an account (401 without), /stats is public (${sStats.body.data.dotsLit} dot(s) lit, ` +
     `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
 );
 
