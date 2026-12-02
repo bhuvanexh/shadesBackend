@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 describe('windows and recurrence over HTTP (spec §7.4, §13; fixed clocks)', () => {
-  it('a repeating event shows only its next two dates in a long window (Phase 20)', async () => {
+  it('a repeating event shows only its next date in a long window (Phase 20, one since Phase 30)', async () => {
     const daily = await weekly({
       title: 'Game night',
       startsAt: ist('2026-11-20T20:00:00'),
@@ -140,7 +140,6 @@ describe('windows and recurrence over HTTP (spec §7.4, §13; fixed clocks)', ()
     const next = await list({ window: 'upcoming' });
     expect(ids(next).filter((id) => id.startsWith(String(daily._id)))).toEqual([
       `${daily._id}_20261124`,
-      `${daily._id}_20261125`,
     ]);
     // today's window still shows today's date
     expect(ids(await list({ window: 'today' }))).toContain(`${daily._id}_20261124`);

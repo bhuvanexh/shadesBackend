@@ -206,7 +206,7 @@ describe('group pages', () => {
     });
     const card = (await request.get('/api/v1/groups')).body.data.find((x) => x.slug === g.slug);
     const page = (await request.get(`/api/v1/groups/${g.slug}`)).body.data;
-    expect(card.upcoming).toBe(3); // the weekly run's next two Sundays plus the winter 10k (Phase 20)
+    expect(card.upcoming).toBe(2); // the weekly run's next Sunday plus the winter 10k (Phases 20, 30)
     expect(page.stats.upcoming).toBe(card.upcoming);
     expect(page.upcoming).toHaveLength(card.upcoming);
     expect(page.upcoming.some((e) => e.title === 'Winter 10k')).toBe(true);
