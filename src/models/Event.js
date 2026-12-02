@@ -77,6 +77,8 @@ const eventSchema = new mongoose.Schema(
     price: {
       kind: { type: String, enum: ['free', 'paid', 'unknown'], default: 'unknown' },
       amountInr: { type: Number, min: 0, default: null },
+      // Free text for ranges and passes ("Monthly pass ₹399"); shown instead of the amount (Phase 18).
+      note: { type: String, default: '', trim: true, maxlength: 80 },
     },
     sourceUrl: { type: String, default: '', maxlength: 500 },
     status: {

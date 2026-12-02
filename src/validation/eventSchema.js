@@ -42,6 +42,7 @@ const fields = {
   price: Joi.object({
     kind: Joi.string().valid('free', 'paid', 'unknown').required(),
     amountInr: Joi.number().min(0).max(1_000_000).allow(null),
+    note: Joi.string().trim().max(80).allow(''),
   }),
   sourceUrl: url.allow(''),
   // The organising group (Phase 11); null clears it.

@@ -58,8 +58,13 @@ export const buildEventFields = async (
   const out = {};
   for (const key of ['title', 'description', 'sourceUrl', 'price'])
     if (key in body) out[key] = body[key];
-  if (out.price && out.price.kind !== 'paid') out.price = { kind: out.price.kind, amountInr: null };
-  assertClean(body.title, body.description, body.note, body.place?.name);
+  if (out.price)
+    out.price = {
+      kind: out.price.kind,
+      amountInr: out.price.kind === 'paid' ? (out.price.amountInr ?? null) : null,
+      note: (out.price.note || '').trim().slice(0, 80),
+    };
+  assertClean(body.title, body.description, body.note, body.place?.name, body.price?.note);
 
   if ('type' in body) {
     if (!(await EventType.exists({ _id: body.type, active: true })))

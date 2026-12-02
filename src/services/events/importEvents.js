@@ -33,14 +33,48 @@ export const istDate = (date, time) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-/** price: null/"" → not sure; 0/"free" → free; a number → paid. */
-export const priceOf = (price) => {
-  if (price == null || price === '') return { kind: 'unknown', amountInr: null };
-  if (norm(price) === 'free' || Number(price) === 0) return { kind: 'free', amountInr: null };
-  const n = Number(String(price).replace(/[^\d.]/g, ''));
-  return Number.isFinite(n) && n > 0
-    ? { kind: 'paid', amountInr: Math.round(n) }
-    : { kind: 'unknown', amountInr: null };
+/**
+ * price: null/"" → not sure; 0/"free" → free; a plain number ("500", "₹500") → paid with that amount;
+ * any other text ("Monthly pass ₹399", "₹500-₹1,000") → shown as the price note (paid when it holds a
+ * number, else not sure). `note` (row.priceNote) is added to the note when given.
+ */
+export const priceOf = (price, note = '') => {
+  const extra = String(note ?? '').trim();
+  const text = String(price ?? '').trim();
+  if (!text) return { kind: 'unknown', amountInr: null, note: extra };
+  if (norm(text) === 'free' || Number(text) === 0)
+    return { kind: 'free', amountInr: null, note: extra };
+  if (/^[₹\s\d.,]+$/.test(text)) {
+    const n = Number(text.replace(/[^\d.]/g, ''));
+    if (Number.isFinite(n) && n > 0) return { kind: 'paid', amountInr: Math.round(n), note: extra };
+  }
+  return { kind: /\d/.test(text) ? 'paid' : 'unknown', amountInr: null, note: extra || text };
+};
+
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+/**
+ * repeats: "once" (or empty) → null; "daily" → every day; "weekly" → the weekday of `date`; or a list
+ * such as "mon,wed,fri". `until` (YYYY-MM-DD, optional) ends the series. → { recurrence } | { error }.
+ */
+export const recurrenceOf = (repeats, date, until) => {
+  const text = norm(repeats);
+  if (!text || ['once', 'one-off', 'none'].includes(text)) return { recurrence: null };
+  let weekdays;
+  if (text === 'daily') weekdays = [0, 1, 2, 3, 4, 5, 6];
+  else if (text === 'weekly') {
+    const d = istDate(date, '12:00');
+    if (!d) return { error: 'weekly needs a readable date' };
+    weekdays = [new Date(d.getTime() + 5.5 * 3600_000).getUTCDay()];
+  } else {
+    weekdays = text.split(/[\s,]+/).map((w) => DAYS.indexOf(w.slice(0, 3)));
+    if (!weekdays.length || weekdays.includes(-1))
+      return {
+        error: `repeats "${repeats}" is not understood (use once, daily, weekly or mon,wed,fri)`,
+      };
+  }
+  const end = until == null || until === '' ? null : String(until).trim();
+  if (end && !/^\d{4}-\d{2}-\d{2}$/.test(end)) return { error: 'until must be YYYY-MM-DD' };
+  return { recurrence: { weekdays: [...new Set(weekdays)].sort(), until: end } };
 };
 
 /**
@@ -66,8 +100,8 @@ export const parseRow = (row) => {
   if ((given(row.lat) || given(row.lng)) && !hasSpot)
     problems.push('lat and lng must both be numbers');
   if (!hasSpot) inferred.push('no coordinates: saved as a draft to place on the map');
-  const price = priceOf(row.price);
-  if (price.kind === 'unknown') inferred.push('price = not sure');
+  const price = priceOf(row.price, row.priceNote);
+  if (price.kind === 'unknown' && !price.note) inferred.push('price = not sure');
   const body = {
     title: String(row.title ?? '').trim(),
     description: String(row.description ?? '').trim(),
@@ -86,8 +120,9 @@ export const parseRow = (row) => {
   };
   if (isProfane(`${body.title} ${body.description} ${body.place.name}`))
     problems.push('fails the profanity filter');
-  if (norm(row.repeats) && !['once', 'one-off', 'none'].includes(norm(row.repeats)))
-    problems.push(`repeats "${row.repeats}" is not supported by this import (one-off events only)`);
+  const rec = recurrenceOf(row.repeats, row.date, row.until);
+  if (rec.error) problems.push(rec.error);
+  else if (rec.recurrence) body.recurrence = rec.recurrence;
   return {
     body,
     problems,
@@ -175,6 +210,7 @@ export const importEvents = async (rows, { adminId, apply = false } = {}) => {
       title: body.title,
       startsAt: body.startsAt,
       venueName: body.place.name,
+      area: body.place.area, // two branches of one chain differ by area
       status: { $ne: EVENT_STATUS.CANCELLED },
     });
     if (dupe) {
