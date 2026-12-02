@@ -144,7 +144,13 @@ describe('the shipped import files', () => {
       const fs = await import('node:fs');
       const load = (n) =>
         JSON.parse(fs.readFileSync(new URL(`../../import/${n}.json`, import.meta.url), 'utf8'));
-      for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF', 'Lodhi Reads'])
+      for (const name of [
+        'All Things Fun',
+        'Takeover',
+        'Board Gaming | ATF',
+        'Lodhi Reads',
+        'Misfits | Gurgaon',
+      ])
         await OrganizingGroup.create({
           name,
           slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -161,6 +167,7 @@ describe('the shipped import files', () => {
         ['takeover', 2],
         ['board-gaming', 5],
         ['lodhi-reads', 1],
+        ['misfits-korea', 1],
       ]) {
         const res = await importEvents(load(file), { adminId: admin._id, apply: true });
         expect(
@@ -169,7 +176,11 @@ describe('the shipped import files', () => {
         ).toEqual([]);
         expect(res.filter((r) => r.action === 'create')).toHaveLength(count);
       }
-      expect(await Event.countDocuments({ status: 'published' })).toBe(16);
+      expect(await Event.countDocuments({ status: 'published' })).toBe(17);
+      const korea = await Event.findOne({ title: 'Gurgaon, Korea Is Calling' }).lean();
+      expect(korea.price).toMatchObject({ kind: 'paid', amountInr: 499 });
+      expect(korea.recurrence ?? null).toBeNull();
+      expect(korea.startsAt.toISOString()).toBe('2026-12-06T11:30:00.000Z'); // 5 PM IST
       const reads = await Event.findOne({ title: 'Sunday Reading at Lodhi Garden' }).lean();
       expect(reads.recurrence).toEqual({ weekdays: [0], until: null }); // Sundays, no end
       expect(reads.price.kind).toBe('free');
