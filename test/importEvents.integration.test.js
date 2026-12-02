@@ -133,36 +133,46 @@ describe('importEvents', () => {
   });
 });
 
+// The files live in the root repo (../../import); skip when the backend is checked out on its own.
+const { existsSync } = await import('node:fs');
+const shipped = existsSync(new URL('../../import/board-gaming.json', import.meta.url));
+
 describe('the shipped import files', () => {
-  it('all-things-fun, takeover and board-gaming import cleanly (and board gaming repeats daily)', async () => {
-    const fs = await import('node:fs');
-    const load = (n) =>
-      JSON.parse(fs.readFileSync(new URL(`../../import/${n}.json`, import.meta.url), 'utf8'));
-    for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF'])
-      await OrganizingGroup.create({ name, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') });
-    const admin = await User.create({
-      username: 'owner',
-      email: 'owner@example.com',
-      role: 'admin',
-      ageConfirmedAt: new Date(),
-      avatarId: 'av16',
-    });
-    for (const [file, count] of [
-      ['all-things-fun', 8],
-      ['takeover', 2],
-      ['board-gaming', 5],
-    ]) {
-      const res = await importEvents(load(file), { adminId: admin._id, apply: true });
-      expect(
-        res.filter((r) => r.action === 'error'),
-        file,
-      ).toEqual([]);
-      expect(res.filter((r) => r.action === 'create')).toHaveLength(count);
-    }
-    expect(await Event.countDocuments({ status: 'published' })).toBe(15);
-    const night = await Event.findOne({ venueName: "OG's Pizza & Grill" }).lean();
-    expect(night.recurrence.weekdays).toHaveLength(7);
-    expect(night.price).toMatchObject({ kind: 'paid', note: 'Monthly pass ₹399' });
-    expect(night.endsAt.toISOString()).toBe('2026-12-05T18:00:00.000Z'); // 23:30 IST
-  });
+  it.skipIf(!shipped)(
+    'all-things-fun, takeover and board-gaming import cleanly (and board gaming repeats daily)',
+    async () => {
+      const fs = await import('node:fs');
+      const load = (n) =>
+        JSON.parse(fs.readFileSync(new URL(`../../import/${n}.json`, import.meta.url), 'utf8'));
+      for (const name of ['All Things Fun', 'Takeover', 'Board Gaming | ATF'])
+        await OrganizingGroup.create({
+          name,
+          slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        });
+      const admin = await User.create({
+        username: 'owner',
+        email: 'owner@example.com',
+        role: 'admin',
+        ageConfirmedAt: new Date(),
+        avatarId: 'av16',
+      });
+      for (const [file, count] of [
+        ['all-things-fun', 8],
+        ['takeover', 2],
+        ['board-gaming', 5],
+      ]) {
+        const res = await importEvents(load(file), { adminId: admin._id, apply: true });
+        expect(
+          res.filter((r) => r.action === 'error'),
+          file,
+        ).toEqual([]);
+        expect(res.filter((r) => r.action === 'create')).toHaveLength(count);
+      }
+      expect(await Event.countDocuments({ status: 'published' })).toBe(15);
+      const night = await Event.findOne({ venueName: "OG's Pizza & Grill" }).lean();
+      expect(night.recurrence.weekdays).toHaveLength(7);
+      expect(night.price).toMatchObject({ kind: 'paid', note: 'Monthly pass ₹399' });
+      expect(night.endsAt.toISOString()).toBe('2026-12-05T18:00:00.000Z'); // 23:30 IST
+    },
+  );
 });
