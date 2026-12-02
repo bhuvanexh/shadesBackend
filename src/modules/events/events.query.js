@@ -56,9 +56,10 @@ export const occurrencesBetween = async (
     .sort((a, b) => a.startsAt - b.startsAt);
 };
 
-// A repeating event (daily, weekly) shows only its next few dates in lists and counts, so one daily
-// series is two plans on the globe, not ninety (Phase 20). The full date list stays on the event page.
-export const SERIES_CAP = 2;
+// A repeating event (daily, weekly) shows only its next date in lists and counts, so one daily
+// series is one plan on the globe, not ninety (Phase 20 showed two; owner, Phase 30: one). The full
+// date list stays on the event page.
+export const SERIES_CAP = 1;
 /** Keep at most `n` occurrences of each repeating event, in the order given (nearest first). */
 export const capSeries = (occurrences, n = SERIES_CAP) => {
   const seen = new Map();
