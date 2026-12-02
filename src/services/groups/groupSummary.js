@@ -2,9 +2,20 @@
 // is live. A pending (suggested) or hidden group isn't shown. Kept apart from groups.service so
 // the event queries can use it without an import cycle.
 
-export const GROUP_POPULATE = 'name slug emoji color status';
+export const GROUP_POPULATE = 'name slug emoji color status links';
 
 export const groupSummary = (g) =>
   g && typeof g === 'object' && g.status === 'active'
-    ? { slug: g.slug, name: g.name, emoji: g.emoji, color: g.color }
+    ? {
+        slug: g.slug,
+        name: g.name,
+        emoji: g.emoji,
+        color: g.color,
+        // Where to join officially (the "I'm in" box shows them, Phase 28); public like the group page.
+        links: {
+          instagram: g.links?.instagram || '',
+          whatsapp: g.links?.whatsapp || '',
+          website: g.links?.website || '',
+        },
+      }
     : null;
