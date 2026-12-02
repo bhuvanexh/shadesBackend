@@ -11,7 +11,12 @@ import {
 } from '../../services/groups/groupLinks.js';
 import { assertClean } from '../events/events.build.js';
 import { GROUP_POPULATE, groupSummary } from '../../services/groups/groupSummary.js';
-import { goingFor, occurrencesBetween, toPublicOccurrence } from '../events/events.query.js';
+import {
+  capSeries,
+  goingFor,
+  occurrencesBetween,
+  toPublicOccurrence,
+} from '../events/events.query.js';
 
 // Organising groups (spec §13, Phase 11): public pages for the communities behind events.
 
@@ -184,7 +189,7 @@ export const listGroups = async (now = new Date()) => {
   const occ = await occurrencesBetween(now, new Date(now.getTime() + UPCOMING_DAYS * DAY_MS), {
     filter: { group: { $in: groups.map((g) => g._id) } },
   });
-  const live = occ.filter((o) => o.endsAt > now);
+  const live = capSeries(occ.filter((o) => o.endsAt > now));
   const going = await goingFor(live, null);
   const stats = new Map();
   for (const o of live) {
@@ -213,12 +218,11 @@ export const getGroup = async (slug, viewer = null, now = new Date()) => {
     occurrencesBetween(now, new Date(now.getTime() + UPCOMING_DAYS * DAY_MS), { filter }),
     occurrencesBetween(new Date(now.getTime() - PAST_DAYS * DAY_MS), now, { filter }),
   ]);
-  const allUpcoming = ahead.filter((o) => o.endsAt > now);
+  const allUpcoming = capSeries(ahead.filter((o) => o.endsAt > now));
   const upcoming = allUpcoming.slice(0, UPCOMING_MAX);
-  const past = behind
-    .filter((o) => o.endsAt <= now)
-    .sort((a, b) => b.startsAt - a.startsAt)
-    .slice(0, 20);
+  const past = capSeries(
+    behind.filter((o) => o.endsAt <= now).sort((a, b) => b.startsAt - a.startsAt),
+  ).slice(0, 20); // the latest two dates of a repeating event
   const going = await goingFor([...upcoming, ...past], viewer);
   const shape = (o) => ({
     ...toPublicOccurrence(o, { going, viewer, now }),

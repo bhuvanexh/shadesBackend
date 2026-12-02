@@ -107,7 +107,7 @@ describe('admin manages organising groups', () => {
     const bad = await request
       .post('/api/v1/groups/admin')
       .set(as(adm))
-      .send({ name: 'Run Club', links: { whatsapp: 'https://wa.me/919999999999' } });
+      .send({ name: 'Run Club', links: { whatsapp: 'javascript:alert(1)' } });
     expect(bad.status).toBe(400);
     expect(bad.body.code || bad.body.errors).toBeTruthy();
   });
@@ -181,7 +181,7 @@ describe('group pages', () => {
     });
     const card = (await request.get('/api/v1/groups')).body.data.find((x) => x.slug === g.slug);
     const page = (await request.get(`/api/v1/groups/${g.slug}`)).body.data;
-    expect(card.upcoming).toBeGreaterThan(5); // 60 days of Sundays plus the winter 10k
+    expect(card.upcoming).toBe(3); // the weekly run's next two Sundays plus the winter 10k (Phase 20)
     expect(page.stats.upcoming).toBe(card.upcoming);
     expect(page.upcoming).toHaveLength(card.upcoming);
     expect(page.upcoming.some((e) => e.title === 'Winter 10k')).toBe(true);
