@@ -131,6 +131,7 @@ describe('admin manages organising groups', () => {
       name: 'Delhi Run Club',
       emoji: '✨',
       color: '#ffb547',
+      links: { instagram: '', whatsapp: '', website: '' }, // where to join officially (Phase 28)
     });
     await request.patch(`/api/v1/groups/admin/${g._id}`).set(as(adm)).send({ status: 'hidden' });
     [item] = (await request.get('/api/v1/events').query(day)).body.data;
