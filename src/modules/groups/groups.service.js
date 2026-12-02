@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import OrganizingGroup, { GROUP_STATUS } from '../../models/OrganizingGroup.js';
 import Event, { EVENT_STATUS } from '../../models/Event.js';
+import EventType from '../../models/EventType.js';
 import ApiError from '../../utils/ApiError.js';
 import { DAY_MS } from '../../services/events/time.js';
 import {
@@ -25,7 +26,7 @@ export { GROUP_POPULATE, groupSummary };
 // plans that haven't ended, in the next 60 days.
 export const UPCOMING_DAYS = 60;
 const PAST_DAYS = 90;
-const LIST_MAX = 30; // groups in the browse list
+const LIST_MAX = 200; // groups in the browse list (the Catalogue's Groups panel lists them all)
 const UPCOMING_MAX = 100; // plans listed on one group page
 
 const LINK_ERRORS = {
@@ -181,7 +182,9 @@ export const rejectForEvent = async (event) => {
 
 /**
  * Groups people can browse, most active first: how many plans they have in the next UPCOMING_DAYS
- * (the same number the group page shows) and how many people are going to them.
+ * (the same number the group page shows) and how many people are going to them. Every live group is
+ * here, with or without plans; `types` are the kinds of plan the group has hosted or has coming up
+ * (the Groups panel's categories, Phase 26).
  */
 export const listGroups = async (now = new Date()) => {
   const groups = await OrganizingGroup.find({ status: GROUP_STATUS.ACTIVE }).lean();
@@ -191,6 +194,21 @@ export const listGroups = async (now = new Date()) => {
   });
   const live = capSeries(occ.filter((o) => o.endsAt > now));
   const going = await goingFor(live, null);
+  const kindRows = await Event.aggregate([
+    { $match: { group: { $in: groups.map((g) => g._id) }, status: EVENT_STATUS.PUBLISHED } },
+    { $group: { _id: { g: '$group', t: '$type' } } },
+  ]);
+  const typeDocs = await EventType.find({ _id: { $in: kindRows.map((r) => r._id.t) } })
+    .select('name emoji')
+    .lean();
+  const typeById = new Map(
+    typeDocs.map((t) => [String(t._id), { _id: String(t._id), name: t.name, emoji: t.emoji }]),
+  );
+  const kindsOf = new Map();
+  for (const r of kindRows) {
+    const t = typeById.get(String(r._id.t));
+    if (t) kindsOf.set(String(r._id.g), [...(kindsOf.get(String(r._id.g)) || []), t]);
+  }
   const stats = new Map();
   for (const o of live) {
     const key = String(o.event.group?._id || o.event.group); // populated by the query
@@ -204,6 +222,7 @@ export const listGroups = async (now = new Date()) => {
     .map((g) => ({
       ...toPublicGroup(g),
       ...(stats.get(String(g._id)) || { upcoming: 0, going: 0, next: null }),
+      types: (kindsOf.get(String(g._id)) || []).sort((a, b) => a.name.localeCompare(b.name)),
     }))
     .sort((a, b) => b.going - a.going || b.upcoming - a.upcoming || a.name.localeCompare(b.name))
     .slice(0, LIST_MAX);

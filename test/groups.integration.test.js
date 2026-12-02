@@ -138,6 +138,30 @@ describe('admin manages organising groups', () => {
   });
 });
 
+describe('the groups list (Phase 26)', () => {
+  it('lists every live group, with or without plans, with the kinds they host', async () => {
+    const hosting = await group({ name: 'Runners', slug: 'runners' });
+    const readers = await group({ name: 'Readers', slug: 'readers' });
+    await group({ name: 'Quiet Club', slug: 'quiet-club' }); // no events at all
+    await group({ name: 'Hidden', slug: 'hidden', status: 'rejected' });
+    await event({ group: hosting._id }); // 29 Nov, a run
+    await event({
+      group: readers._id,
+      type: types.books._id,
+      startsAt: ist('2026-11-10T10:00:00'), // in the past: still counts as a kind they host
+      endsAt: ist('2026-11-10T12:00:00'),
+    });
+    const list = (await request.get('/api/v1/groups')).body.data;
+    expect(list.map((g) => g.name).sort()).toEqual(['Quiet Club', 'Readers', 'Runners']);
+    const by = Object.fromEntries(list.map((g) => [g.name, g]));
+    expect(by.Runners.upcoming).toBe(1);
+    expect(by.Runners.types.map((t) => t.name)).toEqual(['Running']);
+    expect(by.Readers.upcoming).toBe(0);
+    expect(by.Readers.types.map((t) => t.name)).toEqual(['Book club']);
+    expect(by['Quiet Club'].types).toEqual([]);
+  });
+});
+
 describe('group pages', () => {
   it('lists upcoming and past events with counts; unknown or hidden groups are 404', async () => {
     const g = await group();
