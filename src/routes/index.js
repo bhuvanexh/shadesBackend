@@ -21,6 +21,7 @@ import groupRoutes from '../modules/groups/groups.routes.js';
 import aiRoutes from '../modules/ai/ai.routes.js';
 import draftRoutes from '../modules/drafts/drafts.routes.js';
 import instagramRoutes from '../modules/instagram/instagram.routes.js';
+import groupDraftRoutes from '../modules/groupDrafts/groupDrafts.routes.js';
 import requireFeature from '../middlewares/feature.js';
 
 // Parked and unmounted (DECISIONS): /feed and /matching (AI Match) since Phase 2, because they read
@@ -56,6 +57,7 @@ router.use('/config', configRoutes);
 router.use('/admin/ai', aiRoutes);
 router.use('/admin/drafts', draftRoutes);
 router.use('/admin/instagram', instagramRoutes);
+router.use('/admin/group-drafts', groupDraftRoutes);
 // Launch board, moderation, charts and the audit log (spec §14). Admin role only.
 router.use('/admin', adminRoutes);
 

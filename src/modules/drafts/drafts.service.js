@@ -187,6 +187,10 @@ export const readPost = async (post, { images = [], providerId = null, now = new
       }),
     );
   }
+  // Phase 33: handles this post tags feed "Groups you might add" (never fails the read).
+  await import('../groupDrafts/groupDrafts.service.js')
+    .then((m) => m.recordMentions(post, now))
+    .catch((err) => console.warn(`[drafts] mentions not recorded: ${err.message}`));
   post.outcome = made.length ? 'events' : data.post_kind === 'teaser' ? 'teaser' : data.post_kind;
   if (post.outcome === 'announcement') post.outcome = 'not_event'; // announced, but nothing readable
   await post.save();
