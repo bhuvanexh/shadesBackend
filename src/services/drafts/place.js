@@ -30,6 +30,34 @@ export const venueFit = (venue, { venueName, area }) => {
   return null;
 };
 
+// Short forms organisers use for Delhi NCR areas (Phase 31: "One8 Commune, GCR").
+const AREA_SHORT = {
+  gcr: 'Golf Course Road',
+  gcer: 'Golf Course Extension Road',
+  'golf course ext': 'Golf Course Extension Road',
+  cp: 'Connaught Place',
+  hkv: 'Hauz Khas Village',
+  gk: 'Greater Kailash',
+  'gk 1': 'Greater Kailash 1',
+  'gk 2': 'Greater Kailash 2',
+  'gk i': 'Greater Kailash 1',
+  'gk ii': 'Greater Kailash 2',
+  ssr: 'Sohna Road',
+  'cyber hub': 'Cyberhub',
+  ncr: '',
+};
+
+/** Pure: "GCR" → "Golf Course Road"; "GCR, Gurgaon" → "Golf Course Road, Gurgaon". */
+export const expandArea = (text) =>
+  String(text || '')
+    .split(',')
+    .map((part) => {
+      const key = normaliseText(part);
+      return key in AREA_SHORT ? AREA_SHORT[key] : part.trim();
+    })
+    .filter(Boolean)
+    .join(', ');
+
 /** Pure: our area matching the area text in a post (by name or label). */
 export const areaMatch = (text, list) => {
   const t = normaliseText(text);
@@ -45,9 +73,10 @@ export const areaMatch = (text, list) => {
  * → { source: 'library'|'osm'|'area', confidence: 'high'|'medium'|'low', name, area, areaKey,
  *     address, lng, lat, venueId?, label?, attribution? } or null.
  */
-export const suggestPlace = async ({ venueName = '', area = '', city = '' }) => {
+export const suggestPlace = async ({ venueName = '', area: rawArea = '', city = '' }) => {
+  const area = expandArea(rawArea);
   const { list } = await loadAreas();
-  const areaHit = areaMatch(area, list);
+  const areaHit = areaMatch(area, list) || areaMatch(area.split(',')[0], list);
 
   if (venueName) {
     for (const q of [venueName, `${venueName} ${area}`.trim()]) {

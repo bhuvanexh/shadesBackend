@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaMatch, venueFit } from './place.js';
+import { areaMatch, expandArea, venueFit } from './place.js';
 import { draftMatches } from './duplicates.js';
 
 describe('venueFit', () => {
@@ -14,6 +14,16 @@ describe('venueFit', () => {
   });
   it('is null for a different place', () => {
     expect(venueFit(flow, { venueName: 'PCO', area: 'Saket' })).toBeNull();
+  });
+});
+
+describe('expandArea', () => {
+  it('spells out short forms organisers use', () => {
+    expect(expandArea('GCR')).toBe('Golf Course Road');
+    expect(expandArea('GCR, Gurgaon')).toBe('Golf Course Road, Gurgaon');
+    expect(expandArea('HKV')).toBe('Hauz Khas Village');
+    expect(expandArea('Saket')).toBe('Saket');
+    expect(expandArea('')).toBe('');
   });
 });
 
