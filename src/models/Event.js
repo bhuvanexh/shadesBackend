@@ -14,6 +14,7 @@ export const EVENT_ORIGIN = Object.freeze({
   ADMIN: 'admin',
   SUBMISSION: 'submission',
   IMPORT: 'import',
+  AI: 'ai', // published from an AI draft of an organiser's post (Phase 31)
 });
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 

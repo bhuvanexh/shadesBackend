@@ -90,7 +90,7 @@ export const exceptionSchema = Joi.object({ date: dayKey.required() });
 
 export const adminEventListSchema = Joi.object({
   status: Joi.string().valid('draft', 'published', 'rejected', 'cancelled'),
-  origin: Joi.string().valid('admin', 'submission', 'import'),
+  origin: Joi.string().valid('admin', 'submission', 'import', 'ai'),
   type: objectId,
   q: Joi.string().trim().max(80).allow(''),
   when: Joi.string().valid('upcoming', 'past', 'all').default('upcoming'),

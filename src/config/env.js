@@ -38,6 +38,7 @@ validateJwtSecret(process.env.JWT_SECRET);
 const DEV_ONLY_IN_PRODUCTION = {
   GOOGLE_AUTH_MOCK: 'mocked Google sign-in lets anyone sign in as anyone',
   CATALOG_PROVIDER_MOCK: 'the mock catalogue serves fixture data instead of real search',
+  AI_PROVIDER_MOCK: 'mocked AI drafts would invent events from canned answers',
 };
 if ((process.env.NODE_ENV || 'development') === 'production') {
   const wrong = Object.entries(DEV_ONLY_IN_PRODUCTION).filter(
@@ -63,6 +64,23 @@ export const jwt = {
 };
 export const google = { clientId: process.env.GOOGLE_CLIENT_ID };
 export const gemini = { apiKey: process.env.GEMINI_API_KEY };
+// AI event drafts (Phase 31). Providers and their keys are managed in the admin panel (keys
+// encrypted with SECRETS_KEY); GEMINI_API_KEY above is the fallback when none is added there.
+export const aiDrafts = {
+  enabled: !['false', '0'].includes(String(process.env.AI_DRAFTS_ENABLED ?? '').toLowerCase()),
+  // Gemini model for the environment key (and the default for a new Gemini provider).
+  geminiModel: process.env.AI_GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  // Most images per post sent to the AI (~1,100 tokens each).
+  maxImages: Math.min(8, Math.max(0, Number(process.env.AI_MAX_IMAGES ?? 4) || 0)),
+  // Tests and offline development: a canned answer instead of any provider.
+  mock: process.env.AI_PROVIDER_MOCK === 'true',
+};
+// Venue location suggestions for drafts: OpenStreetMap Nominatim (usage policy: max 1 request a
+// second, an identifying User-Agent, attribution). NOMINATIM_MOCK=true never calls it.
+export const nominatim = {
+  url: process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org',
+  mock: process.env.NOMINATIM_MOCK === 'true',
+};
 export const spotify = {
   clientId: process.env.SPOTIFY_CLIENT_ID,
   clientSecret: process.env.SPOTIFY_CLIENT_SECRET,

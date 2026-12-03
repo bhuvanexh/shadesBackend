@@ -70,7 +70,7 @@ describe('shared pacing across processes', () => {
 });
 
 describe('production settings', () => {
-  it('refuses to start with mocked Google sign-in or a mocked catalogue', async () => {
+  it('refuses to start with mocked Google sign-in, a mocked catalogue or a mocked AI', async () => {
     vi.resetModules();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('GOOGLE_AUTH_MOCK', 'true');
@@ -81,6 +81,10 @@ describe('production settings', () => {
     await expect(import('../src/config/env.js')).rejects.toThrow(/CATALOG_PROVIDER_MOCK=true/);
     vi.resetModules();
     vi.stubEnv('CATALOG_PROVIDER_MOCK', 'false');
+    vi.stubEnv('AI_PROVIDER_MOCK', 'true');
+    await expect(import('../src/config/env.js')).rejects.toThrow(/AI_PROVIDER_MOCK=true/);
+    vi.resetModules();
+    vi.stubEnv('AI_PROVIDER_MOCK', 'false');
     const env = await import('../src/config/env.js');
     expect(env.trustProxy).toBe('loopback, linklocal, uniquelocal');
     vi.unstubAllEnvs();

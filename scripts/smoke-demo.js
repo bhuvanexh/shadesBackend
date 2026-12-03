@@ -138,11 +138,34 @@ try {
   if (current.isInterested !== original.isInterested)
     await request('/events/' + event._id + '/interest', { method: 'POST', auth: true });
 }
+// AI drafts (Phase 31). With AI_PROVIDER_MOCK=true a pasted post becomes a draft, which is then
+// rejected so the inbox stays clean; with a real provider only the read-only endpoints are checked.
+const aiStatus = await request('/admin/ai/status', { auth: true });
+const draftCounts = await request('/admin/drafts/counts', { auth: true });
+assert.equal(typeof draftCounts.open, 'number');
+if (aiStatus.mock) {
+  const pasted = await request('/admin/drafts/from-post', {
+    method: 'POST',
+    auth: true,
+    body: { caption: 'Smoke test board games night\nSunday 7 PM at a cafe' },
+  });
+  assert.equal(pasted.post.outcome, 'events');
+  for (const d of pasted.drafts)
+    await request('/admin/drafts/' + d._id + '/reject', {
+      method: 'POST',
+      auth: true,
+      body: { reason: 'other', note: 'smoke test' },
+    });
+}
 const personSession = await devLogin('sana_sketches');
 assert.equal(personSession.user.role, 'user');
 assert.equal(personSession.user.username, 'sana_sketches');
 token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
+await request('/admin/drafts/counts', { auth: true, status: 403 });
+await request('/admin/ai/providers', { auth: true, status: 403 });
 console.log(
-  'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, and a regular demo user with no admin access.',
+  'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, AI drafts inbox' +
+    (aiStatus.mock ? ' (mock read + reject)' : '') +
+    ', and a regular demo user with no admin access to events, drafts or AI keys.',
 );
