@@ -39,6 +39,7 @@ router.post(
   validate(rerunSchema),
   ok((req) => drafts.rerun(req.params.id, req.body)),
 );
+router.post('/posts/:id/refresh-media', ok((req) => drafts.refreshPostMedia(req.params.id)));
 router.get('/:id', ok((req) => drafts.get(req.params.id)));
 router.patch('/:id', validate(draftUpdateSchema), ok((req) => drafts.update(req.params.id, req.body)));
 router.post('/:id/reject', validate(draftRejectSchema), ok((req) => drafts.reject(req.params.id, req.body)));
