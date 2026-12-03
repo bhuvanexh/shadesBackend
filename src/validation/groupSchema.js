@@ -24,6 +24,8 @@ export const groupCreateSchema = Joi.object({
 export const groupUpdateSchema = Joi.object({
   ...groupFields,
   status: Joi.string().valid('active', 'hidden'),
+  // Instagram watching on or off (Phase 32)
+  watch: Joi.object({ enabled: Joi.boolean().required() }),
 }).min(1);
 
 /** What a submitter may send to suggest a group with their event. */

@@ -16,6 +16,8 @@ import { draftMatches } from '../../services/drafts/duplicates.js';
 import { DAY_MS, dayKey, istMidnight } from '../../services/events/time.js';
 import { occurrencesBetween } from '../events/events.query.js';
 import { createEvent } from '../events/events.admin.service.js';
+import { findPost } from '../../services/instagram/posts.js';
+import { explain, fetchImage } from '../../services/instagram/client.js';
 
 // AI event drafts (Phase 31): a post (pasted by the admin now; Instagram watching in Phase 32) is
 // read by the AI provider chain, checked by our own rules, matched to a place, compared with what's
@@ -209,29 +211,100 @@ export const fromPost = async (admin, body, now = new Date()) => {
         { postId: String(seen._id) },
       );
   }
-  if (group && !(await OrganizingGroup.exists({ _id: group })))
-    throw new ApiError(400, 'Choose a group from the list', [], 'BAD_GROUP');
-  const cleanHandle = String(handle || '').replace(/^@/, '').trim();
+  const picked = group ? await OrganizingGroup.findById(group).select('links').lean() : null;
+  if (group && !picked) throw new ApiError(400, 'Choose a group from the list', [], 'BAD_GROUP');
+  const cleanHandle =
+    String(handle || '').replace(/^@/, '').trim() || picked?.links?.instagram || '';
+
+  // Phase 32: with Instagram connected, a post link brings the caption and the images itself.
+  let fetched = null;
+  let fetchNote = '';
+  if (code) {
+    try {
+      const found = await findPost({ permalink, handle: cleanHandle });
+      if (found.post) fetched = found.post;
+      else fetchNote = found.reason;
+    } catch (err) {
+      fetchNote = explain(err);
+    }
+  }
+  if (!fetched && !caption && !images.length)
+    throw new ApiError(
+      400,
+      `${fetchNote || 'Couldn’t fetch that post'}. Paste the caption or add screenshots instead.`,
+      [],
+      'FETCH_FAILED',
+    );
+  const apiImages = fetched ? await imagesFor(fetched.media) : [];
+
   const post = await SocialPost.create({
-    platform: 'manual',
+    platform: fetched ? 'instagram' : 'manual',
     postId,
     handle: cleanHandle,
     group: group || (await groupForHandle(cleanHandle))?._id || null,
-    permalink,
-    caption,
-    postedAt: postedAt ? new Date(postedAt) : now,
+    permalink: fetched?.permalink || permalink,
+    caption: fetched ? [fetched.caption, caption].filter(Boolean).join('\n\n') : caption,
+    mediaType: fetched?.mediaType || '',
+    media: fetched?.media || [],
+    postedAt: fetched?.postedAt || (postedAt ? new Date(postedAt) : now),
     createdBy: admin._id,
   });
-  return readPost(post, { images, now });
+  const out = await readPost(post, { images: [...apiImages, ...images], now });
+  return { ...out, fetched: Boolean(fetched), fetchNote };
 };
 
-/** Read a post again, optionally with one chosen provider (pasted screenshots aren't kept). */
+/** The post's images, downloaded for the AI (videos and failed downloads are skipped). */
+export const imagesFor = async (media = []) => {
+  const out = [];
+  for (const m of media) {
+    if (out.length >= aiDrafts.maxImages) break;
+    if (m.kind === 'VIDEO') continue;
+    const img = await fetchImage(m.url);
+    if (img) out.push(img);
+  }
+  return out;
+};
+
+/**
+ * Read a post again, optionally with one chosen provider. An Instagram post's images are fetched
+ * again (their links expire); pasted screenshots aren't kept.
+ */
 export const rerun = async (postId, { providerId = null, images = [] } = {}, now = new Date()) => {
   assertEnabled();
   if (!mongoose.isValidObjectId(postId)) throw new ApiError(404, 'Post not found');
   const post = await SocialPost.findById(postId);
   if (!post) throw new ApiError(404, 'Post not found');
-  return readPost(post, { images, providerId, now });
+  let apiImages = [];
+  if (post.permalink && post.handle) {
+    const fresh = await refreshMedia(post).catch(() => null);
+    if (fresh) apiImages = await imagesFor(post.media);
+  }
+  return readPost(post, { images: [...apiImages, ...images], providerId, now });
+};
+
+/** Fresh image links for an Instagram post (they expire after some days). → true when updated. */
+export const refreshMedia = async (post) => {
+  if (!instagramCode(post.permalink) || !post.handle) return false;
+  const found = await findPost({ permalink: post.permalink, handle: post.handle });
+  if (!found.post) return false;
+  post.media = found.post.media;
+  if (post.platform === 'manual') post.platform = 'instagram';
+  await post.save();
+  return true;
+};
+
+/** Admin: refresh a post's image links, for the draft page. */
+export const refreshPostMedia = async (postId) => {
+  if (!mongoose.isValidObjectId(postId)) throw new ApiError(404, 'Post not found');
+  const post = await SocialPost.findById(postId);
+  if (!post) throw new ApiError(404, 'Post not found');
+  let ok = false;
+  try {
+    ok = await refreshMedia(post);
+  } catch (err) {
+    throw new ApiError(502, explain(err), [], 'INSTAGRAM_FAILED');
+  }
+  return { refreshed: ok, media: post.media };
 };
 
 // ── The inbox ────────────────────────────────────────────────────────────
@@ -259,10 +332,11 @@ export const counts = async () => {
   };
 };
 
-/** tab: ready | incomplete | duplicates | published | rejected */
-export const list = async ({ tab = 'ready', page = 1 } = {}) => {
-  const filter =
-    tab === 'duplicates'
+/** tab: ready | incomplete | duplicates | published | rejected; or every draft of one post. */
+export const list = async ({ tab = 'ready', page = 1, post = null } = {}) => {
+  const filter = post
+    ? { post }
+    : tab === 'duplicates'
       ? { status: { $in: OPEN }, 'meta.duplicates.0': { $exists: true } }
       : { status: tab };
   const sort = OPEN.includes(tab) || tab === 'duplicates' ? { 'fields.date': 1, createdAt: -1 } : { reviewedAt: -1 };

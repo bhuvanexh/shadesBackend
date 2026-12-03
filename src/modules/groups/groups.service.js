@@ -94,6 +94,11 @@ export const listAllGroups = async () => {
     ...toPublicGroup(g),
     status: g.status,
     eventCount: byId.get(String(g._id)) || 0,
+    watch: {
+      enabled: g.watch?.enabled !== false,
+      lastCheckedAt: g.watch?.lastCheckedAt || null,
+      lastError: g.watch?.lastError || '',
+    },
     suggestedBy: g.suggestedBy ? String(g.suggestedBy) : null,
   }));
 };
@@ -126,6 +131,7 @@ export const updateGroup = async (id, body) => {
   for (const key of ['name', 'description', 'emoji', 'color', 'status'])
     if (key in body) group[key] = body[key];
   if (body.links) group.links = cleanLinks(body.links, group.links?.toObject?.() || group.links);
+  if (body.watch) group.set('watch.enabled', body.watch.enabled);
   await group.save();
   return { ...toPublicGroup(group), status: group.status };
 };

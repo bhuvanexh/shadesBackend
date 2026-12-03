@@ -75,6 +75,12 @@ export const aiDrafts = {
   // Tests and offline development: a canned answer instead of any provider.
   mock: process.env.AI_PROVIDER_MOCK === 'true',
 };
+// Instagram watching (Phase 32): the connection itself (app id, secret, token) is saved in Admin → AI.
+export const instagram = {
+  graphVersion: process.env.META_GRAPH_VERSION || 'v23.0',
+  // Kill switch for the scheduled checks (09:00, 14:00, 20:00 IST) and group scans.
+  watchEnabled: !['false', '0'].includes(String(process.env.INSTAGRAM_WATCH_ENABLED ?? '').toLowerCase()),
+};
 // Venue location suggestions for drafts: OpenStreetMap Nominatim (usage policy: max 1 request a
 // second, an identifying User-Agent, attribution). NOMINATIM_MOCK=true never calls it.
 export const nominatim = {

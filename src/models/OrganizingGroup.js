@@ -37,6 +37,14 @@ const organizingGroupSchema = new mongoose.Schema(
       default: GROUP_STATUS.ACTIVE,
       index: true,
     },
+    // Instagram watching (Phase 32): its posts are checked for events 3 times a day unless paused.
+    watch: {
+      enabled: { type: Boolean, default: true },
+      lastCheckedAt: { type: Date, default: null },
+      lastPostAt: { type: Date, default: null }, // newest post seen
+      lastError: { type: String, default: '', maxlength: 300 },
+      lastDrafts: { type: Number, default: 0 }, // drafts made by the last check
+    },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     suggestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },

@@ -18,8 +18,10 @@ await scheduleRarity();
 const { scheduleCatalog } = await import('./src/queues/catalog.queue.js');
 const { catalog: catalogConfig } = await import('./src/config/env.js');
 await scheduleCatalog({ importEnabled: catalogConfig.importEnabled });
+const { scheduleInstagramWatch } = await import('./src/queues/instagramWatch.queue.js');
+await scheduleInstagramWatch();
 console.log(
-  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST), rarity-recompute (hourly), ' +
+  'Workers registered: letterboxd-fetch, goodreads-fetch, embedding-generate, guest-cleanup (daily 03:30 IST), bump-expiry (daily 03:45 IST), rarity-recompute (hourly), instagram-watch (09:00, 14:00, 20:00 IST; draft expiry 04:15), ' +
     `catalog-maintenance (India chart 02:45, trending 03:05, reconcile 03:15, releases Sat 02:00, refresh Sun 04:30, import ${catalogConfig.importEnabled ? 'every 30 min' : 'off'})`,
 );
 

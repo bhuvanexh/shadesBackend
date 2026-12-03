@@ -16,6 +16,8 @@ vi.mock('../src/queues/index.js', () => {
     scheduleRarity: vi.fn(async () => null),
     catalogQueue: stub(),
     scheduleCatalog: vi.fn(async () => null),
+    instagramWatchQueue: stub(),
+    scheduleInstagramWatch: vi.fn(async () => null),
   };
 });
 vi.mock('../src/services/embedding/index.js', () => ({

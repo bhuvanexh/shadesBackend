@@ -21,7 +21,11 @@ export const fromPostSchema = Joi.object({
   group: objectId.allow(null, ''),
   postedAt: Joi.date().iso().allow(null),
   images: Joi.array().items(image).max(6).default([]),
-}).custom((v, h) => (v.caption || v.images.length ? v : h.message('Paste the caption or add a screenshot')));
+}).custom((v, h) =>
+  v.caption || v.images.length || v.permalink
+    ? v
+    : h.message('Paste the post link, the caption or a screenshot'),
+);
 
 export const rerunSchema = Joi.object({
   providerId: objectId.allow(null),
@@ -33,6 +37,7 @@ export const draftListSchema = Joi.object({
     .valid('ready', 'incomplete', 'duplicates', 'published', 'rejected')
     .default('ready'),
   page: Joi.number().integer().min(1).max(500).default(1),
+  post: objectId,
 });
 
 export const postListSchema = Joi.object({
