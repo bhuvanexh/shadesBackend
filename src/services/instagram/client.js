@@ -108,11 +108,8 @@ const shortcodeOf = (permalink) =>
   (/instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,})/.exec(permalink || '') || [])[1] ||
   null;
 
-/**
- * Pure: posts as the API lists them (newest first, except pinned ones, which Instagram shows first
- * whatever their date) → our shape, with `pinned` guessed from date order: a post at the top that is
- * older than one listed after it. Meta documents no pinned field, so this is a best guess.
- */
+/** Pure: posts as the API lists them (newest first) → our shape. Meta's API doesn't mark pinned
+ * posts, and a date-order guess didn't work on live accounts (Phase 34), so there's no pinned flag. */
 export const toPosts = (media = []) => {
   const list = media.map((m) => ({
     id: m.id,
@@ -129,15 +126,7 @@ export const toPosts = (media = []) => {
         : m.media_url
           ? [{ url: m.media_url, kind: m.media_type || 'IMAGE' }]
           : [],
-    pinned: false,
   }));
-  // Pinned posts sit at the top (Instagram allows 3). Walk from the top while a post is older than
-  // the newest of everything below it.
-  for (let i = 0; i < Math.min(3, list.length - 1); i += 1) {
-    const below = list.slice(i + 1).map((p) => p.postedAt?.getTime() || 0);
-    if ((list[i].postedAt?.getTime() || 0) < Math.max(...below)) list[i].pinned = true;
-    else break;
-  }
   return list;
 };
 

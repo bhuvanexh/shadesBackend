@@ -82,7 +82,7 @@ const draft = (handle = 'https://www.instagram.com/lodhireads/') =>
   request.post('/api/v1/admin/group-drafts').set(as(admin)).send({ handle });
 
 describe('group drafts', () => {
-  it('drafts a group from the profile, pinned posts first, then creates it', async () => {
+  it('drafts a group from its profile and latest posts (6 at most, one image each up to 4), then creates it', async () => {
     const res = await draft().expect(200);
     const d = res.body.data;
     expect(d.fields).toMatchObject({
@@ -90,9 +90,11 @@ describe('group drafts', () => {
       emoji: '📚',
       links: { instagram: 'lodhireads', whatsapp: 'https://chat.whatsapp.com/xyz', website: 'https://lodhireads.in/' },
     });
-    expect(d.meta).toMatchObject({ pinned: 1, postsRead: 3, sessions: ['Every Sunday 10:30 am, Lodhi Garden'] });
+    expect(d.meta).toMatchObject({ postsRead: 3, imagesSent: 3, sessions: ['Every Sunday 10:30 am, Lodhi Garden'] });
+    expect(d.meta.pinned).toBeUndefined();
     expect(d.meta.profile).toMatchObject({ biography: 'Silent reading in Lodhi Garden, every Sunday', followers: 42000 });
-    expect(prompts[0].prompt.indexOf('POST 1 (PINNED)')).toBeGreaterThan(0);
+    expect(prompts[0].prompt).toContain('POST 1, 2026-06-01');
+    expect(prompts[0].prompt).not.toContain('(PINNED)');
     expect(prompts[0].images).toBe(3);
 
     await draft().expect(409); // one open draft per handle

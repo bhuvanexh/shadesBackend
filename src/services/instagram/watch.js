@@ -9,7 +9,8 @@ import { imagesFor, readPost } from '../../modules/drafts/drafts.service.js';
 
 // Watching groups' Instagram accounts (Phase 32). Scheduled checks read the newest 10 posts of
 // each active group with a handle (3 times a day); a scan (a new group, or "Scan now") reads its
-// pinned posts and its last 5. A post read before, by either route, is never read again.
+// last 5 posts. A post read before, by either route, is never read again (so a check of an account
+// with nothing new uses no AI tokens).
 
 export const SCHEDULED_LIMIT = 10;
 export const SCAN_LATEST = 5;
@@ -19,9 +20,7 @@ export const MAX_AGE_DAYS = 21;
 /** Pure: which posts to read. mode 'scheduled' | 'scan'. */
 export const pickPosts = (posts, mode, now = new Date()) => {
   if (mode === 'scan') {
-    const pinned = posts.filter((p) => p.pinned);
-    const latest = posts.filter((p) => !p.pinned).slice(0, SCAN_LATEST);
-    return [...pinned, ...latest];
+    return posts.slice(0, SCAN_LATEST);
   }
   return posts
     .filter((p) => !p.postedAt || now - p.postedAt < MAX_AGE_DAYS * DAY_MS)
@@ -49,7 +48,7 @@ export const scanGroup = async (groupId, { mode = 'scheduled', now = new Date(),
       igId: conn.igId,
       token: conn.token,
       handle,
-      limit: mode === 'scan' ? 15 : SCHEDULED_LIMIT,
+      limit: mode === 'scan' ? SCAN_LATEST : SCHEDULED_LIMIT,
     }));
     await clearError();
   } catch (err) {

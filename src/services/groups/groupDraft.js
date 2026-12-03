@@ -28,13 +28,13 @@ export const GROUP_SCHEMA = Object.freeze({
 
 /**
  * profile: { username, name, biography, website, followers_count }
- * posts:   [{ caption, pinned, postedAt }] (pinned first)
+ * posts:   [{ caption, postedAt }] (newest first)
  */
 export const buildGroupPrompt = ({ profile = {}, posts = [], imageCount = 0, kinds = [] }) => {
   const list = posts
     .map(
       (p, i) =>
-        `POST ${i + 1}${p.pinned ? ' (PINNED)' : ''}${p.postedAt ? `, ${new Date(p.postedAt).toISOString().slice(0, 10)}` : ''}:\n${(p.caption || '(no caption)').slice(0, 1500)}`,
+        `POST ${i + 1}${p.postedAt ? `, ${new Date(p.postedAt).toISOString().slice(0, 10)}` : ''}:\n${(p.caption || '(no caption)').slice(0, 1500)}`,
     )
     .join('\n\n');
   return `You describe a community or event organiser in Delhi NCR, India, for a page on an events map, from their Instagram account.
@@ -45,7 +45,7 @@ ACCOUNT
 - Bio: ${profile.biography || '(none)'}
 - Website: ${profile.website || '(none)'}
 - Followers: ${profile.followers_count ?? 'unknown'}
-${imageCount ? `- ${imageCount} image(s) from its pinned or latest posts follow this text.\n` : ''}
+${imageCount ? `- ${imageCount} image(s) from its latest posts follow this text.\n` : ''}
 RULES
 1. Use only what the account says. Never invent links, places or schedules.
 2. is_organiser: true if it runs events, meetups or a community people can join; false for a brand, venue-only page, influencer or media page.
@@ -54,7 +54,7 @@ RULES
 5. emoji: one emoji that fits what they do. color: one hex colour like "#4f9dff" that fits their look or theme.
 6. kind: one or two words (e.g. "book club", "board games", "running", "comedy", "social"). Prefer one of: ${kinds.length ? kinds.join(', ') : 'any'}.
 7. whatsapp_link: a WhatsApp group or channel link, or a Telegram link, only if one is written in the bio or posts. website: their own site or booking page only if written.
-8. sessions: their regular sessions, each as a short line ("Every Sunday 10:30 am to 1:30 pm, Lodhi Garden"). Pinned posts often describe these. Empty if none.
+8. sessions: their regular sessions, each as a short line ("Every Sunday 10:30 am to 1:30 pm, Lodhi Garden"). Empty if none.
 9. areas: the localities they usually meet in, as written. evidence: where the key facts came from (bio, post 2, image 1).
 
 Answer with JSON only:

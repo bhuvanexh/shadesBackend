@@ -23,7 +23,9 @@ import { imagesFor } from '../drafts/drafts.service.js';
 // the admin.
 
 export const SUGGEST_MIN = 2; // shown once tagged this many times (owner: 2–3)
-const POSTS_READ = 12;
+// Owner, Phase 34: 6 posts; images as for an event read (AI_MAX_IMAGES, 4 by default), one from
+// each of the latest posts. Captions are cheap; images cost ~1,100 tokens each.
+const POSTS_READ = 6;
 
 const groupHandles = async () =>
   (await OrganizingGroup.find({ 'links.instagram': { $nin: ['', null] } }).select('links.instagram').lean()).map(
@@ -48,14 +50,13 @@ export const draftFromInstagram = async (admin, { handle: raw }) => {
   let profile;
   let posts;
   try {
-    ({ profile, posts } = await accountPosts({ igId: conn.igId, token: conn.token, handle, limit: 15 }));
+    ({ profile, posts } = await accountPosts({ igId: conn.igId, token: conn.token, handle, limit: POSTS_READ }));
   } catch (err) {
     throw new ApiError(502, explain(err), [], 'INSTAGRAM_FAILED');
   }
-  const pinned = posts.filter((p) => p.pinned);
-  const chosen = [...pinned, ...posts.filter((p) => !p.pinned)].slice(0, POSTS_READ);
-  // Images: the pinned posts' first, then the latest posts'.
-  const images = await imagesFor(chosen.flatMap((p) => p.media.slice(0, 2)));
+  const chosen = posts.slice(0, POSTS_READ);
+  // One image from each of the latest posts (imagesFor stops at AI_MAX_IMAGES).
+  const images = await imagesFor(chosen.flatMap((p) => p.media.slice(0, 1)));
   const kinds = (await EventType.find({ active: true }).select('name').lean()).map((t) => t.name);
 
   let result;
@@ -85,7 +86,6 @@ export const draftFromInstagram = async (admin, { handle: raw }) => {
         posts: profile.media_count ?? null,
         picture: profile.profile_picture_url || '', // admin only; Instagram's link expires
       },
-      pinned: pinned.length,
       postsRead: chosen.length,
       imagesSent: images.length,
       provider: result.provider,
