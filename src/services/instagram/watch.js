@@ -9,19 +9,20 @@ import { imagesFor, readPost } from '../../modules/drafts/drafts.service.js';
 
 // Watching groups' Instagram accounts (Phase 32). Scheduled checks read the newest 10 posts of
 // each active group with a handle (3 times a day); a scan (a new group, or "Scan now") reads its
-// pinned posts and its last 5. A post read before, by either route, is never read again.
+// last 5 posts. A post read before, by either route, is never read again (so a check of an account
+// with nothing new uses no AI tokens).
 
 export const SCHEDULED_LIMIT = 10;
 export const SCAN_LATEST = 5;
 // A scheduled check ignores posts older than this (a group added long after it posted).
 export const MAX_AGE_DAYS = 21;
+// A post every AI provider failed on is tried again at the next checks, this many times in all.
+export const MAX_TRIES = 3;
 
 /** Pure: which posts to read. mode 'scheduled' | 'scan'. */
 export const pickPosts = (posts, mode, now = new Date()) => {
   if (mode === 'scan') {
-    const pinned = posts.filter((p) => p.pinned);
-    const latest = posts.filter((p) => !p.pinned).slice(0, SCAN_LATEST);
-    return [...pinned, ...latest];
+    return posts.slice(0, SCAN_LATEST);
   }
   return posts
     .filter((p) => !p.postedAt || now - p.postedAt < MAX_AGE_DAYS * DAY_MS)
@@ -38,7 +39,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const scanGroup = async (groupId, { mode = 'scheduled', now = new Date(), gapMs = 4500 } = {}) => {
   const group = await OrganizingGroup.findById(groupId);
   const handle = group?.links?.instagram;
-  const summary = { group: group?.name || String(groupId), read: 0, drafts: 0, skipped: 0, errors: [] };
+  const summary = {
+    group: group?.name || String(groupId),
+    read: 0,
+    drafts: 0,
+    skipped: 0,
+    retried: 0,
+    aiDown: false,
+    errors: [],
+  };
   if (!group || !handle) return { ...summary, errors: ['No Instagram handle'] };
   const conn = await getConnection();
   if (!conn) return { ...summary, errors: ['Instagram isn’t connected'] };
@@ -49,7 +58,7 @@ export const scanGroup = async (groupId, { mode = 'scheduled', now = new Date(),
       igId: conn.igId,
       token: conn.token,
       handle,
-      limit: mode === 'scan' ? 15 : SCHEDULED_LIMIT,
+      limit: mode === 'scan' ? SCAN_LATEST : SCHEDULED_LIMIT,
     }));
     await clearError();
   } catch (err) {
@@ -62,34 +71,45 @@ export const scanGroup = async (groupId, { mode = 'scheduled', now = new Date(),
   }
 
   const chosen = pickPosts(posts, mode, now);
-  const seen = new Set(
-    (await SocialPost.find({ postId: { $in: chosen.map(postIdOf) } }).select('postId').lean()).map(
-      (p) => p.postId,
+  // Posts read before are skipped, except ones every provider failed on (retried, MAX_TRIES in all).
+  const known = new Map(
+    (await SocialPost.find({ postId: { $in: chosen.map(postIdOf) } }).select('postId outcome tries').lean()).map(
+      (p) => [p.postId, p],
     ),
   );
   for (const p of chosen) {
-    if (seen.has(postIdOf(p))) {
+    const before = known.get(postIdOf(p));
+    if (before && (before.outcome !== 'error' || (before.tries || 0) >= MAX_TRIES)) {
       summary.skipped += 1;
       continue;
     }
-    if (summary.read) await sleep(gapMs);
-    const post = await SocialPost.create({
-      platform: 'instagram',
-      postId: postIdOf(p),
-      handle,
-      group: group._id,
-      permalink: p.permalink,
-      caption: p.caption,
-      mediaType: p.mediaType,
-      media: p.media,
-      postedAt: p.postedAt,
-    });
+    if (summary.read || summary.errors.length) await sleep(gapMs);
+    const post = before
+      ? await SocialPost.findById(before._id)
+      : await SocialPost.create({
+          platform: 'instagram',
+          postId: postIdOf(p),
+          handle,
+          group: group._id,
+          permalink: p.permalink,
+          caption: p.caption,
+          mediaType: p.mediaType,
+          media: p.media,
+          postedAt: p.postedAt,
+        });
+    if (before) post.media = p.media; // fresh image links for the retry
     try {
-      const out = await readPost(post, { images: await imagesFor(p.media), now });
+      const out = await readPost(post, { images: await imagesFor(p.media, { caption: p.caption }), now });
       summary.read += 1;
       summary.drafts += out.drafts.length;
+      if (before) summary.retried += 1;
     } catch (err) {
       summary.errors.push(`${p.permalink}: ${err.message}`.slice(0, 300));
+      // Every provider failed (limits, outage, keys): stop here and leave the rest for the next check.
+      if (err.code === 'AI_FAILED') {
+        summary.aiDown = true;
+        break;
+      }
     }
   }
 
@@ -114,7 +134,13 @@ export const watchAll = async ({ now = new Date(), gapMs } = {}) => {
     .select('_id')
     .lean();
   const results = [];
-  for (const g of groups) results.push(await scanGroup(g._id, { mode: 'scheduled', now, gapMs }));
+  for (const g of groups) {
+    const r = await scanGroup(g._id, { mode: 'scheduled', now, gapMs });
+    results.push(r);
+    // No AI provider can read right now: the other groups wait for the next check (their posts
+    // stay unread, so nothing is lost and no calls are wasted).
+    if (r.aiDown) return { groups: results.length, results, stopped: 'every AI provider failed', left: groups.length - results.length };
+  }
   return { groups: results.length, results };
 };
 

@@ -10,6 +10,7 @@ import ApiError from '../../utils/ApiError.js';
 import { aiDrafts } from '../../config/env.js';
 import { clientFor, loadChain, runChain } from '../../services/ai/index.js';
 import { assertExtractionShape, buildPrompt, EXTRACTION_SCHEMA } from '../../services/drafts/prompt.js';
+import { imageBudget } from '../../services/drafts/lineup.js';
 import { normalizeEvent } from '../../services/drafts/normalize.js';
 import { suggestPlace } from '../../services/drafts/place.js';
 import { draftMatches } from '../../services/drafts/duplicates.js';
@@ -111,7 +112,9 @@ const duplicatesFor = async (fields, place, { excludeDraft = null, excludePost =
  */
 export const readPost = async (post, { images = [], providerId = null, now = new Date() } = {}) => {
   const types = await EventType.find({ active: true }).select('name slug').lean();
-  const sent = images.slice(0, aiDrafts.maxImages);
+  // Usually AI_MAX_IMAGES; more for a line-up carousel (Phase 34).
+  const sent = images.slice(0, budgetFor(post.caption, images.length));
+  post.tries = (post.tries || 0) + 1;
   const prompt = buildPrompt({
     handle: post.handle,
     postedAt: post.postedAt,
@@ -205,8 +208,10 @@ export const fromPost = async (admin, body, now = new Date()) => {
   const code = instagramCode(permalink);
   const postId = code ? `ig:${code}` : `manual:${crypto.randomUUID()}`;
   if (code) {
-    const seen = await SocialPost.findOne({ postId }).select('_id').lean();
-    if (seen)
+    const seen = await SocialPost.findOne({ postId }).select('_id outcome').lean();
+    // A post every provider failed on before is simply read again (Phase 34).
+    if (seen?.outcome === 'error') await SocialPost.deleteOne({ _id: seen._id });
+    else if (seen)
       throw new ApiError(
         409,
         'This post has been read before. Open its drafts, or re-run it from there.',
@@ -239,7 +244,7 @@ export const fromPost = async (admin, body, now = new Date()) => {
       [],
       'FETCH_FAILED',
     );
-  const apiImages = fetched ? await imagesFor(fetched.media) : [];
+  const apiImages = fetched ? await imagesFor(fetched.media, { caption: fetched.caption }) : [];
 
   const post = await SocialPost.create({
     platform: fetched ? 'instagram' : 'manual',
@@ -257,11 +262,23 @@ export const fromPost = async (admin, body, now = new Date()) => {
   return { ...out, fetched: Boolean(fetched), fetchNote };
 };
 
-/** The post's images, downloaded for the AI (videos and failed downloads are skipped). */
-export const imagesFor = async (media = []) => {
+const budgetFor = (caption, imageCount) =>
+  imageBudget({
+    caption,
+    imageCount,
+    max: aiDrafts.maxImages,
+    lineupMax: aiDrafts.lineupMaxImages,
+  });
+
+/**
+ * The post's images, downloaded for the AI (videos and failed downloads are skipped): the usual
+ * AI_MAX_IMAGES, or more when `caption` reads like a line-up and there are more slides (Phase 34).
+ */
+export const imagesFor = async (media = [], { caption = '' } = {}) => {
   const out = [];
+  const limit = budgetFor(caption, media.filter((m) => m.kind !== 'VIDEO').length);
   for (const m of media) {
-    if (out.length >= aiDrafts.maxImages) break;
+    if (out.length >= limit) break;
     if (m.kind === 'VIDEO') continue;
     const img = await fetchImage(m.url);
     if (img) out.push(img);
@@ -281,7 +298,7 @@ export const rerun = async (postId, { providerId = null, images = [] } = {}, now
   let apiImages = [];
   if (post.permalink && post.handle) {
     const fresh = await refreshMedia(post).catch(() => null);
-    if (fresh) apiImages = await imagesFor(post.media);
+    if (fresh) apiImages = await imagesFor(post.media, { caption: post.caption });
   }
   return readPost(post, { images: [...apiImages, ...images], providerId, now });
 };

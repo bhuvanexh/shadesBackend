@@ -31,6 +31,9 @@ const socialPostSchema = new mongoose.Schema(
     postedAt: { type: Date, default: null },
     outcome: { type: String, enum: POST_OUTCOMES, default: 'pending', index: true },
     error: { type: String, default: '', maxlength: 500 },
+    // AI reads tried (Phase 34): a post every provider failed on is retried at the next checks,
+    // up to MAX_TRIES, then left alone.
+    tries: { type: Number, default: 0 },
     ai: {
       provider: { type: String, default: '' },
       model: { type: String, default: '' },

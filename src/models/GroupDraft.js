@@ -36,7 +36,6 @@ const groupDraftSchema = new mongoose.Schema(
       areas: { type: [String], default: [] },
       evidence: { type: String, default: '' },
       warnings: { type: [String], default: [] },
-      pinned: { type: Number, default: 0 },
       postsRead: { type: Number, default: 0 },
       imagesSent: { type: Number, default: 0 },
       provider: { type: String, default: '' },

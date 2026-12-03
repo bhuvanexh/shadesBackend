@@ -26,10 +26,10 @@ describe('toPosts', () => {
     expect(video.media).toEqual([]);
   });
 
-  it('guesses pinned posts from date order (older ones listed on top)', () => {
-    const posts = toPosts([m('PIN001', '06-01'), m('PIN002', '09-10'), m('NEW001', '12-02'), m('NEW002', '12-01')]);
-    expect(posts.map((p) => p.pinned)).toEqual([true, true, false, false]);
-    expect(toPosts([m('A0001', '12-02'), m('B0001', '12-01')]).some((p) => p.pinned)).toBe(false);
+  it('keeps the API’s order and marks nothing as pinned (Meta has no such field)', () => {
+    const posts = toPosts([m('OLD001', '06-01'), m('NEW001', '12-02')]);
+    expect(posts.map((p) => p.shortcode)).toEqual(['OLD001', 'NEW001']);
+    expect(posts.every((p) => !('pinned' in p))).toBe(true);
   });
 });
 
@@ -39,9 +39,9 @@ describe('pickPosts', () => {
     m('PIN001', '06-01'),
     ...Array.from({ length: 12 }, (_, i) => m(`NEW0${String(i).padStart(2, '0')}`, `11-${String(30 - i).padStart(2, '0')}`)),
   ]);
-  it('a scan reads the pinned posts and the last 5', () => {
+  it('a scan reads the latest 5', () => {
     const picked = pickPosts(posts, 'scan', now);
-    expect(picked.map((p) => p.shortcode)).toEqual(['PIN001', 'NEW000', 'NEW001', 'NEW002', 'NEW003', 'NEW004']);
+    expect(picked.map((p) => p.shortcode)).toEqual(['PIN001', 'NEW000', 'NEW001', 'NEW002', 'NEW003']);
   });
   it('a scheduled check reads up to 10 recent posts and skips old ones', () => {
     const picked = pickPosts(posts, 'scheduled', now);
