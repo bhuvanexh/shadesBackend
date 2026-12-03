@@ -96,6 +96,18 @@ describe('normalizeEvent', () => {
     expect(noDate.fields.recurrence).toBeNull();
   });
 
+  it('starts a series whose first date has passed from its next date', () => {
+    // "Every Sunday from 15 November", read on Thursday 3 December → Sunday 6 December
+    const series = normalizeEvent({ ...chess, repeat: 'weekly', date: '2026-11-15' }, ctx);
+    expect(series.fields.date).toBe('2026-12-06');
+    expect(series.fields.recurrence.weekdays).toEqual([0]);
+    expect(series.status).toBe('ready');
+    expect(series.meta.warnings.join(' ')).toMatch(/starts from 2026-12-06/);
+    // An ended series stays in the past.
+    const ended = normalizeEvent({ ...chess, repeat: 'weekly', date: '2026-11-01', until: '2026-11-29' }, ctx);
+    expect(ended.status).toBe('incomplete');
+  });
+
   it('keeps teasers incomplete, with the teaser details in meta', () => {
     const { status, meta, fields } = normalizeEvent(
       {

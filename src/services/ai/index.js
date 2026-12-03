@@ -131,7 +131,7 @@ export const runChain = async (
           attempts,
         };
       } catch (err) {
-        if (record) await bump(client, { calls: 1, errors: 1 }, now);
+        if (record) await bump(client, { calls: 1, failures: 1 }, now);
         const message =
           err instanceof AiCallError ? err.message : `unreadable answer (${err.message})`;
         attempts.push({ provider: client.label, model, error: message.slice(0, 300) });

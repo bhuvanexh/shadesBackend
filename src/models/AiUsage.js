@@ -8,7 +8,7 @@ const aiUsageSchema = new mongoose.Schema(
     provider: { type: String, required: true },
     label: { type: String, default: '' },
     calls: { type: Number, default: 0 },
-    errors: { type: Number, default: 0 },
+    failures: { type: Number, default: 0 },
     promptTokens: { type: Number, default: 0 },
     outputTokens: { type: Number, default: 0 },
     images: { type: Number, default: 0 },

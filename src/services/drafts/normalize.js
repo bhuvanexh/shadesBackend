@@ -1,5 +1,5 @@
 import { isProfane } from '../moderation/profanity.js';
-import { DAY_MS, addDays, dayKey, isDayKey } from '../events/time.js';
+import { DAY_MS, addDays, dayKey, isDayKey, weekdayOf } from '../events/time.js';
 import { priceOf, recurrenceOf } from '../events/importEvents.js';
 
 // Our own checks on what the AI read (Phase 31). Pure: one AI event → the draft's editable
@@ -92,6 +92,30 @@ export const normalizeEvent = (ai = {}, ctx = {}) => {
     date = null;
   }
   if (date && date < addDays(posted, -1)) warnings.push('The date is before the post was published: check the year');
+
+  // Repeat. A series whose first date has passed starts from its next date instead ("every Sunday
+  // from 15 Nov", read on 3 Dec, starts on 6 Dec).
+  let recurrence = null;
+  const repeat = text(ai.repeat, 20).toLowerCase();
+  if (REPEAT_TO_IMPORT[repeat]) {
+    if (!date) warnings.push(`It repeats (${repeat}) but no first date was read`);
+    else {
+      const until = isDayKey(text(ai.until, 10)) ? text(ai.until, 10) : '';
+      const r = recurrenceOf(REPEAT_TO_IMPORT[repeat], date, until);
+      if (r.recurrence) {
+        recurrence = r.recurrence;
+        if (date < today) {
+          let next = today;
+          while (!recurrence.weekdays.includes(weekdayOf(next))) next = addDays(next, 1);
+          if (!until || next <= until) {
+            warnings.push(`Repeats: first date ${date} has passed, so it starts from ${next}`);
+            date = next;
+          }
+        }
+      }
+    }
+  }
+
   if (date && date < today) warnings.push('This date has already passed');
   if (date && new Date(`${date}T00:00:00+05:30`) - now > AHEAD_DAYS * DAY_MS) {
     warnings.push('More than 4 months away: check the year');
@@ -107,17 +131,6 @@ export const normalizeEvent = (ai = {}, ctx = {}) => {
     if (end === '23:59' || end === '00:00') end = null;
   }
   if (!start) end = null;
-
-  // Repeat
-  let recurrence = null;
-  const repeat = text(ai.repeat, 20).toLowerCase();
-  if (REPEAT_TO_IMPORT[repeat]) {
-    if (!date) warnings.push(`It repeats (${repeat}) but no first date was read`);
-    else {
-      const r = recurrenceOf(REPEAT_TO_IMPORT[repeat], date, isDayKey(text(ai.until, 10)) ? text(ai.until, 10) : '');
-      if (r.recurrence) recurrence = r.recurrence;
-    }
-  }
 
   const title = text(ai.title, 120);
   const description = text(ai.summary, 3000);

@@ -131,7 +131,7 @@ export const usage = async ({ days = 7 }, now = new Date()) => {
     provider: r.provider === ENV_GEMINI_ID ? 'env' : r.provider,
     label: r.label,
     calls: r.calls,
-    errors: r.errors,
+    failures: r.failures,
     promptTokens: r.promptTokens,
     outputTokens: r.outputTokens,
     images: r.images,
