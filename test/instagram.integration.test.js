@@ -164,6 +164,47 @@ describe('watching', () => {
     await request.post(`/api/v1/admin/instagram/groups/${group._id}/scan`).set(as(admin)).expect(200);
     expect(await SocialPost.countDocuments()).toBe(2);
   });
+
+  it('stops when every AI provider fails, and retries those posts at the next check (3 tries)', async () => {
+    await connect();
+    const first = await atf();
+    const second = await OrganizingGroup.create({ name: 'Second', slug: 'second', links: { instagram: 'allthingsfun.in' } });
+    setMockResponder(() => 'not json'); // every provider "fails"
+    const down = await watchAll({ gapMs: 0 });
+    expect(down).toMatchObject({ stopped: 'every AI provider failed', left: 1 });
+    expect(down.results[0]).toMatchObject({ aiDown: true, read: 0 });
+    expect((await OrganizingGroup.findById(second._id).lean()).watch.lastCheckedAt).toBeNull();
+    const failed = await SocialPost.findOne({ postId: 'ig:CHESS01' }).lean();
+    expect(failed).toMatchObject({ outcome: 'error', tries: 1 });
+
+    setMockResponder(() => ({ post_kind: 'recap', events: [] })); // providers are back
+    const back = await scanGroup(first._id, { gapMs: 0 });
+    expect(back).toMatchObject({ retried: 1, read: 2 });
+    expect((await SocialPost.findOne({ postId: 'ig:CHESS01' }).lean())).toMatchObject({ outcome: 'recap', tries: 2 });
+
+    // A post that keeps failing is left alone after 3 tries.
+    await SocialPost.updateOne({ postId: 'ig:RECAP01' }, { $set: { outcome: 'error', tries: 3 } });
+    expect((await scanGroup(first._id, { gapMs: 0 })).read).toBe(0);
+  });
+
+  it('reads up to 12 slides of a line-up carousel, 4 of an ordinary one', async () => {
+    const slides = (n) => ({
+      data: Array.from({ length: n }, (_, i) => ({ media_type: 'IMAGE', media_url: `https://cdn.example/s${i}.jpg` })),
+    });
+    media.unshift(
+      { id: '3', caption: 'This week, Delhi NCR has plans… brunch Sunday, trivia Thursday', media_type: 'CAROUSEL_ALBUM', permalink: 'https://www.instagram.com/p/WEEK01/', timestamp: '2026-12-02T12:00:00+0000', children: slides(16) },
+      { id: '4', caption: 'Chess Social, 6 Dec, 3 PM', media_type: 'CAROUSEL_ALBUM', permalink: 'https://www.instagram.com/p/CHESS02/', timestamp: '2026-12-02T11:00:00+0000', children: slides(9) },
+    );
+    try {
+      await connect();
+      const group = await atf();
+      await scanGroup(group._id, { mode: 'scan', gapMs: 0 });
+      expect((await SocialPost.findOne({ postId: 'ig:WEEK01' }).lean()).imagesSent).toBe(12);
+      expect((await SocialPost.findOne({ postId: 'ig:CHESS02' }).lean()).imagesSent).toBe(4);
+    } finally {
+      media.splice(0, 2);
+    }
+  });
 });
 
 describe('a pasted link', () => {

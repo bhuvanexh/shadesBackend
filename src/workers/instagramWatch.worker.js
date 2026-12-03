@@ -7,7 +7,9 @@ makeWorker(INSTAGRAM_QUEUE, async (job) => {
   if (job.name === 'check-all') {
     const r = await watchAll();
     const drafts = (r.results || []).reduce((n, x) => n + x.drafts, 0);
-    console.log(`[${INSTAGRAM_QUEUE}] check-all: ${r.skipped || `${r.groups} groups, ${drafts} drafts`}`);
+    console.log(
+      `[${INSTAGRAM_QUEUE}] check-all: ${r.skipped || `${r.groups} groups, ${drafts} drafts`}${r.stopped ? ` (stopped: ${r.stopped}; ${r.left} groups wait for the next check)` : ''}`,
+    );
     return r;
   }
   if (job.name === 'scan-group') {

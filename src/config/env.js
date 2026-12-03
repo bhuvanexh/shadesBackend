@@ -72,6 +72,8 @@ export const aiDrafts = {
   geminiModel: process.env.AI_GEMINI_MODEL || 'gemini-3.5-flash-lite',
   // Most images per post sent to the AI (~1,100 tokens each).
   maxImages: Math.min(8, Math.max(0, Number(process.env.AI_MAX_IMAGES ?? 4) || 0)),
+  // A line-up carousel (several events, one per slide) gets up to this many slides (Phase 34).
+  lineupMaxImages: Math.min(16, Math.max(0, Number(process.env.AI_LINEUP_MAX_IMAGES ?? 12) || 0)),
   // Tests and offline development: a canned answer instead of any provider.
   mock: process.env.AI_PROVIDER_MOCK === 'true',
 };
