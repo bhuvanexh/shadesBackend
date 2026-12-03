@@ -24,6 +24,9 @@ export default defineConfig({
       GEMINI_API_KEY: '',
       SPOTIFY_CLIENT_ID: '',
       SPOTIFY_CLIENT_SECRET: '',
+      AI_PROVIDER_MOCK: 'true',
+      NOMINATIM_MOCK: 'true',
+      SECRETS_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
     },
   },
 });

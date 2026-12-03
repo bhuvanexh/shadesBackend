@@ -8,6 +8,7 @@ describe('dev login in production', () => {
   const saved = {
     NODE_ENV: process.env.NODE_ENV, GOOGLE_AUTH_MOCK: process.env.GOOGLE_AUTH_MOCK,
     CATALOG_PROVIDER_MOCK: process.env.CATALOG_PROVIDER_MOCK,
+    AI_PROVIDER_MOCK: process.env.AI_PROVIDER_MOCK,
   };
 
   beforeAll(async () => {
@@ -15,6 +16,7 @@ describe('dev login in production', () => {
     process.env.GOOGLE_AUTH_MOCK = 'false';
     // Production refuses to start with mock providers (Phase 13).
     process.env.CATALOG_PROVIDER_MOCK = 'false';
+    process.env.AI_PROVIDER_MOCK = 'false';
     vi.resetModules();
     // Production wiring would connect to a real Redis; this test only checks route registration.
     const { default: RedisMock } = await import('ioredis-mock');
