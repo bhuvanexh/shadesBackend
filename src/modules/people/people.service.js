@@ -20,7 +20,7 @@ import ApiError from '../../utils/ApiError.js';
 
 const BASE_KEY = 'people:base:v1';
 const DOTS_KEY = (shade) => `people:dots:v1:${shade}`;
-const AREAS_KEY = (shade) => `people:areas:v1:${shade}`;
+const AREAS_KEY = (shade) => `people:areas:v2:${shade}`; // v2: items carry their id
 const BASE_TTL = 60;
 const DOTS_TTL = 60;
 const AREAS_TTL = 5 * 60;
@@ -251,7 +251,8 @@ const buildAreas = (base, shade, blocked) => {
     locality: group.locality,
     items: group.items.filter((id) => base.items[id]).map((id) => items.of(id)),
   }));
-  return { v: 1, shade, items: items.values.map((id) => base.items[id]), areas };
+  // Each item is [title, kind, id]; the id lets an area's picks open "who picked it" (Phase 37).
+  return { v: 1, shade, items: items.values.map((id) => [...base.items[id], id]), areas };
 };
 
 export const getAreas = async (shade, viewerId) => {

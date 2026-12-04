@@ -343,10 +343,12 @@ describe('GET /people/areas', () => {
     expect(areas.map((a) => a.count)).toEqual([6, 5]);
     const saket = areas[1];
     expect(saket.locality).toBe('Saket');
-    expect(items[saket.items[0]]).toEqual(['Local Band', 'artist']);
+    expect(items[saket.items[0]].slice(0, 2)).toEqual(['Local Band', 'artist']);
     expect(saket.center).toHaveLength(2);
     // Small groups (< 5) rotate through all their items instead.
-    expect(items[areas[0].items[0]]).toEqual(['Mitski', 'artist']);
+    expect(items[areas[0].items[0]].slice(0, 2)).toEqual(['Mitski', 'artist']);
+    // Phase 37: each item also carries its id, so an area's picks can open "who picked it".
+    expect(items[areas[0].items[0]][2]).toMatch(/^[a-f0-9]{24}$/);
   });
 });
 
