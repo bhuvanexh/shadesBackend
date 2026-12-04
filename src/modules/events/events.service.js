@@ -74,14 +74,14 @@ export const listEvents = async (query = {}, viewer = null, now = new Date()) =>
   // Named windows (the globe, the catalogue) show a repeating event's next two dates; an explicit
   // from/to range is returned exactly as asked.
   const occurrences = query.from || query.to ? live : capSeries(live);
-  const going = await goingFor(occurrences, viewer);
+  const going = await goingFor(occurrences, viewer, { taste: true });
   return occurrences.map((o) => toPublicOccurrence(o, { going, viewer, now }));
 };
 
 /** GET /events/:key — deep links (spec §13). */
 export const getEvent = async (key, viewer = null, now = new Date()) => {
   const occ = await findOccurrence(key, { now });
-  const going = await goingFor([occ], viewer);
+  const going = await goingFor([occ], viewer, { taste: true });
   return toPublicOccurrence(occ, { going, viewer, now });
 };
 

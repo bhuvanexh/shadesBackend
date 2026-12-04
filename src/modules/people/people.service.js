@@ -8,6 +8,8 @@ import { areaOf, dotPosition } from '../../services/people/position.js';
 import { groupAreas } from '../../services/people/areas.js';
 import { nextMilestone, visibleUserFilter } from '../../services/people/visibility.js';
 import { FOUNDING_MAX, foundingCount } from '../../services/people/founding.js';
+import { WEEK_MS, topPicks } from '../../services/people/topPicks.js';
+import ApiError from '../../utils/ApiError.js';
 
 // The People globe (spec §7.2–7.3). One shared "base" snapshot of every visible person is built
 // from the database and cached briefly; the dots, areas and stats responses are derived from it.
@@ -22,6 +24,9 @@ const AREAS_KEY = (shade) => `people:areas:v1:${shade}`;
 const BASE_TTL = 60;
 const DOTS_TTL = 60;
 const AREAS_TTL = 5 * 60;
+const TOP_KEY = (shade, period) => `people:top:v1:${shade}:${period}`;
+const TOP_TTL = 10 * 60;
+export const TOP_PERIODS = ['all', 'week'];
 
 export const PEOPLE_SHADES = ['all', ...SHADE_IDS];
 // Bit per shade in a dot's `shadesFilled`.
@@ -132,7 +137,12 @@ export const loadBase = async () => {
 /** Drop the short-lived caches after a change that adds, moves or removes a dot. */
 export const invalidatePeople = async () => {
   try {
-    await redis.del(BASE_KEY, ...PEOPLE_SHADES.map(DOTS_KEY), ...PEOPLE_SHADES.map(AREAS_KEY));
+    await redis.del(
+      BASE_KEY,
+      ...PEOPLE_SHADES.map(DOTS_KEY),
+      ...PEOPLE_SHADES.map(AREAS_KEY),
+      ...SHADE_IDS.flatMap((shade) => TOP_PERIODS.map((period) => TOP_KEY(shade, period))),
+    );
   } catch {
     /* non-fatal */
   }
@@ -334,4 +344,106 @@ export const getPicks = async (shade, ids, viewerId, { covers = false } = {}) =>
     );
   }
   return { v: 2, shade, lists, items: items.values.map((id) => catalog.get(id)), people };
+};
+
+/**
+ * Stats panel (Phase 37): each list's top picks among the people on the globe, with how many list
+ * them (2+ only, top 5 per list). period 'week' counts picks added in the last 7 days. Counts are
+ * the same for every viewer (shared cache); nothing here names a person.
+ *   → { shade, period, lists: [{ id, items: [{ id, kind, title, subtitle, thumbUrl, count }] }] }
+ */
+export const getTopPicks = async (shade, period = 'all') => {
+  const cached = await readCache(TOP_KEY(shade, period));
+  if (cached) return cached;
+  const base = await loadBase();
+  const ids = base.people.filter((p) => p.shades[shade]).map((p) => p.id);
+  const listIds = SHADES[shade].lists.map((l) => l.id);
+  const docs = ids.length
+    ? await UserShade.find({ userId: { $in: ids }, shade })
+        .select('userId lists')
+        .lean()
+    : [];
+  const since = period === 'week' ? new Date(Date.now() - WEEK_MS) : null;
+  const ranked = topPicks(docs, listIds, { since });
+  const itemIds = Object.values(ranked).flatMap((list) => list.map((r) => r.itemId));
+  const catalog = new Map(
+    (
+      await CatalogItem.find({ _id: { $in: itemIds } })
+        .select('kind title subtitle thumbUrl')
+        .lean()
+    ).map((item) => [String(item._id), item]),
+  );
+  const result = {
+    shade,
+    period,
+    lists: listIds.map((id) => ({
+      id,
+      items: ranked[id]
+        .filter((r) => catalog.has(r.itemId))
+        .map((r) => {
+          const item = catalog.get(r.itemId);
+          return {
+            id: r.itemId,
+            kind: item.kind,
+            title: item.title,
+            subtitle: item.subtitle || '',
+            thumbUrl: item.thumbUrl || null,
+            count: r.count,
+          };
+        }),
+    })),
+  };
+  await writeCache(TOP_KEY(shade, period), result, TOP_TTL);
+  return result;
+};
+
+/** Most people one "who picked it" answer lists (a virtualised list on the device). */
+export const BY_ITEM_MAX = 500;
+
+/**
+ * Who picked an item (Phase 37): the people on the globe who list it, minus blocks either way,
+ * with the rank they gave it, best rank first. Only ids, ranks and the list: the app already has
+ * these people's preview rows from the dots it loaded.
+ *   → { item: { id, kind, title, subtitle, thumbUrl }, people: [{ id, rank, list }] }
+ */
+export const getByItem = async (itemId, viewerId) => {
+  const item = await CatalogItem.findById(itemId).select('kind title subtitle thumbUrl').lean();
+  if (!item) throw new ApiError(404, 'That pick wasn’t found', [], 'ITEM_NOT_FOUND');
+  const base = await loadBase();
+  const blocked = await blockedIdsFor(viewerId);
+  const onGlobe = new Set(
+    base.people
+      .filter(
+        (p) =>
+          !blocked.has(p.id) &&
+          Object.values(p.shades).some((s) => s.items?.includes(String(itemId))),
+      )
+      .map((p) => p.id),
+  );
+  const docs = onGlobe.size
+    ? await UserShade.find({ itemIds: item._id, userId: { $in: [...onGlobe] } })
+        .select('userId lists')
+        .lean()
+    : [];
+  const people = [];
+  for (const doc of docs) {
+    for (const [list, entries] of Object.entries(doc.lists || {})) {
+      const entry = (entries || []).find((e) => String(e.itemId) === String(itemId));
+      if (entry) {
+        people.push({ id: String(doc.userId), rank: entry.rank, list });
+        break;
+      }
+    }
+  }
+  people.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
+  return {
+    item: {
+      id: String(item._id),
+      kind: item.kind,
+      title: item.title,
+      subtitle: item.subtitle || '',
+      thumbUrl: item.thumbUrl || null,
+    },
+    people: people.slice(0, BY_ITEM_MAX),
+  };
 };
