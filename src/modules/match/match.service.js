@@ -118,6 +118,48 @@ export const getMatch = async (viewer, targetId) => {
 };
 
 /**
+ * The viewer's best matches among `ids` (the welcome box, Phase 36): up to `limit` people with a
+ * score above 0, best first, each with their strongest reason. Same cache as getMatch. The caller
+ * has already removed blocked people and the viewer. → [{ id, percent, reason }]
+ */
+export const bestMatches = async (viewer, ids, limit = 3) => {
+  const wanted = [...new Set(ids.map(String))]
+    .filter((id) => isId(id) && id !== String(viewer._id))
+    .slice(0, PRIORITIES_MAX);
+  if (!wanted.length) return [];
+  const shades = await loadShades([viewer._id, ...wanted]);
+  const mine = shades.get(String(viewer._id));
+  const population = await shadePopulation();
+  const scored = [];
+  const toCompute = [];
+  for (const id of wanted) {
+    const theirs = shades.get(id);
+    const key = `match:v1:${viewer._id}:${id}:${mine.version}:${theirs.version}`;
+    const cached = await cacheGet(key);
+    if (cached) scored.push({ id, match: cached });
+    else toCompute.push({ id, theirs, key });
+  }
+  if (toCompute.length) {
+    const items = await loadItems([mine.shades, ...toCompute.map((t) => t.theirs.shades)]);
+    for (const { id, theirs, key } of toCompute) {
+      const match = computeMatch({
+        shadesA: mine.shades,
+        shadesB: theirs.shades,
+        items,
+        population,
+      });
+      await cacheSet(key, match, MATCH_TTL);
+      scored.push({ id, match });
+    }
+  }
+  return scored
+    .filter((s) => s.match.percent > 0)
+    .sort((a, b) => b.match.percent - a.match.percent || a.id.localeCompare(b.id))
+    .slice(0, limit)
+    .map(({ id, match }) => ({ id, percent: match.percent, reason: match.reasons?.[0] || null }));
+};
+
+/**
  * POST /match/priorities: { id: percent } for up to 200 people (map label order, spec §7.2).
  * Unqualified viewers get {} (the map keeps its stable random order).
  */

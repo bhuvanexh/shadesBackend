@@ -1,6 +1,7 @@
 import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
 import * as ShadeService from './shade.service.js';
+import { welcomeFor } from './welcome.service.js';
 import { popularCatalog, searchCatalog } from '../../services/catalog/index.js';
 
 const ok = (res, data, message) => res.status(200).json(new ApiResponse(200, data, message));
@@ -15,6 +16,10 @@ export const getMyShades = asyncWrapper(async (req, res) =>
 
 export const saveShade = asyncWrapper(async (req, res) =>
   ok(res, await ShadeService.saveShade(req.user._id, req.params.shade, req.body), 'Shade saved'),
+);
+
+export const getWelcome = asyncWrapper(async (req, res) =>
+  ok(res, await welcomeFor(req.user, req.params.shade)),
 );
 
 export const deleteShade = asyncWrapper(async (req, res) => {
