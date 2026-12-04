@@ -341,6 +341,13 @@ if (bobFill.status !== 200) fail('Bob saves music → 200', bobFill.body);
 const sMine = await request.get('/api/v1/users/me/shades').set(auth(bobToken));
 if (sMine.status !== 200 || sMine.body.data[0].lists.artists[0].item.title !== bonIver.title)
   fail('GET /users/me/shades → Bob’s list', sMine.body);
+// Phase 36: the welcome box after the first shade.
+const bobWelcome = await request.get('/api/v1/users/me/shades/music/welcome').set(auth(bobToken));
+if (bobWelcome.status !== 200 || !bobWelcome.body.data.taste?.line)
+  fail('GET /users/me/shades/music/welcome → 200 with a taste line', bobWelcome.body);
+ok(
+  `GET /users/me/shades/music/welcome → shared pick ${bobWelcome.body.data.common?.item.title || 'none'}`,
+);
 const { default: CatalogItem } = await import('../src/models/CatalogItem.js');
 const shared = await CatalogItem.findOne({ providerId: bonIver.providerId }).lean();
 if (shared.userCount !== 2) fail('Bon Iver userCount === 2', shared);

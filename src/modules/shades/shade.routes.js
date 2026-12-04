@@ -55,5 +55,12 @@ myShadeRoutes.put(
   ctrl.saveShade,
 );
 myShadeRoutes.delete('/:shade', authenticate, ctrl.deleteShade);
+// The welcome box after the first shade (Phase 36): shared pick, taste line, best matches.
+myShadeRoutes.get(
+  '/:shade/welcome',
+  authenticate,
+  rateLimit({ keyFn: (req) => `shade_welcome:${req.user._id}`, limit: 20, windowSec: 60 }),
+  ctrl.getWelcome,
+);
 
 export default shadeRoutes;
