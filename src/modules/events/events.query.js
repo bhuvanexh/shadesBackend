@@ -2,6 +2,9 @@ import mongoose from 'mongoose';
 import Event, { EVENT_STATUS } from '../../models/Event.js';
 import EventGoing from '../../models/EventGoing.js';
 import User from '../../models/User.js';
+import UserShade from '../../models/UserShade.js';
+import CatalogItem from '../../models/CatalogItem.js';
+import { SHADE_IDS } from '../../constants/shades.js';
 import ApiError from '../../utils/ApiError.js';
 import { DAY_MS, dayKey } from '../../services/events/time.js';
 import {
@@ -114,7 +117,84 @@ const pairKey = (eventId, date) => `${eventId}|${date}`;
  * Everyone sees counts; signed-in viewers also get a few avatars, without anyone blocked
  * either way (spec §18 rule 3).
  */
-export const goingFor = async (occurrences, viewer) => {
+/**
+ * Pure (Phase 37): the viewer's pick that the most goers also list. viewerItems are item ids in the
+ * viewer's order (rank 1s first); goers are Sets of item ids. Ties go to the viewer's higher rank.
+ * → { itemId, count } or null.
+ */
+export const sharedPick = (viewerItems, goers) => {
+  let best = null;
+  for (const id of viewerItems) {
+    let count = 0;
+    for (const set of goers) if (set.has(id)) count += 1;
+    if (count > 0 && (!best || count > best.count)) best = { itemId: id, count };
+  }
+  return best;
+};
+
+/** The viewer's picks in order: every rank 1, then rank 2, … (shade order on ties). */
+const viewerItemsInOrder = async (viewerId) => {
+  const docs = await UserShade.find({ userId: viewerId, 'itemIds.0': { $exists: true } })
+    .select('shade lists')
+    .lean();
+  const entries = [];
+  for (const doc of docs) {
+    const lists = doc.lists instanceof Map ? Object.fromEntries(doc.lists) : doc.lists || {};
+    for (const list of Object.values(lists)) {
+      for (const e of list) entries.push({ id: String(e.itemId), rank: e.rank, shade: doc.shade });
+    }
+  }
+  entries.sort(
+    (a, b) => a.rank - b.rank || SHADE_IDS.indexOf(a.shade) - SHADE_IDS.indexOf(b.shade),
+  );
+  return [...new Set(entries.map((e) => e.id))];
+};
+
+/**
+ * "3 going also love Prateek Kuhad" (Phase 37): for each occurrence, the viewer's pick the most
+ * goers share. Goers are active people other than the viewer, minus blocks either way. Mutates
+ * the goingFor entries: entry.taste = { count, item: { title, kind } }.
+ */
+const addTaste = async (entries, viewerId) => {
+  const mine = await viewerItemsInOrder(viewerId);
+  if (!mine.length) return;
+  const goerIds = [...new Set(entries.flatMap((e) => e.goers))];
+  if (!goerIds.length) return;
+  const [active, shades] = await Promise.all([
+    User.find({ _id: { $in: goerIds }, isActive: true })
+      .select('_id')
+      .lean(),
+    UserShade.find({ userId: { $in: goerIds }, 'itemIds.0': { $exists: true } })
+      .select('userId itemIds')
+      .lean(),
+  ]);
+  const live = new Set(active.map((u) => String(u._id)));
+  const itemsOf = new Map();
+  for (const doc of shades) {
+    const uid = String(doc.userId);
+    if (!live.has(uid)) continue;
+    if (!itemsOf.has(uid)) itemsOf.set(uid, new Set());
+    doc.itemIds.forEach((id) => itemsOf.get(uid).add(String(id)));
+  }
+  const picks = [];
+  for (const entry of entries) {
+    const sets = entry.goers.map((uid) => itemsOf.get(uid)).filter(Boolean);
+    const pick = sharedPick(mine, sets);
+    if (pick) picks.push([entry, pick]);
+  }
+  if (!picks.length) return;
+  const items = await CatalogItem.find({ _id: { $in: picks.map(([, p]) => p.itemId) } })
+    .select('title kind')
+    .lean();
+  const byId = new Map(items.map((i) => [String(i._id), i]));
+  for (const [entry, pick] of picks) {
+    const item = byId.get(pick.itemId);
+    if (item) entry.taste = { count: pick.count, item: { title: item.title, kind: item.kind } };
+  }
+};
+
+// options.taste: also work out the viewer's shared pick among the goers (event lists and pages).
+export const goingFor = async (occurrences, viewer, { taste = false } = {}) => {
   const out = new Map();
   if (!occurrences.length) return out;
   const ids = [...new Set(occurrences.map((o) => String(o.event._id)))];
@@ -129,13 +209,16 @@ export const goingFor = async (occurrences, viewer) => {
   for (const row of rows) {
     const key = pairKey(row.eventId, row.date);
     if (!wanted.has(key)) continue;
-    const entry = out.get(key) || { count: 0, mine: false, previewIds: [] };
+    const entry = out.get(key) || { count: 0, mine: false, previewIds: [], goers: [] };
     entry.count += 1;
     const uid = String(row.userId);
     if (viewer && uid === String(viewer._id)) entry.mine = true;
-    else if (viewer && !blocked.has(uid) && entry.previewIds.length < GOING_PREVIEW * 2) {
-      entry.previewIds.push(uid);
-      previewIds.add(uid);
+    else if (viewer && !blocked.has(uid)) {
+      entry.goers.push(uid);
+      if (entry.previewIds.length < GOING_PREVIEW * 2) {
+        entry.previewIds.push(uid);
+        previewIds.add(uid);
+      }
     }
     out.set(key, entry);
   }
@@ -153,6 +236,8 @@ export const goingFor = async (occurrences, viewer) => {
       .map((u) => ({ _id: String(u._id), username: u.username, avatarId: u.avatarId }));
     delete entry.previewIds;
   }
+  if (taste && viewer) await addTaste([...out.values()], viewer._id);
+  for (const entry of out.values()) delete entry.goers;
   return out;
 };
 
@@ -186,6 +271,8 @@ export const toPublicOccurrence = (occ, { going, viewer, now = new Date() } = {}
     interestCount: g.count,
     isInterested: g.mine,
     going: viewer ? g.preview : [],
+    // Phase 37: "3 going also love X", for signed-in viewers with a shade.
+    taste: (viewer && g.taste) || null,
     isSaved: savedIds.has(String(event._id)),
   };
 };

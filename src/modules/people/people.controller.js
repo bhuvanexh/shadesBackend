@@ -22,3 +22,11 @@ export const getPicks = asyncWrapper(async (req, res) =>
     }),
   ),
 );
+
+export const getTopPicks = asyncWrapper(async (req, res) =>
+  ok(res, await PeopleService.getTopPicks(req.query.shade, req.query.period)),
+);
+
+export const getByItem = asyncWrapper(async (req, res) =>
+  ok(res, await PeopleService.getByItem(req.params.itemId, req.user?._id)),
+);

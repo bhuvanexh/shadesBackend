@@ -466,6 +466,21 @@ if (
 )
   fail('GET /people/picks?covers=maybe → 400');
 ok('GET /people/picks?covers=1 → 200; a bad covers value → 400');
+// Phase 37: the stats panel. Alice and Bob both list Bon Iver.
+const sTop = await request.get('/api/v1/people/top?shade=music').set(auth(aliceToken));
+const sTopArtists = sTop.body.data?.lists?.find((l) => l.id === 'artists')?.items || [];
+if (sTop.status !== 200 || !sTopArtists.some((i) => i.count >= 2))
+  fail('GET /people/top?shade=music → 200 with a 2+ pick', sTop.body);
+if ((await request.get('/api/v1/people/top?shade=music')).status !== 401)
+  fail('GET /people/top without an account → 401');
+const sByItem = await request
+  .get(`/api/v1/people/by-item/${sTopArtists[0].id}`)
+  .set(auth(aliceToken));
+if (sByItem.status !== 200 || sByItem.body.data.people.length < 2)
+  fail('GET /people/by-item/:id → 200 with the people who picked it', sByItem.body);
+ok(
+  `GET /people/top → ${sTopArtists[0].title} · ${sTopArtists[0].count}; /people/by-item lists them`,
+);
 ok(
   `GET /people/dots, /areas need an account (401 without), /stats is public (${sStats.body.data.dotsLit} dot(s) lit, ` +
     `${sAreas.body.data.areas.length} music area(s)); payload has pos only; /globe → 404`,
