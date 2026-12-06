@@ -1,0 +1,245 @@
+{
+  "_note": "Seed guest dots for production (owner decision, 2026-12-06). Made-up names, no real people. Created, refreshed and removed by scripts/seed-guests.js. Songs and albums are { title, by }; everything else is a title.",
+  "guests": [
+    {
+      "username": "ishita.k",
+      "avatarId": "av05",
+      "pronouns": "she/her",
+      "areaKey": "delhi--hauz-khas",
+      "daysAgo": 19,
+      "shades": {
+        "music": {
+          "artists": ["Prateek Kuhad", "Lana Del Rey", "The Local Train"],
+          "songs": [{ "title": "cold/mess", "by": "Prateek Kuhad" }]
+        },
+        "film": { "films": ["Masaan", "Before Sunrise"], "directors": ["Imtiaz Ali"] }
+      }
+    },
+    {
+      "username": "kabir_22",
+      "avatarId": "av11",
+      "pronouns": "he/him",
+      "areaKey": "delhi--malviya-nagar",
+      "daysAgo": 17,
+      "shades": {
+        "music": {
+          "artists": ["Seedhe Maut", "Kendrick Lamar", "Prabh Deep"],
+          "albums": [{ "title": "Nayaab", "by": "Seedhe Maut" }]
+        }
+      }
+    },
+    {
+      "username": "tanvi_reads",
+      "avatarId": "av08",
+      "pronouns": "she/her",
+      "areaKey": "delhi--satya-niketan",
+      "daysAgo": 15,
+      "shades": {
+        "books": {
+          "books": ["Norwegian Wood", "The God of Small Things", "Normal People"],
+          "authors": ["Haruki Murakami", "Arundhati Roy"]
+        },
+        "music": { "artists": ["Phoebe Bridgers", "Lifafa"] }
+      }
+    },
+    {
+      "username": "anmol.wav",
+      "avatarId": "av02",
+      "pronouns": "",
+      "areaKey": "gurugram--cyber-city",
+      "daysAgo": 14,
+      "shades": {
+        "music": {
+          "artists": ["FKJ", "Nucleya", "Ritviz", "Tame Impala"],
+          "songs": [
+            { "title": "Udd Gaye", "by": "Ritviz" },
+            { "title": "The Less I Know the Better", "by": "Tame Impala" }
+          ]
+        }
+      }
+    },
+    {
+      "username": "meher.films",
+      "avatarId": "av14",
+      "pronouns": "she/her",
+      "areaKey": "delhi--shahpur-jat",
+      "daysAgo": 13,
+      "shades": {
+        "film": {
+          "films": ["Gangs of Wasseypur", "In the Mood for Love", "Court", "Aftersun"],
+          "directors": ["Wong Kar-wai", "Anurag Kashyap"]
+        },
+        "books": { "authors": ["Manto"] }
+      }
+    },
+    {
+      "username": "rohan_m",
+      "avatarId": "av07",
+      "pronouns": "he/him",
+      "areaKey": "noida--sector-18",
+      "daysAgo": 12,
+      "shades": {
+        "music": {
+          "artists": ["Arijit Singh", "A.R. Rahman"],
+          "songs": [{ "title": "Kun Faya Kun", "by": "A.R. Rahman" }]
+        },
+        "film": { "films": ["Rockstar", "3 Idiots"] }
+      }
+    },
+    {
+      "username": "sana.jpg",
+      "avatarId": "av16",
+      "pronouns": "she/her",
+      "areaKey": "delhi--lajpat-nagar",
+      "daysAgo": 11,
+      "shades": {
+        "music": {
+          "artists": ["Taylor Swift", "Anuv Jain"],
+          "albums": [{ "title": "folklore", "by": "Taylor Swift" }]
+        },
+        "books": { "books": ["The Seven Husbands of Evelyn Hugo"] }
+      }
+    },
+    {
+      "username": "dev.on.loop",
+      "avatarId": "av20",
+      "pronouns": "they/them",
+      "areaKey": "gurugram--dlf-phase-1",
+      "daysAgo": 10,
+      "shades": {
+        "music": {
+          "artists": ["Radiohead", "Frank Ocean", "Peter Cat Recording Co."],
+          "albums": [
+            { "title": "In Rainbows", "by": "Radiohead" },
+            { "title": "Blonde", "by": "Frank Ocean" }
+          ]
+        },
+        "film": { "films": ["Eternal Sunshine of the Spotless Mind"] },
+        "books": { "books": ["Kafka on the Shore"] }
+      }
+    },
+    {
+      "username": "chai_addict",
+      "avatarId": "av03",
+      "pronouns": "",
+      "areaKey": "delhi--kamla-nagar",
+      "daysAgo": 9,
+      "shades": {
+        "music": { "artists": ["Lucky Ali", "Mohit Chauhan"] },
+        "film": { "films": ["Dil Chahta Hai"] }
+      }
+    },
+    {
+      "username": "potato_overlord",
+      "avatarId": "av12",
+      "pronouns": "",
+      "areaKey": "delhi--dwarka",
+      "daysAgo": 8,
+      "shades": {
+        "film": { "films": ["Interstellar", "The Dark Knight"], "directors": ["Christopher Nolan"] }
+      }
+    },
+    {
+      "username": "bhindi_bandit",
+      "avatarId": "av18",
+      "pronouns": "he/him",
+      "areaKey": "delhi--rajouri-garden",
+      "daysAgo": 7,
+      "shades": {
+        "music": {
+          "artists": ["Diljit Dosanjh", "AP Dhillon"],
+          "songs": [{ "title": "Brown Munde", "by": "AP Dhillon" }]
+        }
+      }
+    },
+    {
+      "username": "sleepy.raccoon",
+      "avatarId": "av09",
+      "pronouns": "they/them",
+      "areaKey": "delhi--vasant-kunj",
+      "daysAgo": 6,
+      "shades": {
+        "music": { "artists": ["Mitski", "Cigarettes After Sex"] },
+        "books": { "books": ["My Year of Rest and Relaxation"] }
+      }
+    },
+    {
+      "username": "metro_philosopher",
+      "avatarId": "av22",
+      "pronouns": "",
+      "areaKey": "delhi--mukherjee-nagar",
+      "daysAgo": 5,
+      "shades": {
+        "books": { "books": ["The Stranger", "Siddhartha"], "authors": ["Albert Camus"] },
+        "film": { "films": ["Taxi Driver"] }
+      }
+    },
+    {
+      "username": "momo_enjoyer",
+      "avatarId": "av15",
+      "pronouns": "",
+      "areaKey": "delhi--greater-kailash",
+      "daysAgo": 4,
+      "shades": {
+        "music": {
+          "artists": ["The Weeknd"],
+          "songs": [{ "title": "Blinding Lights", "by": "The Weeknd" }]
+        }
+      }
+    },
+    {
+      "username": "xqz_7",
+      "avatarId": "av01",
+      "pronouns": "",
+      "areaKey": "noida--sector-62",
+      "daysAgo": 18,
+      "shades": { "music": { "artists": ["Travis Scott"] } }
+    },
+    {
+      "username": "asdfghjk",
+      "avatarId": "av06",
+      "pronouns": "",
+      "areaKey": "delhi--janakpuri",
+      "daysAgo": 16,
+      "shades": { "film": { "films": ["Andhadhun"] } }
+    },
+    {
+      "username": "jjk_9876",
+      "avatarId": "av10",
+      "pronouns": "",
+      "areaKey": "ghaziabad--indirapuram",
+      "daysAgo": 9,
+      "shades": {
+        "music": { "artists": ["Karan Aujla"] },
+        "film": { "films": ["Animal"] }
+      }
+    },
+    {
+      "username": "qwerty.q",
+      "avatarId": "av13",
+      "pronouns": "",
+      "areaKey": "gurugram--golf-course-road",
+      "daysAgo": 6,
+      "shades": { "books": { "books": ["Atomic Habits"] } }
+    },
+    {
+      "username": "zzz_x1",
+      "avatarId": "av19",
+      "pronouns": "",
+      "areaKey": "delhi--karol-bagh",
+      "daysAgo": 3,
+      "shades": { "music": { "songs": [{ "title": "Tum Hi Ho", "by": "Arijit Singh" }] } }
+    },
+    {
+      "username": "nvm.idk",
+      "avatarId": "av04",
+      "pronouns": "",
+      "areaKey": "delhi--kalkaji",
+      "daysAgo": 2,
+      "shades": {
+        "music": { "artists": ["Prateek Kuhad"] },
+        "books": { "authors": ["Haruki Murakami"] }
+      }
+    }
+  ]
+}

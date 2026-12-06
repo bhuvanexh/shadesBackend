@@ -21,6 +21,7 @@
     "admin:promote:local": "node scripts/promote-admin-local.js",
     "seed:demo": "node scripts/seed-demo.js",
     "seed:load": "node scripts/seed-load.js",
+    "seed:guests": "node scripts/seed-guests.js",
     "catalog:import": "node scripts/catalog.js import",
     "catalog:reconcile": "node scripts/catalog.js reconcile",
     "catalog:trending": "node scripts/catalog.js trending",
