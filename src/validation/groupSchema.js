@@ -42,3 +42,12 @@ export const groupSlugSchema = Joi.object({
     .pattern(/^[a-z0-9-]{2,60}$/)
     .required(),
 });
+
+// PUT /groups/admin/:id/logo (Phase 39): the image as a data URL or base64 (the browser shrinks it
+// to a 256 px WebP first). Checked by its bytes and size in services/groups/groupLogo.js.
+export const groupLogoSchema = Joi.object({
+  image: Joi.string().min(20).max(260_000).required(),
+});
+
+// Creating a group from an AI draft may also take its Instagram picture as the logo.
+export const groupDraftCreateSchema = groupCreateSchema.keys({ useLogo: Joi.boolean() });

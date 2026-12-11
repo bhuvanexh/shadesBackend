@@ -17,6 +17,7 @@ import {
   taggedHandles,
 } from '../../services/groups/groupDraft.js';
 import { createGroup } from '../groups/groups.service.js';
+import { attachRemoteLogo } from '../../services/groups/groupLogo.js';
 import { imagesFor } from '../drafts/drafts.service.js';
 
 // Group drafts from Instagram (Phase 33) and "Groups you might add". Nothing is created without
@@ -28,18 +29,24 @@ export const SUGGEST_MIN = 2; // shown once tagged this many times (owner: 2–3
 const POSTS_READ = 6;
 
 const groupHandles = async () =>
-  (await OrganizingGroup.find({ 'links.instagram': { $nin: ['', null] } }).select('links.instagram').lean()).map(
-    (g) => g.links.instagram.toLowerCase(),
-  );
+  (
+    await OrganizingGroup.find({ 'links.instagram': { $nin: ['', null] } })
+      .select('links.instagram')
+      .lean()
+  ).map((g) => g.links.instagram.toLowerCase());
 
 /** Read an account and draft its group. */
 export const draftFromInstagram = async (admin, { handle: raw }) => {
-  if (!aiDrafts.enabled) throw new ApiError(503, 'AI drafts are switched off on the server', [], 'AI_OFF');
+  if (!aiDrafts.enabled)
+    throw new ApiError(503, 'AI drafts are switched off on the server', [], 'AI_OFF');
   const handle = normalizeInstagram(raw);
-  if (!handle) throw new ApiError(400, 'That isn’t an Instagram handle or profile link', [], 'BAD_HANDLE');
+  if (!handle)
+    throw new ApiError(400, 'That isn’t an Instagram handle or profile link', [], 'BAD_HANDLE');
   if ((await groupHandles()).includes(handle))
     throw new ApiError(409, `@${handle} is already a group`, [], 'GROUP_EXISTS');
-  const open = await GroupDraft.findOne({ handle, status: GROUP_DRAFT_STATUS.OPEN }).select('_id').lean();
+  const open = await GroupDraft.findOne({ handle, status: GROUP_DRAFT_STATUS.OPEN })
+    .select('_id')
+    .lean();
   if (open)
     throw new ApiError(409, `There’s already a draft for @${handle}`, [], 'DRAFT_EXISTS', {
       draftId: String(open._id),
@@ -50,7 +57,12 @@ export const draftFromInstagram = async (admin, { handle: raw }) => {
   let profile;
   let posts;
   try {
-    ({ profile, posts } = await accountPosts({ igId: conn.igId, token: conn.token, handle, limit: POSTS_READ }));
+    ({ profile, posts } = await accountPosts({
+      igId: conn.igId,
+      token: conn.token,
+      handle,
+      limit: POSTS_READ,
+    }));
   } catch (err) {
     throw new ApiError(502, explain(err), [], 'INSTAGRAM_FAILED');
   }
@@ -99,7 +111,11 @@ export const draftFromInstagram = async (admin, { handle: raw }) => {
 };
 
 export const list = async ({ status = GROUP_DRAFT_STATUS.OPEN } = {}) =>
-  GroupDraft.find({ status }).sort({ createdAt: -1 }).limit(50).populate('group', 'name slug').lean();
+  GroupDraft.find({ status })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .populate('group', 'name slug')
+    .lean();
 
 const load = async (id) => {
   if (!mongoose.isValidObjectId(id)) throw new ApiError(404, 'Draft not found');
@@ -134,12 +150,26 @@ export const reject = async (id, { note = '' } = {}, now = new Date()) => {
 export const create = async (id, body, adminId, now = new Date()) => {
   const d = await load(id);
   assertOpen(d);
-  const group = await createGroup({ ...body, links: { ...body.links, instagram: body.links?.instagram || d.handle } }, adminId);
+  const { useLogo, ...fields } = body;
+  const group = await createGroup(
+    { ...fields, links: { ...fields.links, instagram: fields.links?.instagram || d.handle } },
+    adminId,
+  );
+  // The admin confirmed the Instagram picture as the logo (Phase 39). The link expires, so it is
+  // fetched now; if it can't be, the group is still made and a logo can be added by hand.
+  let logo = 'none';
+  if (useLogo) {
+    logo = await attachRemoteLogo(group._id, d.meta?.profile?.picture);
+    if (logo === 'attached') {
+      const fresh = await OrganizingGroup.findById(group._id).select('logoHash').lean();
+      group.logoHash = fresh?.logoHash || '';
+    }
+  }
   d.status = GROUP_DRAFT_STATUS.CREATED;
   d.group = group._id;
   d.reviewedAt = now;
   await d.save();
-  return { draft: d.toObject(), group };
+  return { draft: d.toObject(), group, logo };
 };
 
 // ── Groups you might add ─────────────────────────────────────────────────
@@ -154,7 +184,10 @@ export const recordMentions = async (post, now = new Date()) => {
         $inc: { count: 1 },
         $push: {
           posts: { $each: [post.postId], $slice: -50 },
-          seenIn: { $each: [{ by: post.handle || '', permalink: post.permalink || '', at: now }], $slice: -5 },
+          seenIn: {
+            $each: [{ by: post.handle || '', permalink: post.permalink || '', at: now }],
+            $slice: -5,
+          },
         },
         $set: { lastSeenAt: now },
         $setOnInsert: { handle, status: 'open' },
@@ -169,7 +202,11 @@ export const recordMentions = async (post, now = new Date()) => {
 
 export const suggestions = async () => {
   const skip = await groupHandles();
-  return HandleSuggestion.find({ status: 'open', count: { $gte: SUGGEST_MIN }, handle: { $nin: skip } })
+  return HandleSuggestion.find({
+    status: 'open',
+    count: { $gte: SUGGEST_MIN },
+    handle: { $nin: skip },
+  })
     .sort({ count: -1, lastSeenAt: -1 })
     .limit(30)
     .select('handle count seenIn lastSeenAt')
@@ -177,6 +214,9 @@ export const suggestions = async () => {
 };
 
 export const ignore = async (handle) => {
-  await HandleSuggestion.updateOne({ handle: String(handle).toLowerCase() }, { $set: { status: 'ignored' } });
+  await HandleSuggestion.updateOne(
+    { handle: String(handle).toLowerCase() },
+    { $set: { status: 'ignored' } },
+  );
   return { ignored: true };
 };

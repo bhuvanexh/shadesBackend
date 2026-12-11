@@ -74,6 +74,7 @@ export const toPublicGroup = (g) =>
     description: g.description || '',
     emoji: g.emoji,
     color: g.color,
+    logoHash: g.logoHash || '',
     links: {
       instagram: g.links?.instagram || '',
       whatsapp: g.links?.whatsapp || '',

@@ -130,6 +130,7 @@ describe('admin manages organising groups', () => {
       slug: 'delhi-run-club',
       name: 'Delhi Run Club',
       emoji: '✨',
+      logoHash: '', // no logo yet (Phase 39)
       color: '#ffb547',
       links: { instagram: '', whatsapp: '', website: '' }, // where to join officially (Phase 28)
     });
