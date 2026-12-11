@@ -18,11 +18,22 @@ describe('toPosts', () => {
       m('CAR001', '12-02', {
         media_type: 'CAROUSEL_ALBUM',
         media_url: undefined,
-        children: { data: [{ media_type: 'IMAGE', media_url: 'a.jpg' }, { media_type: 'VIDEO', media_url: 'b.mp4' }] },
+        children: {
+          data: [
+            { media_type: 'IMAGE', media_url: 'a.jpg' },
+            { media_type: 'VIDEO', media_url: 'b.mp4' },
+          ],
+        },
       }),
       m('VID001', '12-01', { media_type: 'VIDEO', media_url: undefined }),
     ]);
-    expect(carousel).toMatchObject({ shortcode: 'CAR001', media: [{ url: 'a.jpg', kind: 'IMAGE' }, { url: 'b.mp4', kind: 'VIDEO' }] });
+    expect(carousel).toMatchObject({
+      shortcode: 'CAR001',
+      media: [
+        { url: 'a.jpg', kind: 'IMAGE' },
+        { url: 'b.mp4', kind: 'VIDEO' },
+      ],
+    });
     expect(video.media).toEqual([]);
   });
 
@@ -37,15 +48,44 @@ describe('pickPosts', () => {
   const now = new Date('2026-12-03T12:00:00+05:30');
   const posts = toPosts([
     m('PIN001', '06-01'),
-    ...Array.from({ length: 12 }, (_, i) => m(`NEW0${String(i).padStart(2, '0')}`, `11-${String(30 - i).padStart(2, '0')}`)),
+    ...Array.from({ length: 12 }, (_, i) =>
+      m(`NEW0${String(i).padStart(2, '0')}`, `11-${String(30 - i).padStart(2, '0')}`),
+    ),
   ]);
   it('a scan reads the latest 5', () => {
     const picked = pickPosts(posts, 'scan', now);
-    expect(picked.map((p) => p.shortcode)).toEqual(['PIN001', 'NEW000', 'NEW001', 'NEW002', 'NEW003']);
+    expect(picked.map((p) => p.shortcode)).toEqual([
+      'PIN001',
+      'NEW000',
+      'NEW001',
+      'NEW002',
+      'NEW003',
+    ]);
   });
   it('a scheduled check reads up to 10 recent posts and skips old ones', () => {
     const picked = pickPosts(posts, 'scheduled', now);
     expect(picked).toHaveLength(10);
     expect(picked.map((p) => p.shortcode)).not.toContain('PIN001');
+  });
+});
+
+describe('retriable (Phase 39: a post already read is never read again)', async () => {
+  const { retriable, MAX_TRIES } = await import('./watch.js');
+  const now = new Date('2026-12-11T10:00:00Z');
+  const ago = (min) => new Date(now.getTime() - min * 60_000);
+  it('never re-reads a post that was read, whatever it found', () => {
+    for (const outcome of ['events', 'teaser', 'recap', 'not_event'])
+      expect(retriable({ outcome, tries: 1, updatedAt: ago(500) }, now)).toBe(false);
+  });
+  it('retries a failed read until MAX_TRIES', () => {
+    expect(retriable({ outcome: 'error', tries: 1, updatedAt: ago(5) }, now)).toBe(true);
+    expect(retriable({ outcome: 'error', tries: MAX_TRIES, updatedAt: ago(5) }, now)).toBe(false);
+  });
+  it('retries a read that never finished, but not one that is just starting', () => {
+    expect(retriable({ outcome: 'pending', tries: 0, updatedAt: ago(5) }, now)).toBe(false);
+    expect(retriable({ outcome: 'pending', tries: 0, updatedAt: ago(45) }, now)).toBe(true);
+    expect(retriable({ outcome: 'pending', tries: MAX_TRIES, updatedAt: ago(45) }, now)).toBe(
+      false,
+    );
   });
 });

@@ -9,11 +9,16 @@ import { EVENT_ORIGIN, EVENT_STATUS } from '../../models/Event.js';
 import ApiError from '../../utils/ApiError.js';
 import { aiDrafts } from '../../config/env.js';
 import { clientFor, loadChain, runChain } from '../../services/ai/index.js';
-import { assertExtractionShape, buildPrompt, EXTRACTION_SCHEMA } from '../../services/drafts/prompt.js';
+import {
+  assertExtractionShape,
+  buildPrompt,
+  EXTRACTION_SCHEMA,
+} from '../../services/drafts/prompt.js';
 import { imageBudget } from '../../services/drafts/lineup.js';
 import { normalizeEvent } from '../../services/drafts/normalize.js';
 import { suggestPlace } from '../../services/drafts/place.js';
 import { draftMatches } from '../../services/drafts/duplicates.js';
+import { autoReject } from '../../services/drafts/autoReject.js';
 import { DAY_MS, dayKey, istMidnight } from '../../services/events/time.js';
 import { occurrencesBetween } from '../events/events.query.js';
 import { createEvent } from '../events/events.admin.service.js';
@@ -30,12 +35,19 @@ const PAGE = 20;
 
 const assertEnabled = () => {
   if (!aiDrafts.enabled)
-    throw new ApiError(503, 'AI drafts are switched off on the server (AI_DRAFTS_ENABLED=false)', [], 'AI_OFF');
+    throw new ApiError(
+      503,
+      'AI drafts are switched off on the server (AI_DRAFTS_ENABLED=false)',
+      [],
+      'AI_OFF',
+    );
 };
 
 /** "https://www.instagram.com/p/ABC123/?igsh=…" → "ABC123" (posts and reels). */
 export const instagramCode = (link) => {
-  const m = /instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,})/.exec(String(link || ''));
+  const m = /instagram\.com\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,})/.exec(
+    String(link || ''),
+  );
   return m ? m[1] : null;
 };
 
@@ -180,11 +192,14 @@ export const readPost = async (post, { images = [], providerId = null, now = new
     }).catch(() => null);
     if (place?.address) place.address = place.address.slice(0, 300);
     const duplicates = await duplicatesFor(fields, place, { excludePost: post._id });
+    // Certain duplicates and past events are rejected at once (Phase 39); the admin can restore any.
+    const auto = autoReject(fields, duplicates, dayKey(now));
     made.push(
       await EventDraft.create({
         post: post._id,
         index,
-        status,
+        status: auto ? DRAFT_STATUS.REJECTED : status,
+        ...(auto ? { rejectReason: auto.reason, rejectNote: auto.note, reviewedAt: now } : {}),
         fields,
         meta: { ...meta, place, duplicates, provider: result.provider, model: result.model },
       }),
@@ -203,8 +218,14 @@ export const readPost = async (post, { images = [], providerId = null, now = new
 /** The admin pasted a post (caption, link, screenshots). */
 export const fromPost = async (admin, body, now = new Date()) => {
   assertEnabled();
-  const { caption = '', permalink = '', handle = '', group = null, postedAt = null, images = [] } =
-    body;
+  const {
+    caption = '',
+    permalink = '',
+    handle = '',
+    group = null,
+    postedAt = null,
+    images = [],
+  } = body;
   const code = instagramCode(permalink);
   const postId = code ? `ig:${code}` : `manual:${crypto.randomUUID()}`;
   if (code) {
@@ -223,7 +244,11 @@ export const fromPost = async (admin, body, now = new Date()) => {
   const picked = group ? await OrganizingGroup.findById(group).select('links').lean() : null;
   if (group && !picked) throw new ApiError(400, 'Choose a group from the list', [], 'BAD_GROUP');
   const cleanHandle =
-    String(handle || '').replace(/^@/, '').trim() || picked?.links?.instagram || '';
+    String(handle || '')
+      .replace(/^@/, '')
+      .trim() ||
+    picked?.links?.instagram ||
+    '';
 
   // Phase 32: with Instagram connected, a post link brings the caption and the images itself.
   let fetched = null;
@@ -331,7 +356,11 @@ export const refreshPostMedia = async (postId) => {
 // ── The inbox ────────────────────────────────────────────────────────────
 
 const POPULATE = [
-  { path: 'post', select: 'platform handle permalink caption media postedAt outcome imagesSent ai.provider ai.model ai.promptTokens ai.outputTokens' },
+  {
+    path: 'post',
+    select:
+      'platform handle permalink caption media postedAt outcome imagesSent ai.provider ai.model ai.promptTokens ai.outputTokens',
+  },
   { path: 'fields.type', select: 'name emoji' },
   { path: 'fields.group', select: 'name emoji status' },
 ];
@@ -360,7 +389,10 @@ export const list = async ({ tab = 'ready', page = 1, post = null } = {}) => {
     : tab === 'duplicates'
       ? { status: { $in: OPEN }, 'meta.duplicates.0': { $exists: true } }
       : { status: tab };
-  const sort = OPEN.includes(tab) || tab === 'duplicates' ? { 'fields.date': 1, createdAt: -1 } : { reviewedAt: -1 };
+  const sort =
+    OPEN.includes(tab) || tab === 'duplicates'
+      ? { 'fields.date': 1, createdAt: -1 }
+      : { reviewedAt: -1 };
   const [items, total] = await Promise.all([
     EventDraft.find(filter)
       .sort(sort)

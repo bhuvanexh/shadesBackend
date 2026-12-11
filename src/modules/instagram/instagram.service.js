@@ -27,6 +27,8 @@ const groupStatus = (g) => ({
     lastPostAt: g.watch?.lastPostAt || null,
     lastError: g.watch?.lastError || '',
     lastDrafts: g.watch?.lastDrafts || 0,
+    lastSkipped: g.watch?.lastSkipped || 0,
+    lastAutoRejected: g.watch?.lastAutoRejected || 0,
   },
 });
 
