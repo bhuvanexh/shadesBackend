@@ -155,17 +155,53 @@ describe('drafts from a pasted post', () => {
     expect(res.body.message).toMatch(/Every AI provider failed/);
   });
 
-  it('flags the same event posted twice as a possible duplicate', async () => {
+  it('rejects the same event posted twice at once, keeping the first and saying why (Phase 39)', async () => {
     await paste({ caption: 'first' }).expect(200);
     const res = await paste({ caption: 'second' }).expect(200);
-    expect(res.body.data.drafts[0].meta.duplicates[0]).toMatchObject({ kind: 'draft', title: 'Chess Social' });
+    const second = res.body.data.drafts[0];
+    expect(second).toMatchObject({ status: 'rejected', rejectReason: 'duplicate' });
+    expect(second.rejectNote).toContain('Chess Social');
+    const counts = await request.get('/api/v1/admin/drafts/counts').set(as(admin)).expect(200);
+    expect(counts.body.data).toMatchObject({ ready: 1, open: 1 });
+    // The admin can bring it back.
+    const back = await request
+      .post(`/api/v1/admin/drafts/${second._id}/restore`)
+      .set(as(admin))
+      .expect(200);
+    expect(back.body.data.status).toBe('ready');
+  });
+
+  it('only warns when it is not certain: same event, but two hours apart', async () => {
+    await paste({ caption: 'first' }).expect(200);
+    setMockResponder(() => ({
+      ...chessAnswer,
+      events: [{ ...chessAnswer.events[0], start_time: '17:00' }],
+    }));
+    const res = await paste({ caption: 'later start' }).expect(200);
+    expect(res.body.data.drafts[0].status).not.toBe('rejected');
+    expect(res.body.data.drafts[0].meta.duplicates[0]).toMatchObject({
+      kind: 'draft',
+      title: 'Chess Social',
+    });
     const counts = await request.get('/api/v1/admin/drafts/counts').set(as(admin)).expect(200);
     expect(counts.body.data).toMatchObject({ ready: 2, duplicates: 1, open: 2 });
+  });
+
+  it('rejects an event whose date has passed at once, as "past" (Phase 39)', async () => {
+    setMockResponder(() => ({
+      ...chessAnswer,
+      events: [{ ...chessAnswer.events[0], date: '2026-12-01' }],
+    }));
+    const res = await paste({ caption: 'old poster' }).expect(200);
+    expect(res.body.data.drafts[0]).toMatchObject({ status: 'rejected', rejectReason: 'past' });
+    const counts = await request.get('/api/v1/admin/drafts/counts').set(as(admin)).expect(200);
+    expect(counts.body.data.open).toBe(0);
   });
 });
 
 describe('reviewing drafts', () => {
-  const draftId = async () => (await paste({ caption: 'Chess' }).expect(200)).body.data.drafts[0]._id;
+  const draftId = async () =>
+    (await paste({ caption: 'Chess' }).expect(200)).body.data.drafts[0]._id;
 
   it('lists by tab, edits, rejects and restores', async () => {
     const id = await draftId();
@@ -182,8 +218,15 @@ describe('reviewing drafts', () => {
       .set(as(admin))
       .send({ reason: 'not_event' })
       .expect(200);
-    await request.patch(`/api/v1/admin/drafts/${id}`).set(as(admin)).send({ title: 'x' }).expect(409);
-    const back = await request.post(`/api/v1/admin/drafts/${id}/restore`).set(as(admin)).expect(200);
+    await request
+      .patch(`/api/v1/admin/drafts/${id}`)
+      .set(as(admin))
+      .send({ title: 'x' })
+      .expect(409);
+    const back = await request
+      .post(`/api/v1/admin/drafts/${id}/restore`)
+      .set(as(admin))
+      .expect(200);
     expect(back.body.data.status).toBe('incomplete');
   });
 
@@ -197,7 +240,11 @@ describe('reviewing drafts', () => {
       price: { kind: 'paid', amountInr: 499, note: '' },
       place: { name: 'Flow Brew & Dine', address: 'Saket District Centre', area: 'Saket' },
     };
-    const noSpot = await request.post(`/api/v1/admin/drafts/${id}/publish`).set(as(admin)).send(body).expect(409);
+    const noSpot = await request
+      .post(`/api/v1/admin/drafts/${id}/publish`)
+      .set(as(admin))
+      .send(body)
+      .expect(409);
     expect(noSpot.body.code).toBe('LOCATION_REQUIRED');
     const venue = await Venue.findOne().lean();
     const res = await request
@@ -214,8 +261,16 @@ describe('reviewing drafts', () => {
   it('re-reads a post, replacing its open drafts but keeping rejected ones', async () => {
     const first = (await paste({ caption: 'Chess' }).expect(200)).body.data;
     const id = first.drafts[0]._id;
-    await request.post(`/api/v1/admin/drafts/${id}/reject`).set(as(admin)).send({ reason: 'wrong' }).expect(200);
-    await request.post(`/api/v1/admin/drafts/posts/${first.post._id}/rerun`).set(as(admin)).send({}).expect(200);
+    await request
+      .post(`/api/v1/admin/drafts/${id}/reject`)
+      .set(as(admin))
+      .send({ reason: 'wrong' })
+      .expect(200);
+    await request
+      .post(`/api/v1/admin/drafts/posts/${first.post._id}/rerun`)
+      .set(as(admin))
+      .send({})
+      .expect(200);
     expect(await EventDraft.countDocuments({ post: first.post._id })).toBe(2);
     expect(await EventDraft.countDocuments({ post: first.post._id, status: 'rejected' })).toBe(1);
   });
@@ -226,7 +281,13 @@ describe('AI providers', () => {
     request
       .post('/api/v1/admin/ai/providers')
       .set(as(admin))
-      .send({ type: 'groq', label: 'Groq free', apiKey: 'gsk_live_secret_abcd1234', model: 'llama-x', ...body });
+      .send({
+        type: 'groq',
+        label: 'Groq free',
+        apiKey: 'gsk_live_secret_abcd1234',
+        model: 'llama-x',
+        ...body,
+      });
 
   it('stores the key encrypted and only ever shows its last four characters', async () => {
     const res = await create().expect(200);
@@ -259,11 +320,17 @@ describe('AI providers', () => {
       json: async () =>
         String(url).endsWith('/models')
           ? { data: [{ id: 'llama-x' }, { id: 'llama-y' }] }
-          : { choices: [{ message: { content: '{"ok": true}' } }], usage: { prompt_tokens: 9, completion_tokens: 3 } },
+          : {
+              choices: [{ message: { content: '{"ok": true}' } }],
+              usage: { prompt_tokens: 9, completion_tokens: 3 },
+            },
     }));
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const res = await request.post(`/api/v1/admin/ai/providers/${p._id}/test`).set(as(admin)).expect(200);
+      const res = await request
+        .post(`/api/v1/admin/ai/providers/${p._id}/test`)
+        .set(as(admin))
+        .expect(200);
       expect(res.body.data).toMatchObject({ ok: true, models: ['llama-x', 'llama-y'] });
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');

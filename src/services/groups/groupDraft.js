@@ -86,7 +86,9 @@ export const normalizeGroup = (ai = {}, { handle, profile = {} } = {}) => {
   const website =
     normalizeWebsite(text(ai.website, 300)) || normalizeWebsite(text(profile.website, 300)) || '';
   if (ai.is_organiser === false)
-    warnings.push('The AI thinks this account doesn’t run events or a community (a brand or media page?)');
+    warnings.push(
+      'The AI thinks this account doesn’t run events or a community (a brand or media page?)',
+    );
   if ([name, description].some((t) => t && isProfane(t)))
     warnings.push('Some words fail the word filter: edit them before creating');
   if (!description) warnings.push('No description was written');
@@ -94,8 +96,14 @@ export const normalizeGroup = (ai = {}, { handle, profile = {} } = {}) => {
     fields: { name, description, emoji, color, links: { instagram: handle, whatsapp, website } },
     meta: {
       kind: text(ai.kind, 40),
-      sessions: (Array.isArray(ai.sessions) ? ai.sessions : []).map((s) => text(s, 160)).filter(Boolean).slice(0, 8),
-      areas: (Array.isArray(ai.areas) ? ai.areas : []).map((s) => text(s, 80)).filter(Boolean).slice(0, 6),
+      sessions: (Array.isArray(ai.sessions) ? ai.sessions : [])
+        .map((s) => text(s, 160))
+        .filter(Boolean)
+        .slice(0, 8),
+      areas: (Array.isArray(ai.areas) ? ai.areas : [])
+        .map((s) => text(s, 80))
+        .filter(Boolean)
+        .slice(0, 6),
       evidence: text(ai.evidence, 300),
       warnings,
     },

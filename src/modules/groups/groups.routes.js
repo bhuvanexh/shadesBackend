@@ -6,10 +6,17 @@ import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
 import {
   groupCreateSchema,
+  groupLogoSchema,
   groupSlugSchema,
   groupUpdateSchema,
 } from '../../validation/groupSchema.js';
 import * as groups from './groups.service.js';
+import {
+  decodeBase64Image,
+  readLogo,
+  removeLogo,
+  setLogo,
+} from '../../services/groups/groupLogo.js';
 
 // Organising groups (spec §13, Phase 11). Browsing is public; changes are admin-only.
 const router = Router();
@@ -37,7 +44,39 @@ router.patch(
   ok((req) => groups.updateGroup(req.params.id, req.body)),
 );
 
+// The logo (Phase 39): set from an image the admin's browser already shrank, or removed.
+router.put(
+  '/admin/:id/logo',
+  isAdmin,
+  validate(groupLogoSchema),
+  ok((req) => setLogo(req.params.id, decodeBase64Image(req.body.image))),
+);
+router.delete(
+  '/admin/:id/logo',
+  isAdmin,
+  ok((req) => removeLogo(req.params.id)),
+);
+
 // Public
+// The logo file. The page asks for ?v=<hash>, which changes with the image, so it is cached for a
+// year; the type comes from the stored (checked) image, never from the request.
+router.get(
+  '/:slug/logo',
+  validate(groupSlugSchema, 'params'),
+  asyncWrapper(async (req, res) => {
+    const logo = await readLogo(req.params.slug);
+    if (!logo) return res.status(404).end();
+    const tag = `"${logo.hash}"`;
+    res.set({
+      'Content-Type': logo.mime,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      ETag: tag,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+    });
+    if (req.headers['if-none-match'] === tag) return res.status(304).end();
+    return res.send(logo.data);
+  }),
+);
 router.get(
   '/',
   ok(() => groups.listGroups()),
