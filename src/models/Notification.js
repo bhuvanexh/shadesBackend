@@ -10,6 +10,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   SUBMISSION_REJECTED: 'submission_rejected', // Phase 8
   SUBMISSION_NEW: 'submission_new', // Phase 8, admins
   USERNAME_CHANGED: 'username_changed', // Phase 9: an admin renamed the account
+  FIREFLY_CAUGHT: 'firefly_caught', // Phase 41: your firefly was caught (1st, 10th, 50th time)
 });
 export const NOTIFICATION_TTL_DAYS = 90;
 
