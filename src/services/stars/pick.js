@@ -4,12 +4,12 @@
 // have caught come first, with some chance mixed in so two people opening the sky at once don't see
 // the same twenty.
 
-export const LIFE_DAYS = 7;
+export const LIFE_DAYS = 45;
 export const SKY_SIZE = 20;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Higher is more likely to be shown. Fresh: 1 → 0 over the 7 days; uncaught: 1 → 0 with catches. */
+/** Higher is more likely to be shown. Fresh: 1 → 0 over 45 days; uncaught: 1 → 0 with catches. */
 export const weight = (star, now = Date.now()) => {
   const ageDays = Math.max(0, (now - new Date(star.createdAt).getTime()) / DAY_MS);
   const fresh = Math.max(0, 1 - ageDays / LIFE_DAYS);

@@ -193,6 +193,28 @@ const caughtRes = await fetch(base + '/stars/' + star.id + '/catch', {
   headers: catcher,
 });
 assert.equal((await caughtRes.json()).data.title, 'Smoke test star', 'star caught');
+const recommendations = await request('/stars/search?kind=film&q=interstellar&source=local');
+assert(recommendations.length, 'demo catalogue must contain Interstellar');
+const recommendRes = await fetch(base + '/stars', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...device },
+  body: JSON.stringify({
+    kind: 'recommend',
+    catalogItemId: recommendations[0].id,
+    line: 'A film for the night sky',
+  }),
+});
+assert.equal(recommendRes.status, 200, 'recommendation sent');
+const recommended = (await recommendRes.json()).data;
+const recommendCatch = await fetch(base + '/stars/' + recommended.id + '/catch', {
+  method: 'POST',
+  headers: catcher,
+});
+assert.equal(
+  (await recommendCatch.json()).data.item.title,
+  recommendations[0].title,
+  'recommendation caught',
+);
 await request('/stars/admin/all', { auth: true, status: 403 });
 console.log(
   'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, AI drafts inbox' +

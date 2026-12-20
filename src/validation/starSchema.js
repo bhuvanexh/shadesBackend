@@ -1,11 +1,26 @@
 import Joi from 'joi';
+import { catalogSearchSchema } from './shadeSchema.js';
 
 // Shooting stars (Phase 43). Shape only; the light filter runs in the service.
 export const STAR_LIMITS = Object.freeze({ title: 60, line: 140 });
 
 export const starSendSchema = Joi.object({
-  title: Joi.string().trim().min(1).max(STAR_LIMITS.title).required(),
+  kind: Joi.string().valid('say', 'recommend').default('say'),
+  title: Joi.when('kind', {
+    is: 'recommend',
+    then: Joi.forbidden(),
+    otherwise: Joi.string().trim().min(1).max(STAR_LIMITS.title).required(),
+  }),
+  catalogItemId: Joi.when('kind', {
+    is: 'recommend',
+    then: Joi.string().hex().length(24).required(),
+    otherwise: Joi.forbidden(),
+  }),
   line: Joi.string().trim().allow('').max(STAR_LIMITS.line).default(''),
+});
+export const starSearchSchema = catalogSearchSchema.keys({
+  kind: Joi.string().valid('film', 'song', 'album', 'book').required(),
+  source: Joi.string().valid('local', 'live'),
 });
 
 export const starIdParam = Joi.object({ id: Joi.string().hex().length(24).required() });

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import Star from '../../models/Star.js';
 import StarMark from '../../models/StarMark.js';
+import CatalogItem from '../../models/CatalogItem.js';
+import { searchCatalog, resolveEntry } from '../../services/catalog/index.js';
 import ApiError from '../../utils/ApiError.js';
 import { lightCheck } from '../../services/moderation/lightFilter.js';
 import { LIFE_DAYS, SKY_SIZE, pickSky } from '../../services/stars/pick.js';
@@ -38,20 +40,30 @@ const isMine = (s, { viewer, deviceHash }) =>
   Boolean(deviceHash && s.deviceHash === deviceHash) ||
   Boolean(viewer && s.userId && String(s.userId) === String(viewer._id));
 
+const publicStar = (s, ctx, caught, reported) => ({
+  id: String(s._id),
+  title: s.title,
+  line: s.line,
+  kind: s.kind || 'say',
+  item: s.item || null,
+  createdAt: s.createdAt,
+  expiresAt: s.expiresAt,
+  catches: s.catches,
+  mine: isMine(s, ctx),
+  you: { caught, reported },
+});
+
 const full = async (s, ctx) => {
-  const mark = ctx.deviceHash
-    ? await StarMark.findOne({ starId: s._id, deviceHash: ctx.deviceHash }).lean()
+  const identities = [];
+  if (ctx.deviceHash) identities.push({ deviceHash: ctx.deviceHash });
+  if (ctx.viewer) identities.push({ userId: ctx.viewer._id });
+  const mark = identities.length
+    ? await StarMark.findOne({ starId: s._id, $or: identities, caught: true }).lean()
     : null;
-  return {
-    id: String(s._id),
-    title: s.title,
-    line: s.line,
-    createdAt: s.createdAt,
-    expiresAt: s.expiresAt,
-    catches: s.catches,
-    mine: isMine(s, ctx),
-    you: { caught: Boolean(mark?.caught), reported: Boolean(mark?.reported) },
-  };
+  const reportMark = ctx.deviceHash
+    ? await StarMark.findOne({ starId: s._id, deviceHash: ctx.deviceHash, reported: true }).lean()
+    : null;
+  return publicStar(s, ctx, Boolean(mark), Boolean(reportMark));
 };
 
 const findActive = async (id) => {
@@ -70,8 +82,11 @@ export const sky = async ({ viewer, deviceHash }) => {
   if (deviceHash) not.push({ deviceHash });
   if (viewer) not.push({ userId: viewer._id });
   if (not.length) filter.$nor = not;
-  if (deviceHash) {
-    const caught = await StarMark.find({ deviceHash, caught: true }).distinct('starId');
+  if (deviceHash || viewer) {
+    const identities = [];
+    if (deviceHash) identities.push({ deviceHash });
+    if (viewer) identities.push({ userId: viewer._id });
+    const caught = await StarMark.find({ $or: identities, caught: true }).distinct('starId');
     if (caught.length) filter._id = { $nin: caught };
   }
   const [candidates, live] = await Promise.all([
@@ -91,13 +106,32 @@ export const getOne = async (id, ctx) => full(await findActive(id), ctx);
 
 /** POST /stars — send one. body: { title, line } */
 export const send = async (body, ctx) => {
-  const title = tidy(body.title);
+  let title = tidy(body.title);
   const line = tidy(body.line);
-  checkText(title, 'title');
+  let item = null;
+  if (body.kind === 'recommend') {
+    const found = await CatalogItem.findOne({
+      _id: body.catalogItemId,
+      kind: { $in: ['film', 'song', 'album', 'book'] },
+      mergedInto: null,
+    }).lean();
+    if (!found) throw new ApiError(400, 'That item cannot be recommended here', [], 'INVALID_ITEM');
+    title = found.title;
+    item = {
+      catalogItemId: found._id,
+      kind: found.kind,
+      title: found.title,
+      subtitle: found.subtitle || '',
+      thumbUrl: found.thumbUrl || null,
+    };
+  }
+  if (body.kind !== 'recommend') checkText(title, 'title');
   checkText(line, 'line');
   const doc = await Star.create({
     title,
     line,
+    kind: body.kind || 'say',
+    item,
     userId: ctx.viewer?._id || null,
     deviceHash: ctx.deviceHash,
     expiresAt: new Date(Date.now() + LIFE_DAYS * 24 * 60 * 60 * 1000),
@@ -111,7 +145,14 @@ export const catchOne = async (id, ctx) => {
   if (!isMine(s, ctx)) {
     const res = await StarMark.updateOne(
       { starId: s._id, deviceHash: ctx.deviceHash, caught: { $ne: true } },
-      { $set: { caught: true }, $setOnInsert: { starId: s._id, deviceHash: ctx.deviceHash } },
+      {
+        $set: {
+          caught: true,
+          caughtAt: new Date(),
+          ...(ctx.viewer ? { userId: ctx.viewer._id } : {}),
+        },
+        $setOnInsert: { starId: s._id, deviceHash: ctx.deviceHash },
+      },
       { upsert: true },
     ).catch((err) => {
       if (err?.code === 11000) return { modifiedCount: 0, upsertedCount: 0 };
@@ -129,8 +170,56 @@ export const catchOne = async (id, ctx) => {
         }).catch(() => {});
       return full(updated, ctx);
     }
+    if (ctx.viewer)
+      await StarMark.updateOne(
+        { starId: s._id, deviceHash: ctx.deviceHash, caught: true },
+        { $set: { userId: ctx.viewer._id } },
+      );
   }
   return full(s, ctx);
+};
+
+/** Catalogue search exposes only existing or provider-resolved catalogue ids and display fields. */
+export const search = async ({ kind, q, source }) => {
+  const hits = await searchCatalog(kind, q, { source });
+  const results = await Promise.all(
+    hits.map(async (hit) => {
+      const item = hit.id ? await CatalogItem.findById(hit.id) : await resolveEntry(kind, hit);
+      return item && !item.mergedInto
+        ? {
+            id: String(item._id),
+            kind: item.kind,
+            title: item.title,
+            subtitle: item.subtitle || '',
+            thumbUrl: item.thumbUrl || null,
+          }
+        : null;
+    }),
+  );
+  return results.filter(Boolean);
+};
+
+/** Catches on this device or account, retaining expired stars until the star TTL removes them. */
+export const caught = async (ctx) => {
+  const or = [];
+  if (ctx.deviceHash) or.push({ deviceHash: ctx.deviceHash });
+  if (ctx.viewer) or.push({ userId: ctx.viewer._id });
+  const marks = await StarMark.find({ $or: or, caught: true })
+    .sort({ caughtAt: -1, createdAt: -1 })
+    .lean();
+  const ids = [...new Set(marks.map((m) => String(m.starId)))];
+  const docs = await Star.find({ _id: { $in: ids }, hidden: false }).lean();
+  const byId = new Map(docs.map((s) => [String(s._id), s]));
+  const selected = ids.filter((id) => byId.has(id)).slice(0, 100);
+  const reported = ctx.deviceHash
+    ? await StarMark.find({
+        starId: { $in: selected },
+        deviceHash: ctx.deviceHash,
+        reported: true,
+      }).distinct('starId')
+    : [];
+  const reportedIds = new Set(reported.map(String));
+  return selected.map((id) => publicStar(byId.get(id), ctx, true, reportedIds.has(id)));
 };
 
 /** POST /stars/:id/report — hidden after REPORTS_TO_HIDE phones report it. */
