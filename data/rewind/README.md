@@ -28,3 +28,16 @@ admin is kept as it is.
 
 `npm run seed:rewind-demo` adds a few approved sample cards for 1998, 2008 and 2020. They are marked
 as demo content and are never served in production. Remove them with `npm run seed:rewind-demo -- --remove`.
+
+## Visuals (Phase 44)
+
+`visuals/*.json` says which animated scene each card uses and its picture (a free-licensed Wikimedia
+Commons file, a GIPHY GIF, an official YouTube link). Import the year files first, then:
+
+```bash
+npm run rewind:visuals                 # dry run: checks every file in visuals/, checks images with Commons/GIPHY
+npm run rewind:visuals -- --apply      # writes
+```
+
+Add `--no-resolve` to skip the image checks, `--allow-remote` for a database not on this machine. A
+visual changed in **Admin → Rewind → Visual** is kept on re-import. GIF links need `GIPHY_API_KEY`.
