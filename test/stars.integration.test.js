@@ -208,6 +208,31 @@ describe('shooting stars', () => {
     );
     await request.get('/api/v1/stars/search?kind=artist&q=x').expect(400);
   });
+  it('public search writes nothing; a provider hit is resolved only when shot', async () => {
+    const before = await CatalogItem.countDocuments();
+    const hits = (
+      await request.get('/api/v1/stars/search?kind=film&q=moon&source=live').expect(200)
+    ).body.data;
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].id).toBeUndefined();
+    expect(await CatalogItem.countDocuments()).toBe(before);
+    const hit = hits[0];
+    const shot = await send({
+      kind: 'recommend',
+      itemKind: 'film',
+      provider: hit.provider,
+      providerId: hit.providerId,
+      line: 'Watch it',
+    }).expect(200);
+    expect(shot.body.data.item).toMatchObject({ title: hit.title, kind: 'film' });
+    expect(await CatalogItem.countDocuments()).toBe(before + 1);
+    await send({
+      kind: 'recommend',
+      itemKind: 'film',
+      provider: hit.provider,
+      providerId: 'does-not-exist-anywhere',
+    }).expect(400);
+  });
   it('rate limits anonymous public searches per IP', async () => {
     for (let i = 0; i < 15; i += 1)
       await request.get('/api/v1/stars/search?kind=film&q=').expect(200);

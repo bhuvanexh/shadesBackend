@@ -110,11 +110,20 @@ export const send = async (body, ctx) => {
   const line = tidy(body.line);
   let item = null;
   if (body.kind === 'recommend') {
-    const found = await CatalogItem.findOne({
-      _id: body.catalogItemId,
-      kind: { $in: ['film', 'song', 'album', 'book'] },
-      mergedInto: null,
-    }).lean();
+    // A catalogue id, or a provider hit from the search (resolved now; the title comes from the
+    // provider, never from the request).
+    const found = body.catalogItemId
+      ? await CatalogItem.findOne({
+          _id: body.catalogItemId,
+          kind: { $in: STAR_KINDS },
+          mergedInto: null,
+        }).lean()
+      : STAR_KINDS.includes(body.itemKind)
+        ? await resolveEntry(body.itemKind, {
+            provider: body.provider,
+            providerId: body.providerId,
+          }).catch(() => null)
+        : null;
     if (!found) throw new ApiError(400, 'That item cannot be recommended here', [], 'INVALID_ITEM');
     title = found.title;
     item = {
@@ -179,24 +188,33 @@ export const catchOne = async (id, ctx) => {
   return full(s, ctx);
 };
 
-/** Catalogue search exposes only existing or provider-resolved catalogue ids and display fields. */
+const STAR_KINDS = ['film', 'song', 'album', 'book'];
+
+/**
+ * Public catalogue search for the composer. Nothing is written here: live provider hits come back
+ * as { provider, providerId } and only the one someone actually shoots is resolved, in send().
+ */
 export const search = async ({ kind, q, source }) => {
   const hits = await searchCatalog(kind, q, { source });
-  const results = await Promise.all(
-    hits.map(async (hit) => {
-      const item = hit.id ? await CatalogItem.findById(hit.id) : await resolveEntry(kind, hit);
-      return item && !item.mergedInto
-        ? {
-            id: String(item._id),
-            kind: item.kind,
-            title: item.title,
-            subtitle: item.subtitle || '',
-            thumbUrl: item.thumbUrl || null,
-          }
-        : null;
-    }),
+  // Merged duplicates stay out (one read, no writes).
+  const ids = hits.filter((hit) => hit.id).map((hit) => hit.id);
+  const live = new Set(
+    ids.length
+      ? (await CatalogItem.find({ _id: { $in: ids }, mergedInto: null }).distinct('_id')).map(
+          String,
+        )
+      : [],
   );
-  return results.filter(Boolean);
+  return hits
+    .filter((hit) => !hit.id || live.has(hit.id))
+    .map((hit) => ({
+      ...(hit.id ? { id: hit.id } : { provider: hit.provider, providerId: hit.providerId }),
+      kind: hit.kind,
+      title: hit.title,
+      subtitle: hit.subtitle || '',
+      year: hit.year ?? null,
+      thumbUrl: hit.thumbUrl || null,
+    }));
 };
 
 /** Catches on this device or account, retaining expired stars until the star TTL removes them. */
