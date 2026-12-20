@@ -73,7 +73,7 @@ export const resolveCommons = async (pageUrl, { width = 1080 } = {}) => {
       [],
       'REWIND_COMMONS_LICENCE',
     );
-  const { free, ...rest } = image;
+  const { free: _free, ...rest } = image;
   return rest;
 };
 
@@ -93,7 +93,7 @@ export const searchCommons = async (q) => {
   return (data?.query?.pages || [])
     .map(commonsImage)
     .filter((i) => i && i.free)
-    .map(({ free, ...rest }) => rest);
+    .map(({ free: _free, ...rest }) => rest);
 };
 
 export const giphyConfigured = () => Boolean(giphyConfig.apiKey);
