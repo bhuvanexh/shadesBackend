@@ -10,7 +10,7 @@ const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's',
 export const cleanForMatch = (text) =>
   String(text ?? '')
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     // Letter swaps only in words that have a letter ('1998' stays a year), and a trailing '!!' or
     // '?' stays punctuation.
@@ -22,7 +22,8 @@ export const cleanForMatch = (text) =>
     // 're-tard', 'f.a.g': separators between letters don't split a word.
     .replace(/(?<=[a-z])[-._*](?=[a-z])/g, '')
     .replace(/([a-z])\1{2,}/g, '$1$1')
-    .replace(/[^a-zऀ-ॿ\s]/g, ' ')
+    // Keep Latin letters and Devanagari (Hindi written as Hindi); everything else is a space.
+    .replace(/[^a-z\p{Script=Devanagari}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
