@@ -953,3 +953,107 @@ export const rewindLifeCard = (d) => {
     ),
   );
 };
+
+/** A caught shooting star (Phase 43), story size. data: { title, line, catches, link } */
+export const starCard = (d) => {
+  const accent = C.cyan;
+  // A streak across the top right: a bright head and a tail fading into the night.
+  const streak = h('div', {
+    style: {
+      position: 'absolute',
+      top: 230,
+      left: 360,
+      width: 720,
+      height: 6,
+      borderRadius: 6,
+      transform: 'rotate(-28deg)',
+      backgroundImage: `linear-gradient(90deg, transparent, ${accent}88 70%, #ffffff)`,
+    },
+  });
+  const head = h('div', {
+    style: {
+      position: 'absolute',
+      top: 52,
+      left: 966,
+      width: 34,
+      height: 34,
+      borderRadius: 34,
+      backgroundColor: '#ffffff',
+      boxShadow: `0 0 40px 18px ${accent}aa`,
+    },
+  });
+  return page(
+    SIZES.story,
+    accent,
+    streak,
+    head,
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '120px 96px 110px',
+          height: '100%',
+        },
+      },
+      h(
+        'div',
+        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        brand(accent, 34),
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: MONO,
+            fontSize: 32,
+            letterSpacing: 4,
+            color: C.muted,
+            marginTop: 380,
+            textTransform: 'uppercase',
+          },
+        },
+        'I caught a shooting star over Delhi',
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: d.title.length > 30 ? 104 : 128,
+            lineHeight: 1.02,
+            marginTop: 36,
+          },
+        },
+        clip(d.title, 60),
+      ),
+      d.line
+        ? h(
+            'div',
+            {
+              style: {
+                display: 'flex',
+                fontSize: 50,
+                lineHeight: 1.3,
+                color: C.text,
+                marginTop: 40,
+              },
+            },
+            clip(d.line, 140),
+          )
+        : null,
+      h(
+        'div',
+        {
+          style: { display: 'flex', fontFamily: MONO, fontSize: 30, color: accent, marginTop: 48 },
+        },
+        d.catches > 1 ? `caught by ${d.catches} people` : 'caught by one person',
+      ),
+      footer({ accent, link: d.link }),
+    ),
+  );
+};

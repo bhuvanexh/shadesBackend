@@ -24,8 +24,10 @@ import {
   rewindCard,
   rewindLifeCard,
   shadeCard,
+  starCard,
 } from './templates.js';
 import { getLife, getYear } from '../../modules/rewind/rewind.service.js';
+import Star from '../../models/Star.js';
 
 // Card images (spec §11.1–11.4). Every card is cached by a key that includes everything drawn on
 // it (shade version, archetype, rarity, avatar, username…), so a change produces a new card.
@@ -310,6 +312,23 @@ export const rewindShareCard = async (cardId) => {
     },
     SIZES.story,
   );
+};
+
+/** GET /cards/star/:id.png — a live shooting star (Phase 43); hidden or burnt-out ones 404. */
+export const starShareCard = async (id) => {
+  const star = await Star.findOne({
+    _id: id,
+    hidden: false,
+    expiresAt: { $gt: new Date() },
+  }).lean();
+  if (!star) throw new ApiError(404, 'Card not found');
+  const data = {
+    title: star.title,
+    line: star.line,
+    catches: star.catches,
+    link: `${host()}/sky/${id}`,
+  };
+  return cached('star', [data], () => starCard(data), SIZES.story);
 };
 
 /** GET /cards/rewind/life/:born.png */

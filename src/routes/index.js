@@ -23,7 +23,7 @@ import draftRoutes from '../modules/drafts/drafts.routes.js';
 import instagramRoutes from '../modules/instagram/instagram.routes.js';
 import groupDraftRoutes from '../modules/groupDrafts/groupDrafts.routes.js';
 import rewindRoutes from '../modules/rewind/rewind.routes.js';
-import fireflyRoutes from '../modules/fireflies/fireflies.routes.js';
+import starRoutes from '../modules/stars/stars.routes.js';
 import requireFeature from '../middlewares/feature.js';
 
 // Parked and unmounted (DECISIONS): /feed and /matching (AI Match) since Phase 2, because they read
@@ -57,8 +57,8 @@ router.use('/venues', venueRoutes);
 router.use('/config', configRoutes);
 // Rewind, India year by year (Phase 40): public reads, admin review.
 router.use('/rewind', rewindRoutes);
-// Fireflies (Phase 41): recommendations drifting over the map; no account needed.
-router.use('/fireflies', fireflyRoutes);
+// Shooting stars (Phase 43, were fireflies in Phase 41): messages to Delhi; no account needed.
+router.use('/stars', starRoutes);
 // AI providers and AI event drafts (Phase 31). Admin role only (checked in each router).
 router.use('/admin/ai', aiRoutes);
 router.use('/admin/drafts', draftRoutes);

@@ -174,22 +174,30 @@ await request('/rewind/prices');
 await request('/rewind/admin/summary', { auth: true, status: 403 });
 const rewindReady = rewindYears.years.filter((y) => y.count > 0).length;
 
-// Fireflies (Phase 41): anyone can release and catch one with a device id; no account.
-const device = { 'X-Shades-Device': 'smoke-device-' + Date.now().toString(36).padStart(10, '0') };
-const flyRes = await fetch(base + '/fireflies', {
+// Shooting stars (Phase 43): anyone can send and catch one with a device id; no account.
+const stamp = Date.now().toString(36).padStart(10, '0');
+const device = { 'X-Shades-Device': 'smoke-device-' + stamp };
+const catcher = { 'X-Shades-Device': 'smoke-catch-' + stamp };
+const starRes = await fetch(base + '/stars', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...device },
-  body: JSON.stringify({ item: { kind: 'song', text: 'Smoke test song' }, note: 'smoke test' }),
+  body: JSON.stringify({ title: 'Smoke test star', line: 'smoke test' }),
 });
-assert.equal(flyRes.status, 200, 'firefly release');
-const fly = (await flyRes.json()).data;
-const sky = await request('/fireflies');
-assert(sky.fireflies.some((f) => f.id === fly.id), 'firefly in the sky');
-await request('/fireflies/admin/all', { auth: true, status: 403 });
+assert.equal(starRes.status, 200, 'star send');
+const star = (await starRes.json()).data;
+const skyRes = await fetch(base + '/stars/sky', { headers: catcher });
+const sky = (await skyRes.json()).data;
+assert(sky.live >= 1 && Array.isArray(sky.stars), 'the sky has stars');
+const caughtRes = await fetch(base + '/stars/' + star.id + '/catch', {
+  method: 'POST',
+  headers: catcher,
+});
+assert.equal((await caughtRes.json()).data.title, 'Smoke test star', 'star caught');
+await request('/stars/admin/all', { auth: true, status: 403 });
 console.log(
   'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, AI drafts inbox' +
     (aiStatus.mock ? ' (mock read + reject)' : '') +
     ', and a regular demo user with no admin access to events, drafts or AI keys. Rewind: ' +
     rewindReady +
-    ' years with approved cards (public), review admin-only. Fireflies: release and sky without an account.',
+    ' years with approved cards (public), review admin-only. Shooting stars: send, sky and catch without an account.',
 );
