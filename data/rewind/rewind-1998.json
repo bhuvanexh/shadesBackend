@@ -1,0 +1,242 @@
+{
+  "year": 1998,
+  "cards": [
+    {
+      "id": "1998-cid",
+      "type": "vibe",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Your first case with CID",
+      "line": "On 21 January 1998, Sony TV put CID on the air. Shivaji Satam was already on the case as Pradyuman.",
+      "detail": "",
+      "date": "1998-01-21",
+      "item": null,
+      "sources": [
+        {
+          "title": "CID (Indian TV series) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/CID_(Indian_TV_series)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-vajpayee",
+      "type": "politics",
+      "tone": "neutral",
+      "scope": "india",
+      "title": "Atal Bihari Vajpayee takes office",
+      "line": "Atal Bihari Vajpayee became Prime Minister of India on 19 March 1998, succeeding I. K. Gujral.",
+      "detail": "",
+      "date": "1998-03-19",
+      "item": null,
+      "sources": [
+        {
+          "title": "1998 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/1998_in_India"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-desert-storm",
+      "type": "sport",
+      "tone": "positive",
+      "scope": "india",
+      "title": "143 in a sandstorm",
+      "line": "A sandstorm interrupted play in Sharjah. Sachin Tendulkar went on to score 143 against Australia on 22 April 1998.",
+      "detail": "It was the innings India came to call Desert Storm.",
+      "date": "1998-04-22",
+      "item": null,
+      "sources": [
+        {
+          "title": "The Indian Express — Sachin Tendulkar’s Desert Storm",
+          "url": "https://indianexpress.com/article/sports/cricket/this-day-that-year-sachin-tendulkar-brought-out-his-masterclass-in-desert-storm-4623523/"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-talat-mahmood",
+      "type": "loss",
+      "tone": "negative",
+      "scope": "india",
+      "title": "Remembering Talat Mahmood",
+      "line": "Talat Mahmood, beloved for his Hindi film songs and ghazals, died in Mumbai on 9 May 1998. He was 74.",
+      "detail": "",
+      "date": "1998-05-09",
+      "item": {
+        "kind": "artist",
+        "title": "Talat Mahmood",
+        "creator": "Talat Mahmood",
+        "year": 1924
+      },
+      "sources": [
+        {
+          "title": "Talat Mahmood – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Talat_Mahmood"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "For artist items, year is the birth year. The name fills both title and creator."
+    },
+    {
+      "id": "1998-gujarat-cyclone",
+      "type": "tragedy",
+      "tone": "negative",
+      "scope": "india",
+      "title": "The cyclone on the Gujarat coast",
+      "line": "On 9 June 1998, a cyclone struck Gujarat near Porbandar. The official death toll was 1,173.",
+      "detail": "",
+      "date": "1998-06-09",
+      "item": null,
+      "sources": [
+        {
+          "title": "The Indian Express — India’s deadliest cyclones, June 1998",
+          "url": "https://indianexpress.com/article/explained/everyday-explainers/deadliest-cyclones-to-have-hit-india-in-the-past-8660639/"
+        },
+        {
+          "title": "1998 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/1998_in_India"
+        }
+      ],
+      "confidence": "medium",
+      "reviewer_note": "The Indian Express cites 1,173 confirmed deaths and 1,774 missing, versus press estimates of at least 4,000 deaths. The year overview says over 1,120. Use the official count and keep missing people separate."
+    },
+    {
+      "id": "1998-chaiyya-chaiyya",
+      "type": "song",
+      "tone": "positive",
+      "scope": "india",
+      "title": "The dance floor was a moving train",
+      "line": "In 1998, Shah Rukh Khan and Malaika Arora danced on a train to Chaiyya Chaiyya from Dil Se.",
+      "detail": "Sukhwinder Singh and Sapna Awasthi sang it. The moving dance floor was the roof of a train on the Nilgiri Mountain Railway.",
+      "date": null,
+      "item": {
+        "kind": "song",
+        "title": "Chaiyya Chaiyya",
+        "creator": "Sukhwinder Singh & Sapna Awasthi",
+        "year": 1998,
+        "film": "Dil Se"
+      },
+      "sources": [
+        {
+          "title": "Chaiyya Chaiyya – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Chaiyya_Chaiyya"
+        },
+        {
+          "title": "44th Filmfare Awards – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/44th_Filmfare_Awards"
+        }
+      ],
+      "confidence": "medium",
+      "reviewer_note": "A Filmfare-backed editorial pick. The year refers to the song’s release, not the later awards ceremony."
+    },
+    {
+      "id": "1998-google-doodle",
+      "type": "world",
+      "tone": "neutral",
+      "scope": "world",
+      "title": "The first Google Doodle",
+      "line": "In 1998, a stick figure appeared in the Google logo. The founders were away at Burning Man. That was the first Google Doodle.",
+      "detail": "",
+      "date": null,
+      "item": null,
+      "sources": [
+        {
+          "title": "Google — How we started and where we are today",
+          "url": "https://about.google/company-info/our-story/"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-santro",
+      "type": "launch",
+      "tone": "positive",
+      "scope": "india",
+      "title": "A new shape in the parking lot",
+      "line": "The Hyundai Santro made its world debut in India on 23 September 1998. Remember that tall little hatchback?",
+      "detail": "",
+      "date": "1998-09-23",
+      "item": null,
+      "sources": [
+        {
+          "title": "Hyundai Motor India — Milestones, 1996–2000",
+          "url": "https://www.hyundai.com/in/en/hyundai-story/hyundai-motor-india/history-1996-2000"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-metro-work",
+      "type": "delhi",
+      "tone": "positive",
+      "scope": "delhi",
+      "title": "Before Delhi had a Metro map",
+      "line": "Construction began on the Delhi Metro on 1 October 1998. The first passengers were still four years away.",
+      "detail": "The first stretch would connect Shahdara and Tis Hazari.",
+      "date": "1998-10-01",
+      "item": null,
+      "sources": [
+        {
+          "title": "Delhi Metro – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Delhi_Metro"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-kuch-kuch-hota-hai",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Two Anjalis, one Diwali",
+      "line": "Karan Johar made his directing debut with Kuch Kuch Hota Hai. It became the highest-grossing Hindi film of 1998.",
+      "detail": "Kajol played Rahul’s college friend Anjali. His daughter shared her name.",
+      "date": "1998-10-16",
+      "item": {
+        "kind": "film",
+        "title": "Kuch Kuch Hota Hai",
+        "creator": "Karan Johar",
+        "year": 1998
+      },
+      "sources": [
+        {
+          "title": "List of Hindi films of 1998 – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/List_of_Hindi_films_of_1998"
+        },
+        {
+          "title": "Kuch Kuch Hota Hai – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Kuch_Kuch_Hota_Hai"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "1998-sheila-dikshit",
+      "type": "delhi",
+      "tone": "neutral",
+      "scope": "delhi",
+      "title": "Sheila Dikshit becomes Delhi’s Chief Minister",
+      "line": "Sheila Dikshit took office as Chief Minister of Delhi on 3 December 1998.",
+      "detail": "",
+      "date": "1998-12-03",
+      "item": null,
+      "sources": [
+        {
+          "title": "Sheila Dikshit – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Sheila_Dikshit"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    }
+  ]
+}
