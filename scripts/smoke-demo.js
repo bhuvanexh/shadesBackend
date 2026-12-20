@@ -164,8 +164,19 @@ token = personSession.token;
 await request('/events/admin/types', { auth: true, status: 403 });
 await request('/admin/drafts/counts', { auth: true, status: 403 });
 await request('/admin/ai/providers', { auth: true, status: 403 });
+
+// Rewind (Phase 40): public reads need no account; the review is admin-only. With the development
+// samples (npm run seed:rewind-demo) 1998, 2008 and 2020 have approved cards.
+const rewindYears = await request('/rewind/years');
+assert.equal(rewindYears.first, 1995);
+await request('/rewind/life?born=1998');
+await request('/rewind/prices');
+await request('/rewind/admin/summary', { auth: true, status: 403 });
+const rewindReady = rewindYears.years.filter((y) => y.count > 0).length;
 console.log(
   'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, AI drafts inbox' +
     (aiStatus.mock ? ' (mock read + reject)' : '') +
-    ', and a regular demo user with no admin access to events, drafts or AI keys.',
+    ', and a regular demo user with no admin access to events, drafts or AI keys. Rewind: ' +
+    rewindReady +
+    ' years with approved cards (public), review admin-only.',
 );

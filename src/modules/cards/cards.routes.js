@@ -4,6 +4,7 @@ import rateLimit from '../../middlewares/rateLimit.js';
 import requireFeature from '../../middlewares/feature.js';
 import asyncWrapper from '../../utils/asyncWrapper.js';
 import * as Cards from '../../services/cards/index.js';
+import ApiError from '../../utils/ApiError.js';
 
 // Card images (spec §11). PNG responses. Your own shade cards need your account; OG images and
 // Interlinked result cards are public (preview-level information, unguessable result ids).
@@ -64,6 +65,26 @@ router.get(
       isPublic: true,
     }),
   ),
+);
+
+// Rewind share images (Phase 40): approved content only, public, no account.
+router.get(
+  '/rewind/card/:cardId',
+  renderLimit,
+  asyncWrapper(async (req, res) => {
+    const id = strip(req.params.cardId);
+    if (!/^\d{4}-[a-z0-9-]{1,76}$/.test(id)) throw new ApiError(404, 'Card not found');
+    send(res, await Cards.rewindShareCard(id), { isPublic: true });
+  }),
+);
+router.get(
+  '/rewind/life/:born',
+  renderLimit,
+  asyncWrapper(async (req, res) => {
+    const born = Number(strip(req.params.born));
+    if (!Number.isInteger(born)) throw new ApiError(404, 'Card not found');
+    send(res, await Cards.rewindLifeShareCard(born), { isPublic: true });
+  }),
 );
 
 export default router;

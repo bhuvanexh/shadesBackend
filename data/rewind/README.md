@@ -1,0 +1,30 @@
+# Rewind content (Phase 40)
+
+Put the content files for Rewind here:
+
+- `rewind-YYYY.json`: one file per year, 1995–2026
+- `rewind-prices.json`: the price series (petrol in Delhi, the dollar, gold)
+
+The format and the drafting rules are in `docs/v3/GPT_REWIND_CONTENT_PROMPT.md` (root repo).
+
+## Import
+
+From `backend/`:
+
+```bash
+npm run rewind:import                 # dry run: checks every file here, writes nothing
+npm run rewind:import -- --apply      # writes drafts to the local database
+npm run rewind:import -- data/rewind/rewind-2008.json --apply   # one file
+```
+
+- Add `--no-match` to skip looking items up in the catalogue.
+- Add `--allow-remote` to write to a database that isn't on this machine.
+
+Every card and price is imported as a **draft**. Nothing is public until an admin approves it in
+**Admin → Rewind**. Re-running the import is safe: anything already approved, rejected or edited in
+admin is kept as it is.
+
+## Development samples
+
+`npm run seed:rewind-demo` adds a few approved sample cards for 1998, 2008 and 2020. They are marked
+as demo content and are never served in production. Remove them with `npm run seed:rewind-demo -- --remove`.
