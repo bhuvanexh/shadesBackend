@@ -5,6 +5,8 @@ import ApiError from '../../utils/ApiError.js';
 import { resolveEntry, toPublicItem } from '../../services/catalog/index.js';
 import { FIRST_YEAR, SERIES, SERIES_IDS } from '../../services/rewind/format.js';
 import { matchItem } from '../../services/rewind/importer.js';
+import { buildVisual } from '../../services/rewind/visualImport.js';
+import { giphyConfigured, searchCommons, searchGiphy } from '../../services/rewind/media.js';
 import { currentYear, highlightCards, isValidBorn, lifeYears } from '../../services/rewind/life.js';
 
 // Rewind (Phase 40, spec §11.5). Public reads serve approved content only; demo content
@@ -34,6 +36,26 @@ const publicCard = (doc) => ({
       }
     : null,
   sources: (doc.sources || []).map((s) => ({ title: s.title || '', url: s.url })),
+  // Phase 44: the animated template and its image (with the credit the card must show).
+  visual: doc.visual
+    ? {
+        template: doc.visual.template,
+        params: doc.visual.params || {},
+        image: doc.visual.image
+          ? {
+              source: doc.visual.image.source,
+              url: doc.visual.image.url,
+              mp4: doc.visual.image.mp4 || null,
+              pageUrl: doc.visual.image.pageUrl || '',
+              width: doc.visual.image.width ?? null,
+              height: doc.visual.image.height ?? null,
+              author: doc.visual.image.author || '',
+              licence: doc.visual.image.licence || '',
+            }
+          : null,
+        youtubeId: doc.visual.youtubeId || null,
+      }
+    : null,
 });
 
 const CATALOG_FIELDS = 'kind provider providerId title subtitle year thumbUrl verified';
@@ -129,6 +151,10 @@ const adminCard = (doc) => ({
   sourceFile: doc.sourceFile || '',
   isDemo: Boolean(doc.isDemo),
   reviewedAt: doc.reviewedAt || null,
+  visualEdited: Boolean(doc.visualEdited),
+  visualHint: doc.visual
+    ? { giphyQuery: doc.visual.giphyQuery || '', note: doc.visual.note || '' }
+    : { giphyQuery: '', note: '' },
 });
 
 /** GET /rewind/admin/summary → per year counts by status, and prices by status. */
@@ -186,6 +212,43 @@ export const updateCard = async (id, fields) => {
   doc.edited = true;
   await doc.save();
   return fresh(doc._id);
+};
+
+/**
+ * PATCH /rewind/admin/cards/:id/visual — the template, its parameters and the image. The image is
+ * checked with its provider (Commons licence, GIPHY rating); an edited visual survives re-imports.
+ * → { card, warnings }
+ */
+export const updateVisual = async (id, body) => {
+  const doc = await loadCard(id);
+  const before = doc.visual?.toObject?.() || doc.visual || {};
+  let built;
+  try {
+    built = await buildVisual(doc.type, {
+      ...body,
+      giphyQuery: before.giphyQuery || '',
+      note: before.note || '',
+    });
+  } catch (err) {
+    throw new ApiError(err.status || 400, err.message, [], err.code || 'REWIND_VISUAL');
+  }
+  // An image the admin asked for and couldn't have is an error here, not a quiet warning.
+  const asked = body.commonsUrl || body.giphyUrl || body.giphyId;
+  if (asked && !built.visual.image)
+    throw new ApiError(400, built.warnings[0] || 'That image can’t be used', [], 'REWIND_IMAGE');
+  doc.visual = built.visual;
+  doc.visualEdited = true;
+  await doc.save();
+  return { card: await fresh(doc._id), warnings: built.warnings };
+};
+
+/** GET /rewind/admin/media/:provider?q= — Commons or GIPHY search for the admin picker. */
+export const searchMedia = async (provider, q) => {
+  if (provider === 'giphy') {
+    if (!giphyConfigured()) return { configured: false, results: [] };
+    return { configured: true, results: await searchGiphy(q) };
+  }
+  return { configured: true, results: await searchCommons(q) };
 };
 
 /** approve | reject | draft (restore) */

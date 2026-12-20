@@ -1,3 +1,4 @@
+import Joi from 'joi';
 import { Router } from 'express';
 import authenticate from '../../middlewares/auth.js';
 import requireAdmin from '../../middlewares/admin.js';
@@ -16,6 +17,12 @@ import {
   rewindStatusSchema,
   rewindYearParam,
 } from '../../validation/rewindSchema.js';
+import { visualUpdateSchema } from '../../services/rewind/visuals.js';
+
+const rewindMediaParam = Joi.object({
+  provider: Joi.string().valid('commons', 'giphy').required(),
+});
+const rewindMediaQuery = Joi.object({ q: Joi.string().trim().min(2).max(100).required() });
 import * as rewind from './rewind.service.js';
 
 // Rewind (Phase 40, spec §11.5). Reading is public and needs no account; changes are admin-only.
@@ -55,6 +62,20 @@ router.post(
   validate(rewindIdParam, 'params'),
   validate(rewindStatusSchema),
   ok((req) => rewind.setCardStatus(req.params.id, req.body.status, req.user._id)),
+);
+router.patch(
+  '/admin/cards/:id/visual',
+  isAdmin,
+  validate(rewindIdParam, 'params'),
+  validate(visualUpdateSchema),
+  ok((req) => rewind.updateVisual(req.params.id, req.body)),
+);
+router.get(
+  '/admin/media/:provider',
+  isAdmin,
+  validate(rewindMediaParam, 'params'),
+  validate(rewindMediaQuery, 'query'),
+  ok((req) => rewind.searchMedia(req.params.provider, req.query.q)),
 );
 router.post(
   '/admin/cards/:id/match',
