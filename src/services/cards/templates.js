@@ -766,3 +766,190 @@ export const newDotsCard = (d) => {
     ),
   );
 };
+
+// ── Rewind (Phase 40, spec §11.5) ───────────────────────────────────────────
+
+// The tone sets the accent: warm moments pink, hard ones a cool cyan, the rest amber.
+const REWIND_ACCENT = { positive: C.pink, negative: C.cyan, neutral: C.amber };
+const REWIND_LABEL = {
+  film: 'Film of the year',
+  song: 'The song',
+  album: 'The album',
+  book: 'The book',
+  launch: 'Launched',
+  sport: 'Sport',
+  politics: 'India decided',
+  delhi: 'Delhi',
+  loss: 'We lost',
+  tragedy: 'The year also brought',
+  world: 'The world',
+  vibe: 'The vibe',
+};
+
+const rewindYear = (year, accent, size) =>
+  h(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        fontFamily: DISPLAY,
+        fontWeight: 700,
+        fontSize: size,
+        lineHeight: 0.9,
+        letterSpacing: -4,
+        color: accent,
+      },
+    },
+    String(year),
+  );
+
+/** One Rewind card, story size. data: { year, type, tone, title, line, detail, creator, cover, link } */
+export const rewindCard = (d) => {
+  const accent = REWIND_ACCENT[d.tone] || C.amber;
+  return page(
+    SIZES.story,
+    accent,
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '120px 96px 110px',
+          height: '100%',
+        },
+      },
+      h(
+        'div',
+        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        brand(accent, 34),
+        h('div', { style: { fontFamily: MONO, fontSize: 30, color: C.muted } }, 'REWIND'),
+      ),
+      h('div', { style: { display: 'flex', marginTop: 70 } }, rewindYear(d.year, accent, 260)),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: MONO,
+            fontSize: 34,
+            letterSpacing: 4,
+            color: C.muted,
+            marginTop: 40,
+            textTransform: 'uppercase',
+          },
+        },
+        REWIND_LABEL[d.type] || d.type,
+      ),
+      d.cover
+        ? h('img', {
+            src: d.cover,
+            width: 420,
+            height: 420,
+            style: { width: 420, height: 420, borderRadius: 24, objectFit: 'cover', marginTop: 56 },
+          })
+        : null,
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: d.title.length > 32 ? 88 : 108,
+            lineHeight: 1.02,
+            marginTop: 48,
+          },
+        },
+        clip(d.title, 60),
+      ),
+      d.creator
+        ? h(
+            'div',
+            { style: { display: 'flex', fontSize: 40, color: accent, marginTop: 18 } },
+            clip(d.creator, 50),
+          )
+        : null,
+      h(
+        'div',
+        { style: { display: 'flex', fontSize: 50, lineHeight: 1.3, color: C.text, marginTop: 40 } },
+        clip(d.line, 140),
+      ),
+      footer({ accent, link: d.link }),
+    ),
+  );
+};
+
+/** "My life in Rewind", story size. data: { born, stops: [{ year, age, label, title }], link } */
+export const rewindLifeCard = (d) => {
+  const accent = C.pink;
+  const ageText = (s) =>
+    s.label === 'born' ? 'born' : s.label === 'now' ? `now, ${s.age}` : `age ${s.age}`;
+  return page(
+    SIZES.story,
+    accent,
+    h(
+      'div',
+      {
+        style: {
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '120px 96px 110px',
+          height: '100%',
+        },
+      },
+      h(
+        'div',
+        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+        brand(accent, 34),
+        h('div', { style: { fontFamily: MONO, fontSize: 30, color: C.muted } }, 'REWIND'),
+      ),
+      h(
+        'div',
+        {
+          style: {
+            display: 'flex',
+            fontFamily: DISPLAY,
+            fontWeight: 700,
+            fontSize: 120,
+            lineHeight: 1,
+            marginTop: 80,
+          },
+        },
+        'My life in Rewind',
+      ),
+      h(
+        'div',
+        { style: { display: 'flex', flexDirection: 'column', gap: 46, marginTop: 80 } },
+        ...d.stops
+          .slice(0, 6)
+          .map((s) =>
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center', gap: 36 } },
+              h(
+                'div',
+                { style: { display: 'flex', width: 250 } },
+                rewindYear(s.year, s.label === 'now' ? C.cyan : accent, 104),
+              ),
+              h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', flex: 1 } },
+                h(
+                  'div',
+                  { style: { display: 'flex', fontFamily: MONO, fontSize: 28, color: C.muted } },
+                  ageText(s),
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', fontSize: 44, lineHeight: 1.2 } },
+                  clip(s.title || '—', 34),
+                ),
+              ),
+            ),
+          ),
+      ),
+      footer({ accent, link: d.link }),
+    ),
+  );
+};

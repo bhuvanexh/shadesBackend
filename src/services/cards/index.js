@@ -16,7 +16,16 @@ import { rarityFor } from '../rarity/index.js';
 import { fetchCovers } from './covers.js';
 import { rarestPick } from './rarityLine.js';
 import { renderPng } from './render.js';
-import { SIZES, allShadesCard, interlinkedCard, ogCard, shadeCard } from './templates.js';
+import {
+  SIZES,
+  allShadesCard,
+  interlinkedCard,
+  ogCard,
+  rewindCard,
+  rewindLifeCard,
+  shadeCard,
+} from './templates.js';
+import { getLife, getYear } from '../../modules/rewind/rewind.service.js';
 
 // Card images (spec §11.1–11.4). Every card is cached by a key that includes everything drawn on
 // it (shade version, archetype, rarity, avatar, username…), so a change produces a new card.
@@ -260,4 +269,59 @@ export const interlinkedResultCard = async (slug, viewerId = null) => {
     link: `${host()}/i/${test?.code || ''}`,
   };
   return cached('interlinked', [data, result.updatedAt], () => interlinkedCard(data), SIZES.story);
+};
+
+// ── Rewind (Phase 40, spec §11.5): public, approved content only ───────────
+
+/** GET /cards/rewind/card/:cardId.png */
+export const rewindShareCard = async (cardId) => {
+  const year = Number(String(cardId).slice(0, 4));
+  let data;
+  try {
+    data = await getYear(year);
+  } catch {
+    throw new ApiError(404, 'Card not found');
+  }
+  const card = data.cards.find((c) => c.id === cardId);
+  if (!card) throw new ApiError(404, 'Card not found');
+  const thumbUrl = card.item?.catalog?.thumbUrl || null;
+  const parts = {
+    year: card.year,
+    type: card.type,
+    tone: card.tone,
+    title: card.title,
+    line: card.line,
+    creator: card.item?.creator || '',
+    thumbUrl,
+    link: `${host()}/rewind/${card.year}`,
+  };
+  return cached(
+    'rewind-card',
+    [parts],
+    async () => {
+      if (!thumbUrl) return rewindCard({ ...parts, cover: null });
+      const { covers, missed } = await fetchCovers([thumbUrl]);
+      return {
+        tree: rewindCard({ ...parts, cover: covers.get(thumbUrl) || null }),
+        partial: missed > 0,
+      };
+    },
+    SIZES.story,
+  );
+};
+
+/** GET /cards/rewind/life/:born.png */
+export const rewindLifeShareCard = async (born) => {
+  const life = await getLife(Number(born));
+  const data = {
+    born: life.born,
+    stops: life.stops.map((s) => ({
+      year: s.year,
+      age: s.age,
+      label: s.label,
+      title: s.cards[0]?.title || '',
+    })),
+    link: `${host()}/rewind/life`,
+  };
+  return cached('rewind-life', [data], () => rewindLifeCard(data), SIZES.story);
 };
