@@ -11,6 +11,7 @@ import {
   starHiddenSchema,
   starIdParam,
   starSendSchema,
+  starSearchSchema,
 } from '../../validation/starSchema.js';
 import * as stars from './stars.service.js';
 
@@ -48,6 +49,15 @@ const actLimit = rateLimit({
   windowSec: 60 * 60,
 });
 const readLimit = rateLimit({ keyFn: (req) => `star_read:${req.ip}`, limit: 240, windowSec: 60 });
+const searchMinute = (limit, suffix) =>
+  rateLimit({ keyFn: (req) => `star_search_${suffix}:${req.ip}`, limit, windowSec: 60 });
+const searchDaily = rateLimit({
+  keyFn: (req) => `star_search_day:${req.ip}`,
+  limit: 1000,
+  windowSec: DAY,
+});
+const searchLocal = searchMinute(120, 'local');
+const searchLive = searchMinute(15, 'live');
 
 // Admin (before /:id)
 router.get(
@@ -77,6 +87,24 @@ router.get(
   device(),
   readLimit,
   ok((req) => stars.mine(ctx(req))),
+);
+router.get(
+  '/caught',
+  optionalAuthenticate,
+  device(false),
+  (req, _res, next) =>
+    req.deviceHash || req.user
+      ? next()
+      : next(new ApiError(400, 'Missing device id', [], 'STAR_DEVICE')),
+  readLimit,
+  ok((req) => stars.caught(ctx(req))),
+);
+router.get(
+  '/search',
+  (req, res, next) => (req.query.source === 'local' ? searchLocal : searchLive)(req, res, next),
+  searchDaily,
+  validate(starSearchSchema, 'query'),
+  ok((req) => stars.search(req.query)),
 );
 router.post(
   '/',

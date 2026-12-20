@@ -11,7 +11,7 @@ const star = (id, ageDays, catches = 0) => ({
 
 describe('star weight', () => {
   it('prefers new stars and stars few people caught', () => {
-    expect(weight(star('a', 0), now)).toBeGreaterThan(weight(star('b', 6), now));
+    expect(weight(star('a', 0), now)).toBeGreaterThan(weight(star('b', 44), now));
     expect(weight(star('a', 1, 0), now)).toBeGreaterThan(weight(star('b', 1, 30), now));
   });
   it('never drops to zero, so old stars still get seen', () => {

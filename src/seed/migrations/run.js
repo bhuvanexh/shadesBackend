@@ -8,6 +8,7 @@ import migration004 from './004-founding.js';
 import migration005 from './005-fist-bumps.js';
 import migration006 from './006-v3-events.js';
 import migration007 from './007-music-index.js';
+import migration008 from './008-star-mark-ttl.js';
 
 // Migration runner. Add new migrations to the array below in numeric order; each is
 // idempotent so re-running is safe.
@@ -19,6 +20,7 @@ const MIGRATIONS = [
   ['005-fist-bumps', migration005],
   ['006-v3-events', migration006],
   ['007-music-index', migration007],
+  ['008-star-mark-ttl', migration008],
 ];
 
 const LOOPBACK = /^mongodb:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//;
