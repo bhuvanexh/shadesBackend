@@ -283,7 +283,9 @@ export const rewindShareCard = async (cardId) => {
     throw new ApiError(404, 'Card not found');
   }
   const card = data.cards.find((c) => c.id === cardId);
-  if (!card) throw new ApiError(404, 'Card not found');
+  // Losses and tragedies stay in the story but get no share image (Phase 40, owner's tone rule).
+  if (!card || card.type === 'loss' || card.type === 'tragedy')
+    throw new ApiError(404, 'Card not found');
   const thumbUrl = card.item?.catalog?.thumbUrl || null;
   const parts = {
     year: card.year,

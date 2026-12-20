@@ -223,5 +223,7 @@ describe('Rewind API', () => {
     const png = await request.get('/api/v1/cards/rewind/card/2008-a.png').expect(200);
     expect(png.headers['content-type']).toMatch(/png/);
     await request.get('/api/v1/cards/rewind/life/1998.png').expect(200);
+    await RewindCard.updateOne({ cardId: '2008-b' }, { status: 'approved' }); // a tragedy
+    await request.get('/api/v1/cards/rewind/card/2008-b.png').expect(404);
   }, 60_000);
 });
