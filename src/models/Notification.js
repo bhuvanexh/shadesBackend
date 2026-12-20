@@ -10,7 +10,10 @@ export const NOTIFICATION_TYPES = Object.freeze({
   SUBMISSION_REJECTED: 'submission_rejected', // Phase 8
   SUBMISSION_NEW: 'submission_new', // Phase 8, admins
   USERNAME_CHANGED: 'username_changed', // Phase 9: an admin renamed the account
-  FIREFLY_CAUGHT: 'firefly_caught', // Phase 41: your firefly was caught (1st, 10th, 50th time)
+  // Phase 41: your firefly was caught. Fireflies became shooting stars in Phase 43; kept so old
+  // notifications still read.
+  FIREFLY_CAUGHT: 'firefly_caught',
+  STAR_CAUGHT: 'star_caught', // Phase 43: your shooting star was caught (1st, 10th, 50th time)
 });
 export const NOTIFICATION_TTL_DAYS = 90;
 

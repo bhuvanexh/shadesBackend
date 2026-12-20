@@ -1,4 +1,4 @@
-// Fireflies' light filter (Phase 41, DECISIONS 2026-12-20): everyday swearing in English and Hindi is
+// The shooting stars' light filter (Phase 41, DECISIONS 2026-12-20): everyday swearing in English and Hindi is
 // allowed; these slurs are not. OWNER: review and edit this list. Matching ignores case, accents,
 // common letter swaps (0→o, 1→i, 3→e, 4→a, 5→s, @→a, $→s) and repeated letters ("fagggot").
 //

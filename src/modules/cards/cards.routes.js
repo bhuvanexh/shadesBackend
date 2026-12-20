@@ -87,4 +87,15 @@ router.get(
   }),
 );
 
+// A shooting star (Phase 43): public, no account; live stars only.
+router.get(
+  '/star/:id',
+  renderLimit,
+  asyncWrapper(async (req, res) => {
+    const id = strip(req.params.id);
+    if (!/^[a-f0-9]{24}$/.test(id)) throw new ApiError(404, 'Card not found');
+    send(res, await Cards.starShareCard(id), { isPublic: true });
+  }),
+);
+
 export default router;

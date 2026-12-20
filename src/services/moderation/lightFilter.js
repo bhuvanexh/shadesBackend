@@ -1,6 +1,6 @@
 import { SLUR_PHRASES, SLUR_WORDS } from '../../constants/slurs.js';
 
-// Fireflies' light filter (Phase 41, DECISIONS 2026-12-20). Pure. Unlike the main profanity filter
+// The light filter for shooting stars (Phase 41 fireflies, Phase 43 stars, DECISIONS 2026-12-20). Pure. Unlike the main profanity filter
 // (profanity.js, every other field), everyday swearing passes; slurs, threats of sexual violence,
 // phone numbers and email addresses do not. Links are allowed.
 
@@ -55,7 +55,7 @@ export const hasPhoneNumber = (text) => {
 
 export const hasEmail = (text) => /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(String(text ?? ''));
 
-/** → null when the text may go on a firefly, else the reason: 'slur' | 'phone' | 'email'. */
+/** → null when the text may go on a star, else the reason: 'slur' | 'phone' | 'email'. */
 export const lightCheck = (text) => {
   if (hasSlur(text)) return 'slur';
   if (hasPhoneNumber(text)) return 'phone';
