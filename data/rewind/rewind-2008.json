@@ -1,0 +1,274 @@
+{
+  "year": 2008,
+  "cards": [
+    {
+      "id": "2008-nano",
+      "type": "delhi",
+      "tone": "neutral",
+      "scope": "delhi",
+      "title": "The ₹1 lakh car at Delhi’s Auto Expo",
+      "line": "Tata unveiled the Nano in New Delhi on 10 January 2008. A car for ₹1 lakh was the pitch.",
+      "detail": "",
+      "date": "2008-01-10",
+      "item": null,
+      "sources": [
+        {
+          "title": "India Today — Tata unveils its one-lakh car",
+          "url": "https://www.indiatoday.in/latest-headlines/story/tata-has-done-it-unveils-rs-one-lakh-car-22141-2008-01-10"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "This is the unveiling and the advertised price point, not the start of retail sales or the on-road price."
+    },
+    {
+      "id": "2008-cid-500",
+      "type": "vibe",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Still on the case, 500 episodes later",
+      "line": "CID aired its 500th episode on 18 January 2008, three days short of its tenth birthday on Sony TV.",
+      "detail": "",
+      "date": "2008-01-18",
+      "item": null,
+      "sources": [
+        {
+          "title": "CID (Indian TV series) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/CID_(Indian_TV_series)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-kabhi-kabhi-aditi",
+      "type": "song",
+      "tone": "positive",
+      "scope": "india",
+      "title": "The song you sent to cheer up a friend",
+      "line": "Rashid Ali sang Kabhi Kabhi Aditi for Jaane Tu... Ya Jaane Na. The soundtrack arrived in May 2008.",
+      "detail": "Aamir Khan handed the first soundtrack CD to Shammi Kapoor.",
+      "date": "2008-05-21",
+      "item": {
+        "kind": "song",
+        "title": "Kabhi Kabhi Aditi",
+        "creator": "Rashid Ali",
+        "year": 2008,
+        "film": "Jaane Tu... Ya Jaane Na"
+      },
+      "sources": [
+        {
+          "title": "Jaane Tu... Ya Jaane Na – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Jaane_Tu..._Ya_Jaane_Na"
+        },
+        {
+          "title": "54th Filmfare Awards – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/54th_Filmfare_Awards"
+        }
+      ],
+      "confidence": "medium",
+      "reviewer_note": "Filmfare playback nominee. The date is the soundtrack launch, not the film release."
+    },
+    {
+      "id": "2008-red-line",
+      "type": "delhi",
+      "tone": "positive",
+      "scope": "delhi",
+      "title": "Next stop, Dilshad Garden",
+      "line": "On 4 June 2008, the Delhi Metro’s Red Line grew by three stations, taking trains beyond Shahdara to Dilshad Garden.",
+      "detail": "The extension added 2.86 km to the route.",
+      "date": "2008-06-04",
+      "item": null,
+      "sources": [
+        {
+          "title": "Delhi Metro – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Delhi_Metro"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-balika-vadhu",
+      "type": "vibe",
+      "tone": "neutral",
+      "scope": "india",
+      "title": "A new evening serial on Colors",
+      "line": "Balika Vadhu made its TV debut on 21 July 2008. The story began in rural Rajasthan.",
+      "detail": "",
+      "date": "2008-07-21",
+      "item": null,
+      "sources": [
+        {
+          "title": "Balika Vadhu – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Balika_Vadhu"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-bindra",
+      "type": "sport",
+      "tone": "positive",
+      "scope": "india",
+      "title": "India’s first individual Olympic gold",
+      "line": "On 11 August 2008, Abhinav Bindra won the 10 m air rifle final in Beijing, a first for India in an individual Olympic event.",
+      "detail": "He went into the final in fourth place.",
+      "date": "2008-08-11",
+      "item": null,
+      "sources": [
+        {
+          "title": "2008 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2008_in_India"
+        },
+        {
+          "title": "Abhinav Bindra – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Abhinav_Bindra"
+        },
+        {
+          "title": "2008 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2008_in_India"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-iphone-3g",
+      "type": "launch",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Midnight queues for the iPhone",
+      "line": "People queued at midnight in Delhi and Gurgaon as Airtel and Vodafone launched the iPhone 3G in India on 22 August 2008.",
+      "detail": "",
+      "date": "2008-08-22",
+      "item": null,
+      "sources": [
+        {
+          "title": "Hindustan Times — Apple’s third generation iPhone launches in India",
+          "url": "https://www.hindustantimes.com/india/apple-s-third-generation-iphone-launches-in-india/story-4JSxOccFpiZdY94aGnDMZP.html"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-white-tiger",
+      "type": "book",
+      "tone": "positive",
+      "scope": "india",
+      "title": "A debut novel wins the Booker",
+      "line": "Aravind Adiga won the 2008 Booker Prize with his first novel, The White Tiger.",
+      "detail": "Its narrator, Balram, starts out working in a tea shop.",
+      "date": null,
+      "item": {
+        "kind": "book",
+        "title": "The White Tiger",
+        "creator": "Aravind Adiga",
+        "year": 2008
+      },
+      "sources": [
+        {
+          "title": "The Booker Prizes — The White Tiger",
+          "url": "https://thebookerprizes.com/the-booker-library/books/the-white-tiger"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "The cited book page confirms the award year. Its March date is publication, not the prize announcement."
+    },
+    {
+      "id": "2008-chandrayaan",
+      "type": "launch",
+      "tone": "positive",
+      "scope": "india",
+      "title": "India sets off for the Moon",
+      "line": "On 22 October 2008, ISRO launched Chandrayaan-1 from Sriharikota, sending India’s first lunar mission on its way.",
+      "detail": "",
+      "date": "2008-10-22",
+      "item": null,
+      "sources": [
+        {
+          "title": "Chandrayaan-1 – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Chandrayaan-1"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-br-chopra",
+      "type": "loss",
+      "tone": "negative",
+      "scope": "india",
+      "title": "Remembering B. R. Chopra",
+      "line": "B. R. Chopra, director of Naya Daur and producer of TV’s Mahabharat, died on 5 November 2008. He was 94.",
+      "detail": "",
+      "date": "2008-11-05",
+      "item": {
+        "kind": "artist",
+        "title": "B. R. Chopra",
+        "creator": "B. R. Chopra",
+        "year": 1914
+      },
+      "sources": [
+        {
+          "title": "B. R. Chopra – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/B._R._Chopra"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Artist year is the birth year."
+    },
+    {
+      "id": "2008-mumbai-attacks",
+      "type": "tragedy",
+      "tone": "negative",
+      "scope": "india",
+      "title": "Mumbai, 26 November",
+      "line": "The attacks that began in Mumbai on 26 November 2008 killed 166 people over four days.",
+      "detail": "",
+      "date": "2008-11-26",
+      "item": null,
+      "sources": [
+        {
+          "title": "The Indian Express — Remembering the victims of 26/11",
+          "url": "https://indianexpress.com/article/india/26-11-mumbai-attack-president-murmu-leaders-pay-tribute-mumbai-terror-attack-martyrs-9690731/lite/"
+        },
+        {
+          "title": "2008 Mumbai attacks – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2008_Mumbai_attacks"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Sensitive. The 166 victims exclude the nine attackers counted in the 175 total on Wikipedia. The attacks ended on 29 November."
+    },
+    {
+      "id": "2008-ghajini",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Christmas at the movies meant Ghajini",
+      "line": "Ghajini opened on Christmas Day and finished as the highest-grossing Hindi film of 2008.",
+      "detail": "Photographs, handwritten notes and tattoos helped Aamir Khan’s character remember.",
+      "date": "2008-12-25",
+      "item": {
+        "kind": "film",
+        "title": "Ghajini",
+        "creator": "A. R. Murugadoss",
+        "year": 2008
+      },
+      "sources": [
+        {
+          "title": "List of Hindi films of 2008 – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/List_of_Hindi_films_of_2008"
+        },
+        {
+          "title": "Ghajini (2008 film) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Ghajini_(2008_film)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    }
+  ]
+}

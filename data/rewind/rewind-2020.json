@@ -1,0 +1,317 @@
+{
+  "year": 2020,
+  "cards": [
+    {
+      "id": "2020-tanhaji",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "January’s big-screen battle",
+      "line": "Om Raut’s Tanhaji: The Unsung Warrior opened on 10 January and led the 2020 Hindi box office worldwide.",
+      "detail": "Cinemas screened it in 2D and 3D.",
+      "date": "2020-01-10",
+      "item": {
+        "kind": "film",
+        "title": "Tanhaji: The Unsung Warrior",
+        "creator": "Om Raut",
+        "year": 2020
+      },
+      "sources": [
+        {
+          "title": "List of Hindi films of 2020 – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/List_of_Hindi_films_of_2020"
+        },
+        {
+          "title": "Tanhaji – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Tanhaji"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Ranking is among Hindi films by worldwide gross."
+    },
+    {
+      "id": "2020-ala-vaikunthapurramuloo",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "A Sankranti hit with a rolling dance step",
+      "line": "Ala Vaikunthapurramuloo reached Indian cinemas on 12 January 2020. Allu Arjun’s Butta Bomma step soon turned up in fan videos.",
+      "detail": "Fans recreated the Telugu film’s dance on TikTok and ShareChat.",
+      "date": "2020-01-12",
+      "item": {
+        "kind": "film",
+        "title": "Ala Vaikunthapurramuloo",
+        "creator": "Trivikram Srinivas",
+        "year": 2020
+      },
+      "sources": [
+        {
+          "title": "Ala Vaikunthapurramuloo – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Ala_Vaikunthapurramuloo"
+        },
+        {
+          "title": "Butta Bomma – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Butta_Bomma"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Included for the Telugu film’s crossover dance craze. The date is its Indian theatrical release, not the US premiere."
+    },
+    {
+      "id": "2020-delhi-election",
+      "type": "politics",
+      "tone": "neutral",
+      "scope": "delhi",
+      "title": "Delhi’s Assembly results",
+      "line": "The Aam Aadmi Party won 62 of 70 seats in the Delhi Assembly election. Results were announced on 11 February 2020.",
+      "detail": "",
+      "date": "2020-02-11",
+      "item": null,
+      "sources": [
+        {
+          "title": "2020 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2020_in_India"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-delhi-violence",
+      "type": "tragedy",
+      "tone": "negative",
+      "scope": "delhi",
+      "title": "Lives lost in Delhi",
+      "line": "Communal violence in North East Delhi in February 2020 killed 53 people.",
+      "detail": "",
+      "date": "2020-02",
+      "item": null,
+      "sources": [
+        {
+          "title": "2020 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2020_in_India"
+        },
+        {
+          "title": "2020 Delhi riots – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2020_Delhi_riots"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Sensitive communal violence. Keep the month-level date and avoid celebratory animation."
+    },
+    {
+      "id": "2020-lockdown",
+      "type": "tragedy",
+      "tone": "negative",
+      "scope": "india",
+      "title": "The first 21 days of lockdown",
+      "line": "India’s nationwide COVID-19 lockdown began on 25 March 2020. The initial order covered 21 days.",
+      "detail": "With work and transport disrupted, many migrant workers set out for home on foot.",
+      "date": "2020-03-25",
+      "item": null,
+      "sources": [
+        {
+          "title": "2020 in India – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2020_in_India"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-ramayan",
+      "type": "vibe",
+      "tone": "neutral",
+      "scope": "india",
+      "title": "Back to DD National",
+      "line": "On 28 March 2020, Doordarshan brought Ramanand Sagar’s Ramayan back to DD National during lockdown.",
+      "detail": "",
+      "date": "2020-03-28",
+      "item": null,
+      "sources": [
+        {
+          "title": "PIB — Doordarshan brings back Ramayan",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1608596&lang=2&reg=48"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-dalgona",
+      "type": "vibe",
+      "tone": "positive",
+      "scope": "india",
+      "title": "That coffee took some serious whisking",
+      "line": "In March 2020, the dalgona coffee craze reached Indian kitchens. The foam went on top of the milk.",
+      "detail": "Equal parts coffee powder, sugar and hot water. Then came the arm workout.",
+      "date": "2020-03",
+      "item": null,
+      "sources": [
+        {
+          "title": "The Indian Express — The viral dalgona coffee recipe",
+          "url": "https://indianexpress.com/article/lifestyle/food-wine/tiktok-quarantine-viral-dalgona-coffee-recipe-here-6338912/"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-zoom",
+      "type": "world",
+      "tone": "neutral",
+      "scope": "world",
+      "title": "You’re on mute",
+      "line": "By April 2020, Zoom was counting more than 300 million meeting participants a day. How many times did you join from the same chair?",
+      "detail": "Joining three meetings counted three times.",
+      "date": "2020-04",
+      "item": null,
+      "sources": [
+        {
+          "title": "Zoom (software) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Zoom_(software)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-irrfan",
+      "type": "loss",
+      "tone": "negative",
+      "scope": "india",
+      "title": "Remembering Irrfan Khan",
+      "line": "Irrfan Khan, whose films included The Lunchbox and Piku, died on 29 April 2020. He was 53.",
+      "detail": "",
+      "date": "2020-04-29",
+      "item": {
+        "kind": "artist",
+        "title": "Irrfan Khan",
+        "creator": "Irrfan Khan",
+        "year": 1967
+      },
+      "sources": [
+        {
+          "title": "Irrfan Khan – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Irrfan_Khan"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Artist year is the birth year."
+    },
+    {
+      "id": "2020-jiomeet",
+      "type": "launch",
+      "tone": "neutral",
+      "scope": "india",
+      "title": "One video call, 100 seats",
+      "line": "JioMeet launched in India in July 2020 with free video meetings for up to 100 people.",
+      "detail": "",
+      "date": "2020-07",
+      "item": null,
+      "sources": [
+        {
+          "title": "Gadgets 360 — Reliance Jio launches JioMeet",
+          "url": "https://www.gadgets360.com/apps/news/jiomeet-reliance-jio-launches-zoom-competitor-video-conferencing-app-2256165"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-dil-bechara",
+      "type": "song",
+      "tone": "positive",
+      "scope": "india",
+      "title": "One song, one continuous shot",
+      "line": "A. R. Rahman sang the title track of Dil Bechara. Sushant Singh Rajput danced through it in a single take in the 2020 video.",
+      "detail": "Farah Khan choreographed the sequence.",
+      "date": "2020-07-10",
+      "item": {
+        "kind": "song",
+        "title": "Dil Bechara",
+        "creator": "A. R. Rahman",
+        "year": 2020,
+        "film": "Dil Bechara"
+      },
+      "sources": [
+        {
+          "title": "The Indian Express — Dil Bechara title song",
+          "url": "https://indianexpress.com/article/entertainment/bollywood/dil-bechara-song-sushant-singh-rajput-ar-rahman-farah-khan-6498304/"
+        },
+        {
+          "title": "Dil Bechara (soundtrack) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Dil_Bechara_(soundtrack)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Date of the track’s release. The single-take detail is attributed to choreographer Farah Khan."
+    },
+    {
+      "id": "2020-yellow-line",
+      "type": "delhi",
+      "tone": "positive",
+      "scope": "delhi",
+      "title": "The Yellow Line moved again",
+      "line": "After 169 days off the rails, Delhi Metro resumed service on 7 September 2020, starting with the Yellow Line.",
+      "detail": "The first route ran from Samaypur Badli to what was then called HUDA City Centre in Gurgaon.",
+      "date": "2020-09-07",
+      "item": null,
+      "sources": [
+        {
+          "title": "The Indian Express — Delhi Metro resumes service",
+          "url": "https://indianexpress.com/article/cities/delhi/restarting-today-delhi-metro-says-talk-less-travel-light-6585866/"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2020-burnt-sugar",
+      "type": "book",
+      "tone": "positive",
+      "scope": "india",
+      "title": "One novel, two titles, a Booker shortlist",
+      "line": "Indian readers knew it as Girl in White Cotton. Avni Doshi’s Pune novel made the 2020 Booker shortlist as Burnt Sugar.",
+      "detail": "The story follows a daughter caring for the mother she remembers so differently.",
+      "date": null,
+      "item": {
+        "kind": "book",
+        "title": "Burnt Sugar",
+        "creator": "Avni Doshi",
+        "year": 2020
+      },
+      "sources": [
+        {
+          "title": "The Booker Prizes — Burnt Sugar",
+          "url": "https://thebookerprizes.com/the-booker-library/books/burnt-sugar"
+        },
+        {
+          "title": "Girl in White Cotton – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Burnt_Sugar_(novel)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": "Match the UK 2020 title to the Indian 2019 edition if available. The card marks the shortlist, not the first publication."
+    },
+    {
+      "id": "2020-ipl-final",
+      "type": "sport",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Five wickets, five titles",
+      "line": "Mumbai Indians beat Delhi Capitals by five wickets in Dubai on 10 November 2020 to win their fifth IPL title.",
+      "detail": "",
+      "date": "2020-11-10",
+      "item": null,
+      "sources": [
+        {
+          "title": "IPL — 2020 final match report, MI vs DC",
+          "url": "https://www.iplt20.com/news/article/dream11-ipl-2020-final-mi-vs-dc-match-report"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    }
+  ]
+}
