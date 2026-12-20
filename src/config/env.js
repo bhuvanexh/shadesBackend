@@ -94,6 +94,8 @@ export const spotify = {
   clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
 };
 export const tmdb = { accessToken: process.env.TMDB_ACCESS_TOKEN };
+// Rewind visuals (Phase 44): GIFs for meme cards. Without a key the admin GIF search says so.
+export const giphy = { apiKey: process.env.GIPHY_API_KEY || '' };
 // Shade catalogues (spec §5.2). MusicBrainz and Open Library require a contact in the User-Agent.
 // CATALOG_PROVIDER_MOCK=true serves scripts/fixtures/catalog.json instead (tests, offline dev).
 export const catalog = {

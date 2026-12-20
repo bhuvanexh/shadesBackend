@@ -8,12 +8,42 @@ import {
   STATUSES,
   TONES,
 } from '../services/rewind/format.js';
+import { TEMPLATE_IDS } from '../services/rewind/visuals.js';
 
 // Rewind (Phase 40, spec §11.5): one story card of one year. Drafted outside the app, imported as
 // a draft, and public only once an admin approves it.
 
 const sourceSchema = new mongoose.Schema(
   { title: { type: String, default: '', maxlength: 200 }, url: { type: String, maxlength: 600 } },
+  { _id: false },
+);
+
+// Rewind visuals (Phase 44): a hotlinked image with its credit (Commons or GIPHY; never copied).
+const imageSchema = new mongoose.Schema(
+  {
+    source: { type: String, enum: ['commons', 'giphy'], required: true },
+    title: { type: String, default: '', maxlength: 300 },
+    url: { type: String, required: true, maxlength: 800 },
+    mp4: { type: String, default: null, maxlength: 800 },
+    pageUrl: { type: String, default: '', maxlength: 800 },
+    giphyId: { type: String, default: null, maxlength: 40 },
+    width: { type: Number, default: null },
+    height: { type: Number, default: null },
+    author: { type: String, default: '', maxlength: 200 },
+    licence: { type: String, default: '', maxlength: 60 },
+  },
+  { _id: false },
+);
+const visualSchema = new mongoose.Schema(
+  {
+    template: { type: String, enum: TEMPLATE_IDS, required: true },
+    params: { type: mongoose.Schema.Types.Mixed, default: {} },
+    image: { type: imageSchema, default: null },
+    youtubeId: { type: String, default: null, maxlength: 20 },
+    // From the visuals file, for the reviewer: a GIF search to try, and why this visual.
+    giphyQuery: { type: String, default: '', maxlength: 100 },
+    note: { type: String, default: '', maxlength: 600 },
+  },
   { _id: false },
 );
 
@@ -59,6 +89,10 @@ const rewindCardSchema = new mongoose.Schema(
     reviewedAt: { type: Date, default: null },
     // The file it came from (rewind-2008.json), for the import report.
     sourceFile: { type: String, default: '' },
+    // Phase 44: the card's animated template and image. visualEdited: an admin changed it, so a
+    // re-import of the visuals file keeps it.
+    visual: { type: visualSchema, default: null },
+    visualEdited: { type: Boolean, default: false },
     // Development-only sample content (scripts/seed-rewind-demo.js). Never served in production.
     isDemo: { type: Boolean, default: false },
   },

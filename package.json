@@ -18,6 +18,7 @@
     "places:seed": "node scripts/seed-places.js",
     "events:import": "node scripts/import-events.js",
     "rewind:import": "node scripts/import-rewind.js",
+    "rewind:visuals": "node scripts/import-rewind-visuals.js",
     "seed:rewind-demo": "node scripts/seed-rewind-demo.js",
     "admin:promote": "node scripts/promote-admin.js",
     "admin:promote:local": "node scripts/promote-admin-local.js",
