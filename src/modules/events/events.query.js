@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Event, { EVENT_STATUS } from '../../models/Event.js';
 import EventGoing from '../../models/EventGoing.js';
+import EventSolo from '../../models/EventSolo.js';
 import User from '../../models/User.js';
 import UserShade from '../../models/UserShade.js';
 import CatalogItem from '../../models/CatalogItem.js';
@@ -238,6 +239,23 @@ export const goingFor = async (occurrences, viewer, { taste = false } = {}) => {
   }
   if (taste && viewer) await addTaste([...out.values()], viewer._id);
   for (const entry of out.values()) delete entry.goers;
+
+  // Phase 52: Discrete "Don't Go Solo" lobby counts (only for signed-in viewers, minus blocks).
+  if (viewer) {
+    const soloRows = await EventSolo.find({ eventId: { $in: ids }, date: { $in: dates } })
+      .select('eventId userId date')
+      .lean();
+    for (const row of soloRows) {
+      const key = pairKey(row.eventId, row.date);
+      if (!wanted.has(key)) continue;
+      const uid = String(row.userId);
+      if (uid !== String(viewer._id) && blocked.has(uid)) continue;
+      const entry = out.get(key) || { count: 0, mine: false, preview: [] };
+      entry.soloCount = (entry.soloCount || 0) + 1;
+      if (uid === String(viewer._id)) entry.soloMine = true;
+      out.set(key, entry);
+    }
+  }
   return out;
 };
 
@@ -273,6 +291,12 @@ export const toPublicOccurrence = (occ, { going, viewer, now = new Date() } = {}
     going: viewer ? g.preview : [],
     // Phase 37: "3 going also love X", for signed-in viewers with a shade.
     taste: (viewer && g.taste) || null,
+    // Phase 52: Discrete "Don't Go Solo" soft lobby (count is 0 for visitors or when empty).
+    solo: {
+      mine: Boolean(viewer && g.soloMine),
+      count: viewer && g.soloCount >= 1 ? g.soloCount : 0,
+      unlocked: Boolean(viewer && g.soloMine && g.soloCount >= 2),
+    },
     isSaved: savedIds.has(String(event._id)),
   };
 };

@@ -175,6 +175,16 @@ router.get(
   authenticate,
   ok((req) => events.listInterested(req.params.key, req.user._id)),
 );
+router.post(
+  '/:key/solo',
+  authenticate,
+  ok((req) => events.toggleSolo(req.params.key, req.user._id)),
+);
+router.get(
+  '/:key/solo',
+  authenticate,
+  ok((req) => events.listSoloCrew(req.params.key, req.user._id)),
+);
 
 // Deep links (spec §13): '<id>' or '<id>_<YYYYMMDD>'
 router.get(

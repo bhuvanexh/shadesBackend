@@ -1,6 +1,7 @@
 import Event, { EVENT_STATUS } from '../../models/Event.js';
 import EventType from '../../models/EventType.js';
 import EventGoing from '../../models/EventGoing.js';
+import EventSolo from '../../models/EventSolo.js';
 import User from '../../models/User.js';
 import ApiError from '../../utils/ApiError.js';
 import { DAY_MS, dayKey, windowFor } from '../../services/events/time.js';
@@ -112,6 +113,71 @@ export const listInterested = async (key, viewerId) => {
   return User.find({ _id: { $in: ids }, isActive: true })
     .select('username pronouns avatarId location.localityName')
     .lean();
+};
+
+/**
+ * Phase 52: Toggle discrete "Don't Go Solo" opt-in for one occurrence.
+ * Returns { mine, count, unlocked } filtering out blocked users both ways.
+ */
+export const toggleSolo = async (key, userId) => {
+  const occ = await findOccurrence(key);
+  const where = { eventId: occ.event._id, userId, date: occ.date };
+  const removed = await EventSolo.deleteOne(where);
+  const mine = !removed.deletedCount;
+  if (mine) {
+    try {
+      await EventSolo.create(where);
+    } catch (err) {
+      if (err?.code !== 11000) throw err;
+    }
+  }
+  const blocked = await blockedIdsFor(userId);
+  const rows = await EventSolo.find({ eventId: occ.event._id, date: occ.date })
+    .select('userId')
+    .lean();
+  const count = rows.filter(
+    (r) => String(r.userId) === String(userId) || !blocked.has(String(r.userId)),
+  ).length;
+  return {
+    mine,
+    count: count >= 1 ? count : 0,
+    unlocked: Boolean(mine && count >= 2),
+  };
+};
+
+/**
+ * Phase 52: Server-enforced solo lobby roster. Only accessible when the viewer has opted in
+ * themselves AND at least one other unblocked active user has opted in (`count >= 2`).
+ */
+export const listSoloCrew = async (key, viewerId) => {
+  const occ = await findOccurrence(key);
+  const rows = await EventSolo.find({ eventId: occ.event._id, date: occ.date })
+    .sort({ createdAt: 1 })
+    .select('userId')
+    .lean();
+  const mine = rows.some((r) => String(r.userId) === String(viewerId));
+  if (!mine) {
+    throw new ApiError(
+      403,
+      'Opt into "Going solo" first to unlock the solo table.',
+      [],
+      'SOLO_NOT_JOINED',
+    );
+  }
+  const blocked = await blockedIdsFor(viewerId);
+  const ids = rows.map((r) => String(r.userId)).filter((id) => !blocked.has(id));
+  const users = await User.find({ _id: { $in: ids }, isActive: true })
+    .select('username pronouns avatarId location.localityName')
+    .lean();
+  if (users.length < 2) {
+    throw new ApiError(
+      403,
+      'The solo table unlocks as soon as a second person opts in.',
+      [],
+      'SOLO_WAITING',
+    );
+  }
+  return users;
 };
 
 /** Save applies to the whole event (a weekly series stays saved). */

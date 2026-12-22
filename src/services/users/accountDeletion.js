@@ -15,6 +15,7 @@ import BlockList from '../../models/BlockList.js';
 import Report from '../../models/Report.js';
 import Event from '../../models/Event.js';
 import EventGoing from '../../models/EventGoing.js';
+import EventSolo from '../../models/EventSolo.js';
 import StarMark from '../../models/StarMark.js';
 import RoomNote from '../../models/RoomNote.js';
 import { recountItems } from '../catalog/index.js';
@@ -37,6 +38,7 @@ export const deleteUserCompletely = async (userId) => {
     Conversation.deleteMany({ _id: { $in: conversationIds } }),
     Report.deleteMany({ reporterId: userId }),
     EventGoing.deleteMany({ userId }),
+    EventSolo.deleteMany({ userId }),
     StarMark.deleteMany({ userId }),
     RoomNote.deleteMany({ $or: [{ hostId: userId }, { authorId: userId }] }),
     Event.deleteMany({ submittedBy: userId, status: { $in: ['draft', 'rejected'] } }),
