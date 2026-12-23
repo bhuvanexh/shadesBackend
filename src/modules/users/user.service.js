@@ -21,7 +21,7 @@ import { viewerCanViewFullProfile } from '../../services/users/permissions.js';
 import { EMAIL_TYPES } from '../../services/email/templates.js';
 import { WEIGHTS } from '../../services/matching/score.js';
 import { shadePopulation } from '../match/match.service.js';
-import { AVATAR_IDS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
+import { AVATAR_IDS, ROOM_SKINS, USERNAME_CHANGE_COOLDOWN_DAYS } from '../../constants/profile.js';
 
 // Fields other people may see in lists (connections, "who's going", blocks).
 export const PUBLIC_USER_FIELDS = 'username pronouns avatarId location.localityName';
@@ -163,6 +163,9 @@ export const updateMe = async (userId, patch) => {
   }
 
   if (patch.showPlans !== undefined) $set.showPlans = patch.showPlans;
+  if (patch.roomSkin !== undefined && ROOM_SKINS.includes(patch.roomSkin)) {
+    $set.roomSkin = patch.roomSkin;
+  }
   if (patch.emailOptOut !== undefined) {
     const valid = Object.values(EMAIL_TYPES);
     $set.emailOptOut = [...new Set(patch.emailOptOut)].filter((t) => valid.includes(t));
@@ -217,6 +220,19 @@ export const deleteMe = async (userId) => {
  * Each filled shade's #1 item (rank 1 of its first non-empty list), for previews. `fewCount` is set
  * when only a few people list it (the same rule as the match "Only N people" clause), for the gate hint.
  */
+const previewItemShape = (item, extra = {}) =>
+  item
+    ? {
+        title: item.title,
+        subtitle: item.subtitle || '',
+        kind: item.kind,
+        thumbUrl: item.thumbUrl || null,
+        provider: item.provider || null,
+        providerId: item.providerId || null,
+        ...extra,
+      }
+    : null;
+
 const topItems = (shades, population) =>
   Object.fromEntries(
     shades.map((s) => {
@@ -228,9 +244,29 @@ const topItems = (shades, population) =>
         n !== null &&
         n <= WEIGHTS.onlyFewMax &&
         (population[s.shade] || 0) >= WEIGHTS.onlyFewMinPopulation;
-      return [s.shade, { title: item.title, kind: item.kind, ...(few && { fewCount: n }) }];
+      return [s.shade, previewItemShape(item, few ? { fewCount: n } : {})];
     }),
   );
+
+/**
+ * Phase 50: #1 cover / turntable track per wall so IG-bio visitors opening `/u/:username` see a
+ * real poster, book cover and playable #1 song on the turntable while full ranked lists stay gated.
+ */
+const roomPreviewOf = (shades) => {
+  const byShade = Object.fromEntries(shades.map((s) => [s.shade, s.lists || {}]));
+  const firstIn = (lists, keys) => {
+    for (const k of keys) {
+      const item = lists?.[k]?.[0]?.item;
+      if (item) return previewItemShape(item);
+    }
+    return null;
+  };
+  return {
+    nowPlaying: firstIn(byShade.music, ['songs', 'albums']),
+    film: firstIn(byShade.film, ['films']),
+    book: firstIn(byShade.books, ['books']),
+  };
+};
 
 /**
  * GET /users/:username (spec §8). The server enforces the gate:
@@ -269,7 +305,9 @@ export const getPublicProfile = async (username, viewer) => {
     isGuest: user.role === 'guest',
     foundingNumber: user.foundingNumber || null,
     unlockedShades: user.unlockedShades,
+    roomSkin: user.roomSkin || 'night',
     topItems: topItems(shades, await shadePopulation()),
+    roomPreview: roomPreviewOf(shades),
     canViewFull: full,
     isSelf,
     isConnected: connected,

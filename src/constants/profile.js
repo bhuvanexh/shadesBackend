@@ -51,6 +51,10 @@ export const RESERVED_USERNAMES = Object.freeze(
 export const PRONOUN_PRESETS = Object.freeze(['she/her', 'he/him', 'they/them']);
 export const PRONOUNS_MAX = 20;
 
+// Phase 50: the room's light (Phase 54: night, golden hour, monsoon) and visitor sticky-note colours.
+export const ROOM_SKINS = Object.freeze(['night', 'gold', 'rain']);
+export const NOTE_COLORS = Object.freeze(['yellow', 'pink', 'cyan', 'lime']);
+
 export const SOCIAL_KEYS = Object.freeze([
   'instagram',
   'letterboxd',

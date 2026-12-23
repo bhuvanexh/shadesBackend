@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { SOCIAL_KEYS } from '../constants/profile.js';
+import { NOTE_COLORS, ROOM_SKINS, SOCIAL_KEYS } from '../constants/profile.js';
 
 // Shape checks only. The real rules (username, pronouns, socials) live in
 // services/users/profileRules.js so sign-up and PATCH /users/me share them.
@@ -14,7 +14,20 @@ export const updateMeSchema = Joi.object({
   // Email types the person doesn't want (spec §10); unknown types are dropped in the service.
   emailOptOut: Joi.array().items(Joi.string().max(40)).max(10),
   showPlans: Joi.boolean(),
+  roomSkin: Joi.string().valid(...ROOM_SKINS),
 }).min(1);
+
+export const createRoomNoteSchema = Joi.object({
+  text: Joi.string().trim().min(1).max(90).required(),
+  authorName: Joi.string().trim().allow('', null).max(24),
+  color: Joi.string()
+    .valid(...NOTE_COLORS)
+    .default('yellow'),
+});
+
+export const roomNoteIdParam = Joi.object({
+  noteId: Joi.string().hex().length(24).required(),
+});
 
 // ONLY a cell id. Unknown keys are rejected (not stripped), so a client that sends
 // lat/lng gets a 400 instead of the server quietly accepting coordinates (spec §4.5).

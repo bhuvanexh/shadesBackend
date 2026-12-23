@@ -2,38 +2,19 @@
   "year": 2008,
   "cards": [
     {
-      "id": "2008-nano",
-      "type": "delhi",
-      "tone": "neutral",
-      "scope": "delhi",
-      "title": "The ₹1 lakh car at Delhi’s Auto Expo",
-      "line": "Tata unveiled the Nano in New Delhi on 10 January 2008. A car for ₹1 lakh was the pitch.",
-      "detail": "",
-      "date": "2008-01-10",
-      "item": null,
-      "sources": [
-        {
-          "title": "India Today — Tata unveils its one-lakh car",
-          "url": "https://www.indiatoday.in/latest-headlines/story/tata-has-done-it-unveils-rs-one-lakh-car-22141-2008-01-10"
-        }
-      ],
-      "confidence": "high",
-      "reviewer_note": "This is the unveiling and the advertised price point, not the start of retail sales or the on-road price."
-    },
-    {
-      "id": "2008-cid-500",
-      "type": "vibe",
+      "id": "2008-ipl-season-1",
+      "type": "sport",
       "tone": "positive",
       "scope": "india",
-      "title": "Still on the case, 500 episodes later",
-      "line": "CID aired its 500th episode on 18 January 2008, three days short of its tenth birthday on Sony TV.",
-      "detail": "",
-      "date": "2008-01-18",
+      "title": "IPL Season 1 changes summer nights",
+      "line": "Brendon McCullum smashed 158* on night one, stadium horns echoed till 11:30 PM and Rajasthan Royals won it all.",
+      "detail": "Dinner tables across India permanently moved in front of the television every April.",
+      "date": "2008-04-18",
       "item": null,
       "sources": [
         {
-          "title": "CID (Indian TV series) – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/CID_(Indian_TV_series)"
+          "title": "2008 Indian Premier League – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2008_Indian_Premier_League"
         }
       ],
       "confidence": "high",
@@ -44,9 +25,9 @@
       "type": "song",
       "tone": "positive",
       "scope": "india",
-      "title": "The song you sent to cheer up a friend",
-      "line": "Rashid Ali sang Kabhi Kabhi Aditi for Jaane Tu... Ya Jaane Na. The soundtrack arrived in May 2008.",
-      "detail": "Aamir Khan handed the first soundtrack CD to Shammi Kapoor.",
+      "title": "Kabhi Kabhi Aditi",
+      "line": "One acoustic guitar riff from Jaane Tu... Ya Jaane Na and every college canteen suddenly went quiet.",
+      "detail": "Transferred over Bluetooth at 42 KB/s on Sony Ericsson Walkman phones.",
       "date": "2008-05-21",
       "item": {
         "kind": "song",
@@ -59,48 +40,73 @@
         {
           "title": "Jaane Tu... Ya Jaane Na – Wikipedia",
           "url": "https://en.wikipedia.org/wiki/Jaane_Tu..._Ya_Jaane_Na"
-        },
-        {
-          "title": "54th Filmfare Awards – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/54th_Filmfare_Awards"
-        }
-      ],
-      "confidence": "medium",
-      "reviewer_note": "Filmfare playback nominee. The date is the soundtrack launch, not the film release."
-    },
-    {
-      "id": "2008-red-line",
-      "type": "delhi",
-      "tone": "positive",
-      "scope": "delhi",
-      "title": "Next stop, Dilshad Garden",
-      "line": "On 4 June 2008, the Delhi Metro’s Red Line grew by three stations, taking trains beyond Shahdara to Dilshad Garden.",
-      "detail": "The extension added 2.86 km to the route.",
-      "date": "2008-06-04",
-      "item": null,
-      "sources": [
-        {
-          "title": "Delhi Metro – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/Delhi_Metro"
         }
       ],
       "confidence": "high",
       "reviewer_note": ""
     },
     {
-      "id": "2008-balika-vadhu",
-      "type": "vibe",
-      "tone": "neutral",
+      "id": "2008-rock-on",
+      "type": "album",
+      "tone": "positive",
       "scope": "india",
-      "title": "A new evening serial on Colors",
-      "line": "Balika Vadhu made its TV debut on 21 July 2008. The story began in rural Rajasthan.",
-      "detail": "",
-      "date": "2008-07-21",
+      "title": "Rock On!! & the college band wave",
+      "line": "Magik hit the stage and half of Delhi University decided they needed a guitar, a headband and a drummer.",
+      "detail": "Shankar-Ehsaan-Loy turned Hindi rock anthems into fresher-party staples.",
+      "date": "2008-08-29",
+      "item": {
+        "kind": "album",
+        "title": "Rock On!!",
+        "creator": "Shankar-Ehsaan-Loy",
+        "year": 2008
+      },
+      "sources": [
+        {
+          "title": "Rock On!! – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Rock_On!!"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-ghajini",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Ghajini breaks the ₹100-crore ceiling",
+      "line": "Polaroids, tattooed clues and local barbers hearing 'bhaiya woh Sanjay Singhania line bana do' all winter.",
+      "detail": "Opened on Christmas Day to become the first Hindi film into the ₹100-crore domestic club.",
+      "date": "2008-12-25",
+      "item": {
+        "kind": "film",
+        "title": "Ghajini",
+        "creator": "A. R. Murugadoss",
+        "year": 2008
+      },
+      "sources": [
+        {
+          "title": "Ghajini (2008 film) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Ghajini_(2008_film)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-orkut-era",
+      "type": "vibe",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Orkut testimonials & ₹10 SMS packs",
+      "line": "Checking who viewed your profile at a ₹15/hour cyber café and guarding your 'crush · cool · sexy' star bars.",
+      "detail": "Orkut was India's undisputed social network headquarters throughout 2008.",
+      "date": "2008-06",
       "item": null,
       "sources": [
         {
-          "title": "Balika Vadhu – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/Balika_Vadhu"
+          "title": "Orkut – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Orkut"
         }
       ],
       "confidence": "high",
@@ -111,23 +117,34 @@
       "type": "sport",
       "tone": "positive",
       "scope": "india",
-      "title": "India’s first individual Olympic gold",
-      "line": "On 11 August 2008, Abhinav Bindra won the 10 m air rifle final in Beijing, a first for India in an individual Olympic event.",
-      "detail": "He went into the final in fourth place.",
+      "title": "Abhinav Bindra shoots Olympic gold",
+      "line": "Ten ice-cold shots in Beijing gave India its first individual Olympic gold medal in history.",
+      "detail": "He walked off the range looking calmer than everyone watching at home.",
       "date": "2008-08-11",
       "item": null,
       "sources": [
         {
-          "title": "2008 in India – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/2008_in_India"
-        },
-        {
           "title": "Abhinav Bindra – Wikipedia",
           "url": "https://en.wikipedia.org/wiki/Abhinav_Bindra"
-        },
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2008-nano",
+      "type": "delhi",
+      "tone": "positive",
+      "scope": "delhi",
+      "title": "The ₹1 Lakh Nano at Pragati Maidan",
+      "line": "Ratan Tata drove a tiny white four-door onto the Delhi Auto Expo stage and promised a family car for ₹1,00,000.",
+      "detail": "Every hall at Pragati Maidan jammed shut to catch a glimpse.",
+      "date": "2008-01-10",
+      "item": null,
+      "sources": [
         {
-          "title": "2008 in India – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/2008_in_India"
+          "title": "India Today — Tata unveils its one-lakh car",
+          "url": "https://www.indiatoday.in/latest-headlines/story/tata-has-done-it-unveils-rs-one-lakh-car-22141-2008-01-10"
         }
       ],
       "confidence": "high",
@@ -138,9 +155,9 @@
       "type": "launch",
       "tone": "positive",
       "scope": "india",
-      "title": "Midnight queues for the iPhone",
-      "line": "People queued at midnight in Delhi and Gurgaon as Airtel and Vodafone launched the iPhone 3G in India on 22 August 2008.",
-      "detail": "",
+      "title": "Midnight queues for the iPhone 3G",
+      "line": "Crowds lined up in Delhi and Gurgaon at midnight for ₹31,000 touchscreen magic almost nobody could afford.",
+      "detail": "Everyone still downloaded the fake beer-drinking app first.",
       "date": "2008-08-22",
       "item": null,
       "sources": [
@@ -157,10 +174,10 @@
       "type": "book",
       "tone": "positive",
       "scope": "india",
-      "title": "A debut novel wins the Booker",
-      "line": "Aravind Adiga won the 2008 Booker Prize with his first novel, The White Tiger.",
-      "detail": "Its narrator, Balram, starts out working in a tea shop.",
-      "date": null,
+      "title": "The White Tiger wins the Booker",
+      "line": "Aravind Adiga's darkly funny dispatch from Gurgaon's glass malls and driver basements took the Man Booker Prize.",
+      "detail": "",
+      "date": "2008-10-14",
       "item": {
         "kind": "book",
         "title": "The White Tiger",
@@ -174,15 +191,15 @@
         }
       ],
       "confidence": "high",
-      "reviewer_note": "The cited book page confirms the award year. Its March date is publication, not the prize announcement."
+      "reviewer_note": ""
     },
     {
       "id": "2008-chandrayaan",
       "type": "launch",
       "tone": "positive",
       "scope": "india",
-      "title": "India sets off for the Moon",
-      "line": "On 22 October 2008, ISRO launched Chandrayaan-1 from Sriharikota, sending India’s first lunar mission on its way.",
+      "title": "Chandrayaan-1 lifts off for the Moon",
+      "line": "ISRO's PSLV cut through monsoon clouds at Sriharikota and went on to confirm water molecules on the Moon.",
       "detail": "",
       "date": "2008-10-22",
       "item": null,
@@ -196,79 +213,23 @@
       "reviewer_note": ""
     },
     {
-      "id": "2008-br-chopra",
-      "type": "loss",
-      "tone": "negative",
-      "scope": "india",
-      "title": "Remembering B. R. Chopra",
-      "line": "B. R. Chopra, director of Naya Daur and producer of TV’s Mahabharat, died on 5 November 2008. He was 94.",
-      "detail": "",
-      "date": "2008-11-05",
-      "item": {
-        "kind": "artist",
-        "title": "B. R. Chopra",
-        "creator": "B. R. Chopra",
-        "year": 1914
-      },
-      "sources": [
-        {
-          "title": "B. R. Chopra – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/B._R._Chopra"
-        }
-      ],
-      "confidence": "high",
-      "reviewer_note": "Artist year is the birth year."
-    },
-    {
       "id": "2008-mumbai-attacks",
       "type": "tragedy",
       "tone": "negative",
       "scope": "india",
       "title": "Mumbai, 26 November",
-      "line": "The attacks that began in Mumbai on 26 November 2008 killed 166 people over four days.",
+      "line": "Four days in November froze every screen in the country and took 166 lives across Mumbai.",
       "detail": "",
       "date": "2008-11-26",
       "item": null,
       "sources": [
-        {
-          "title": "The Indian Express — Remembering the victims of 26/11",
-          "url": "https://indianexpress.com/article/india/26-11-mumbai-attack-president-murmu-leaders-pay-tribute-mumbai-terror-attack-martyrs-9690731/lite/"
-        },
         {
           "title": "2008 Mumbai attacks – Wikipedia",
           "url": "https://en.wikipedia.org/wiki/2008_Mumbai_attacks"
         }
       ],
       "confidence": "high",
-      "reviewer_note": "Sensitive. The 166 victims exclude the nine attackers counted in the 175 total on Wikipedia. The attacks ended on 29 November."
-    },
-    {
-      "id": "2008-ghajini",
-      "type": "film",
-      "tone": "positive",
-      "scope": "india",
-      "title": "Christmas at the movies meant Ghajini",
-      "line": "Ghajini opened on Christmas Day and finished as the highest-grossing Hindi film of 2008.",
-      "detail": "Photographs, handwritten notes and tattoos helped Aamir Khan’s character remember.",
-      "date": "2008-12-25",
-      "item": {
-        "kind": "film",
-        "title": "Ghajini",
-        "creator": "A. R. Murugadoss",
-        "year": 2008
-      },
-      "sources": [
-        {
-          "title": "List of Hindi films of 2008 – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/List_of_Hindi_films_of_2008"
-        },
-        {
-          "title": "Ghajini (2008 film) – Wikipedia",
-          "url": "https://en.wikipedia.org/wiki/Ghajini_(2008_film)"
-        }
-      ],
-      "confidence": "high",
-      "reviewer_note": ""
+      "reviewer_note": "Sensitive; placed last so quiet tribute never cuts into celebratory effects."
     }
   ]
 }

@@ -31,6 +31,8 @@ export const LIMITS = Object.freeze({ title: 60, line: 140, detail: 280, note: 6
 
 export const SERIES = Object.freeze({
   petrol_delhi: { label: 'Petrol in Delhi', unit: '₹ per litre', prefix: '₹', decimals: 2 },
+  momos_plate: { label: 'Delhi street momos', unit: '₹ per full plate', prefix: '₹', decimals: 0 },
+  maggi_pack: { label: 'Maggi Masala pack', unit: '₹ per single pack', prefix: '₹', decimals: 0 },
   usd_inr: { label: 'One US dollar', unit: '₹ per dollar', prefix: '₹', decimals: 2 },
   gold_10g: { label: 'Gold, 10 grams', unit: '₹ per 10 g, 24-carat', prefix: '₹', decimals: 0 },
 });

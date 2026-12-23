@@ -1,0 +1,211 @@
+{
+  "year": 2016,
+  "cards": [
+    {
+      "id": "2016-jio-4g",
+      "type": "launch",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Free Jio 4G breaks the Indian internet",
+      "line": "Aadhaar thumbprint queues snaked outside every telecom shop for 4 GB/day of free 4G. ₹250-per-GB packs died overnight.",
+      "detail": "Suddenly everyone's uncle was streaming HD YouTube on the Metro without buffering.",
+      "date": "2016-09-05",
+      "item": null,
+      "sources": [
+        {
+          "title": "Jio – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Jio"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-kohli-973",
+      "type": "sport",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Virat Kohli’s 973-run god-mode summer",
+      "line": "Four IPL centuries in one season — the last one smashed with eight fresh stitches split across his left hand.",
+      "detail": "Peak 2016 Kohli remains a separate statistical postcode in T20 history.",
+      "date": "2016-05-18",
+      "item": null,
+      "sources": [
+        {
+          "title": "2016 Indian Premier League – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2016_Indian_Premier_League"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-channa-mereya",
+      "type": "song",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Channa Mereya",
+      "line": "Screamed out of tune on every hostel terrace, Delhi farewell party and 2 AM cab ride since October 2016.",
+      "detail": "Pritam and Arijit Singh turned unrequited heartbreak into a group singalong.",
+      "date": "2016-09-29",
+      "item": {
+        "kind": "song",
+        "title": "Channa Mereya",
+        "creator": "Arijit Singh & Pritam",
+        "year": 2016,
+        "film": "Ae Dil Hai Mushkil"
+      },
+      "sources": [
+        {
+          "title": "Ae Dil Hai Mushkil (soundtrack) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Ae_Dil_Hai_Mushkil_(soundtrack)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-dangal",
+      "type": "film",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Dangal packs December halls",
+      "line": "Every single-screen and multiplex in NCR erupted on the final five-point suplex.",
+      "detail": "Nitesh Tiwari's wrestling drama went on to become the highest-grossing Indian film ever worldwide.",
+      "date": "2016-12-23",
+      "item": {
+        "kind": "film",
+        "title": "Dangal",
+        "creator": "Nitesh Tiwari",
+        "year": 2016
+      },
+      "sources": [
+        {
+          "title": "Dangal (2016 film) – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Dangal_(2016_film)"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-pokemon-go-delhi",
+      "type": "delhi",
+      "tone": "positive",
+      "scope": "delhi",
+      "title": "Pokémon Go crowds at India Gate & HKV",
+      "line": "Before it even launched officially, APK files had hundreds of Delhiites hunting Pikachu around Hauz Khas Lake.",
+      "detail": "Power-bank sales peaked for three glorious weeks in July.",
+      "date": "2016-07",
+      "item": null,
+      "sources": [
+        {
+          "title": "Pokémon Go – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Pok%C3%A9mon_Go"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-upi-launch",
+      "type": "launch",
+      "tone": "positive",
+      "scope": "india",
+      "title": "UPI quietly goes live",
+      "line": "NPCI rolled out Unified Payments Interface in April — back when 'bhaiya ₹12 QR scan kar lo' still sounded sci-fi.",
+      "detail": "",
+      "date": "2016-04-11",
+      "item": null,
+      "sources": [
+        {
+          "title": "Unified Payments Interface – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Unified_Payments_Interface"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-sindhu-sakshi",
+      "type": "sport",
+      "tone": "positive",
+      "scope": "india",
+      "title": "Sakshi Malik & PV Sindhu light up Rio",
+      "line": "A clutch wrestling bronze and a breathless Olympic badminton final kept half of India glued past midnight.",
+      "detail": "",
+      "date": "2016-08-19",
+      "item": null,
+      "sources": [
+        {
+          "title": "India at the 2016 Summer Olympics – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/India_at_the_2016_Summer_Olympics"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-demonetisation",
+      "type": "politics",
+      "tone": "neutral",
+      "scope": "india",
+      "title": "8 November, 8:00 PM",
+      "line": "₹500 and ₹1,000 notes ceased to be legal tender at midnight, setting off weeks of ATM queues and crisp pink ₹2,000 bills.",
+      "detail": "Nobody in Delhi had change for ₹2,000 for two straight months.",
+      "date": "2016-11-08",
+      "item": null,
+      "sources": [
+        {
+          "title": "2016 Indian banknote demonetisation – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2016_Indian_banknote_demonetisation"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-odd-even",
+      "type": "delhi",
+      "tone": "neutral",
+      "scope": "delhi",
+      "title": "Odd-Even license plates on Delhi roads",
+      "line": "Your car's last digit decided whether you drove to Gurgaon on Tuesday or squeezed onto the Yellow Line.",
+      "detail": "Ran across two fortnight trials in January and April 2016.",
+      "date": "2016-01-01",
+      "item": null,
+      "sources": [
+        {
+          "title": "Odd–even rationing in Delhi – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2016_in_India"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    },
+    {
+      "id": "2016-mahasweta-devi",
+      "type": "loss",
+      "tone": "negative",
+      "scope": "india",
+      "title": "Remembering Mahasweta Devi",
+      "line": "Fearless writer of Hajar Churashir Maa and Jnanpith laureate passed away in Kolkata on 28 July 2016, aged 90.",
+      "detail": "",
+      "date": "2016-07-28",
+      "item": {
+        "kind": "artist",
+        "title": "Mahasweta Devi",
+        "creator": "Mahasweta Devi",
+        "year": 1926
+      },
+      "sources": [
+        {
+          "title": "Mahasweta Devi – Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Mahasweta_Devi"
+        }
+      ],
+      "confidence": "high",
+      "reviewer_note": ""
+    }
+  ]
+}

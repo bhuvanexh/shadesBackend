@@ -85,3 +85,30 @@ describe('checkPricesFile', () => {
     expect(checkPricesFile({ series: { bitcoin: { points: [] } } }).ok).toBe(false);
   });
 });
+
+describe('Phase 53 flagship Era Tape JSON files', () => {
+  it('validates all four flagship year files (1998, 2008, 2016, 2020) and pilot visuals cleanly', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { checkParams, visualsFileSchema } = await import('./visuals.js');
+    const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+
+    const cardIds = new Set();
+    for (const y of [1998, 2008, 2016, 2020]) {
+      const raw = read(`../../../data/rewind/rewind-${y}.json`);
+      const check = checkYearFile(raw);
+      expect(check.errors, `Errors in ${y}: ${check.errors.join('; ')}`).toEqual([]);
+      expect(check.ok).toBe(true);
+      expect(raw.cards.length).toBeGreaterThanOrEqual(10);
+      raw.cards.forEach((c) => cardIds.add(c.id));
+    }
+
+    const visuals = read('../../../data/rewind/visuals/pilot.json');
+    const { error } = visualsFileSchema.validate(visuals);
+    expect(error).toBeUndefined();
+    for (const v of visuals.cards) {
+      expect(cardIds.has(v.id), `Visual ${v.id} matches a card`).toBe(true);
+      const p = checkParams(v.template, v.params);
+      expect(p.ok, p.error).toBe(true);
+    }
+  });
+});

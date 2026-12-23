@@ -1,49 +1,104 @@
 {
   "cards": [
     {
-      "id": "1998-cid",
-      "template": "tv",
-      "params": { "channel": "Sony Entertainment Television", "show": "CID", "date": "1998-01-21" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Magnifying-glass.jpg",
-        "author": "Endofskull",
-        "licence": "Public domain"
-      },
+      "id": "1998-chaiyya-chaiyya",
+      "template": "record",
+      "params": {},
+      "commons": null,
+      "giphy": null,
+      "youtube": "https://www.youtube.com/watch?v=9yGukg6SSZ4",
+      "confidence": "high",
+      "note": "Spinning 1998 cassette with live audio preview; zero stock clip-art."
+    },
+    {
+      "id": "1998-kuch-kuch-hota-hai",
+      "template": "poster",
+      "params": { "tagline": "Friendship bands · Diwali ’98" },
+      "commons": null,
+      "giphy": null,
+      "youtube": "https://www.youtube.com/watch?v=IR5ReWgs-iQ",
+      "confidence": "high",
+      "note": "Catalogue movie poster + Dharma trailer."
+    },
+    {
+      "id": "1998-satya",
+      "template": "poster",
+      "params": { "tagline": "Mumbai ka king kaun?" },
+      "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "A cold start on a CRT puts us in front of the first episode. Use plain channel text and the magnifying glass as a clue."
-    },
-    {
-      "id": "1998-vajpayee",
-      "template": "headline",
-      "params": {
-        "headline": "Atal Bihari Vajpayee takes office as PM",
-        "dateline": "New Delhi · 19 March 1998"
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:SansadBhavan.jpg",
-        "author": "Bill Strong from Melbourne, Australia",
-        "licence": "CC BY-SA 2.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "medium",
-      "note": "The office and date carry the story. The later Parliament photo is an establishing view only, not the swearing-in."
+      "note": "Cult noir poster treatment."
     },
     {
       "id": "1998-desert-storm",
       "template": "scoreboard",
-      "params": { "left": "India", "right": "Australia", "score": "143", "effect": "sandstorm" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Sharjah_Cricket_Stadium.jpg",
-        "author": "Sanober Ahmed",
-        "licence": "CC BY-SA 4.0"
-      },
+      "params": { "left": "Tendulkar", "right": "Australia · Sharjah", "score": "143 (131)", "effect": "sandstorm" },
+      "commons": null,
       "giphy": null,
       "youtube": null,
-      "confidence": "medium",
-      "note": "Keep Sachin Tendulkar’s name beside 143 so it reads as his innings. The 2018 Sharjah photo shows the ground, not the match."
+      "confidence": "high",
+      "note": "Sandstorm scoreboard scene without off-era stock photos."
+    },
+    {
+      "id": "1998-cid",
+      "template": "tv",
+      "params": { "channel": "SONY TV · FRI 10 PM", "show": "C.I.D.", "date": "1998-01-21" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": "CRT cold switch-on without stock magnifying glass."
+    },
+    {
+      "id": "1998-santro",
+      "template": "launch",
+      "params": { "label": "Hyundai Santro · Tallboy Debut", "effect": "unbox" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "1998-metro-work",
+      "template": "metro",
+      "params": { "line": "red", "stations": ["Shahdara", "Kashmere Gate", "Tis Hazari"] },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "1998-pokhran",
+      "template": "headline",
+      "params": { "headline": "INDIA TESTS FIVE NUCLEAR DEVICES AT POKHRAN", "dateline": "Pokhran · 11 May 1998" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "1998-vajpayee",
+      "template": "headline",
+      "params": { "headline": "VAJPAYEE SWORN IN AS PRIME MINISTER", "dateline": "New Delhi · 19 March 1998" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "1998-sheila-dikshit",
+      "template": "calendar",
+      "params": { "date": "1998-12-03", "label": "Sheila Dikshit begins 15-year Delhi term" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
     },
     {
       "id": "1998-talat-mahmood",
@@ -53,217 +108,107 @@
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "A quiet name and date leave space for the line about his voice. Omit the catalogue portrait."
+      "note": ""
     },
     {
-      "id": "1998-gujarat-cyclone",
-      "template": "remember",
-      "params": {},
+      "id": "2008-ipl-season-1",
+      "template": "scoreboard",
+      "params": { "left": "McCullum · Night 1", "right": "IPL Season 1", "score": "158* (73)", "effect": "confetti" },
       "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "Hold on Gujarat and the date. Keep the reviewed toll in the text, without counting or storm effects."
-    },
-    {
-      "id": "1998-chaiyya-chaiyya",
-      "template": "record",
-      "params": {},
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Unlabelled_audio_cassette.jpg",
-        "author": "Ubcule",
-        "licence": "CC0"
-      },
-      "giphy": null,
-      "youtube": "https://www.youtube.com/watch?v=9yGukg6SSZ4",
-      "confidence": "high",
-      "note": "A cassette belongs to the 1998 soundtrack. The blank shell is an optional object reference. The Ishtar Music link is the official lyric video. Use a title-only layout if the cover shows faces or logos."
-    },
-    {
-      "id": "1998-google-doodle",
-      "template": "device",
-      "params": { "device": "desktop", "text": "Out of office · Burning Man, 1998" },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "A short away message explains the first Doodle on a period desktop. This is original copy, not the actual homepage or a logo."
-    },
-    {
-      "id": "1998-santro",
-      "template": "launch",
-      "params": { "label": "Hyundai Santro · India debut", "effect": "unbox" },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Reveal the model name like a showroom unveiling. The unusual detail is that India saw the world debut."
-    },
-    {
-      "id": "1998-metro-work",
-      "template": "metro",
-      "params": { "line": "red", "stations": ["Shahdara", "Tis Hazari"] },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Draw the future first section between its endpoints as a construction plan. Service began in 2002, not 1998."
-    },
-    {
-      "id": "1998-kuch-kuch-hota-hai",
-      "template": "poster",
-      "params": { "tagline": "Two Anjalis. One Diwali." },
-      "commons": null,
-      "giphy": null,
-      "youtube": "https://www.youtube.com/watch?v=IR5ReWgs-iQ",
-      "confidence": "high",
-      "note": "The two characters share a name. Use type if the linked cover shows faces. The optional trailer is from Dharma Productions."
-    },
-    {
-      "id": "1998-sheila-dikshit",
-      "template": "calendar",
-      "params": { "label": "Sheila Dikshit takes office as Delhi CM", "date": "1998-12-03" },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "A single calendar leaf marks the start of the term, distinct from polling day."
-    },
-    {
-      "id": "2008-nano",
-      "template": "ticker",
-      "params": { "from": 0, "to": 100000, "unit": "₹", "label": "Tata Nano · announced price" },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Format the endpoint as ₹1,00,000. It was the Auto Expo pitch, not an on-road price or a retail launch."
-    },
-    {
-      "id": "2008-cid-500",
-      "template": "ticker",
-      "params": { "from": 0, "to": 500, "unit": "episodes", "label": "CID on Sony TV" },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Use an episode counter for the milestone so it reads differently from the 1998 premiere."
+      "note": ""
     },
     {
       "id": "2008-kabhi-kabhi-aditi",
       "template": "record",
       "params": {},
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:CDs.JPG",
-        "author": "Silver Spoon",
-        "licence": "CC BY 3.0"
-      },
+      "commons": null,
       "giphy": null,
       "youtube": "https://www.youtube.com/watch?v=HIbzXaBdwZw",
       "confidence": "high",
-      "note": "The soundtrack launch involved a real CD handover. Use the disc as a prop alongside the catalogue title. Video from T-Series. Use a title-only layout if the cover shows faces or logos."
+      "note": "Spinning 2008 CD with audio preview."
     },
     {
-      "id": "2008-red-line",
-      "template": "metro",
-      "params": {
-        "line": "red",
-        "stations": ["Shahdara", "Mansarovar Park", "Jhilmil", "Dilshad Garden"]
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Delhi_Metro_red_line.jpg",
-        "author": "Ravi Dwivedi",
-        "licence": "CC BY-SA 4.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "medium",
-      "note": "Start on the existing Shahdara stop. Only the next three stations are new. Optional 2022 train photo for context, not opening-day footage."
-    },
-    {
-      "id": "2008-balika-vadhu",
-      "template": "tv",
-      "params": { "channel": "Colors TV", "show": "Balika Vadhu", "date": "2008-07-21" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Rural_house_in_Rajasthan.jpg",
-        "author": "Sujay25",
-        "licence": "CC BY-SA 3.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "medium",
-      "note": "The TV switch-on marks the premiere. The Rajasthan house is an illustrative 2010 photograph, not a still from the serial."
-    },
-    {
-      "id": "2008-bindra",
-      "template": "scoreboard",
-      "params": {
-        "left": "Abhinav Bindra",
-        "right": "10 m air rifle",
-        "score": "Gold",
-        "effect": "confetti"
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:10_meter_air_rifle_target.svg",
-        "author": "Stanisław Skowron",
-        "licence": "Public domain"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "The second label names the event, not a rival. A standard target keeps the focus on the discipline without using a portrait."
-    },
-    {
-      "id": "2008-iphone-3g",
-      "template": "launch",
-      "params": { "label": "iPhone 3G · Midnight in India", "effect": "unbox" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Digital_clock_12.00_AM.jpg",
-        "author": "PEAK99",
-        "licence": "CC BY 3.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "A clock at midnight recalls the Delhi and Gurgaon queues. Show time rather than a branded handset."
-    },
-    {
-      "id": "2008-white-tiger",
-      "template": "book",
-      "params": { "quote": "Balram’s road out begins in a tea shop." },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Chai_in_a_Glass.jpg",
-        "author": "Jamie",
-        "licence": "CC BY 2.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Original caption, not an excerpt. A glass of chai recalls Balram’s starting point. Keep it separate from the book cover. Use a title-only layout if the cover shows faces or logos."
-    },
-    {
-      "id": "2008-chandrayaan",
-      "template": "launch",
-      "params": { "label": "Chandrayaan-1 · Sriharikota", "effect": "countdown" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Full_moon_image.jpg",
-        "author": "Maina Tudu",
-        "licence": "CC0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "The Moon is the destination. The 2023 full-Moon photo is illustrative, not an image taken by the probe."
-    },
-    {
-      "id": "2008-br-chopra",
-      "template": "remember",
+      "id": "2008-rock-on",
+      "template": "record",
       "params": {},
       "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "Keep the director’s name and date still. His film and TV credits are already in the text."
+      "note": ""
+    },
+    {
+      "id": "2008-ghajini",
+      "template": "poster",
+      "params": { "tagline": "FIRST ₹100 CRORE · POLAROIDS & INK" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-orkut-era",
+      "template": "device",
+      "params": { "device": "desktop", "text": "orkut · 1 new testimonial waiting!" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-bindra",
+      "template": "scoreboard",
+      "params": { "left": "Abhinav Bindra", "right": "10m Air Rifle · Beijing", "score": "700.5 GOLD", "effect": "confetti" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-nano",
+      "template": "ticker",
+      "params": { "from": 0, "to": 100000, "unit": "₹", "label": "Tata Nano · Pragati Maidan Auto Expo" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-iphone-3g",
+      "template": "device",
+      "params": { "device": "smartphone", "text": "12:00 AM · Slide to unlock (iPhone 3G India)" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-white-tiger",
+      "template": "book",
+      "params": { "quote": "From a Laxmangarh tea shop to Gurgaon’s glass towers." },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2008-chandrayaan",
+      "template": "launch",
+      "params": { "label": "ISRO Chandrayaan-1 · To the Moon", "effect": "countdown" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
     },
     {
       "id": "2008-mumbai-attacks",
@@ -273,147 +218,127 @@
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "Keep the place and date in focus. No attack footage, casualty animation or sound effects."
+      "note": ""
     },
     {
-      "id": "2008-ghajini",
-      "template": "poster",
-      "params": { "tagline": "Photos. Notes. Tattoos." },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Bobina_de_cine.jpg",
-        "author": "Marianna Amill",
-        "licence": "CC BY-SA 3.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "medium",
-      "note": "Three memory aids make a recognisable title treatment. Use the plain reel if the linked poster has faces. No studio trailer verified."
-    },
-    {
-      "id": "2020-tanhaji",
-      "template": "poster",
-      "params": { "tagline": "A January battle in 3D" },
-      "commons": null,
-      "giphy": null,
-      "youtube": "https://www.youtube.com/watch?v=cffAGIYTEHU",
-      "confidence": "high",
-      "note": "The tagline recalls the theatrical format. Use the title alone if the cover has faces or logos. Official trailer from T-Series."
-    },
-    {
-      "id": "2020-ala-vaikunthapurramuloo",
-      "template": "poster",
-      "params": { "tagline": "Sankranti and the Butta Bomma step" },
-      "commons": null,
-      "giphy": null,
-      "youtube": "https://www.youtube.com/watch?v=SkENAjfVoNI",
-      "confidence": "high",
-      "note": "Keep the film as the primary item and allow its long title to wrap. Link to the theatrical trailer from Haarika & Hassine Creations. Use a title-only layout if the cover shows faces or logos."
-    },
-    {
-      "id": "2020-delhi-election",
-      "template": "ticker",
-      "params": {
-        "from": 0,
-        "to": 62,
-        "unit": "of 70 seats",
-        "label": "Aam Aadmi Party · Delhi Assembly"
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Delhi_Vidhan_Sabha.jpg",
-        "author": "Ramesh Lalwani",
-        "licence": "CC BY 2.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "The chamber exterior anchors the result in Delhi. Keep the count neutral, without party emblems or victory effects."
-    },
-    {
-      "id": "2020-delhi-violence",
-      "template": "remember",
-      "params": {},
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Set North East Delhi and February 2020 quietly. Avoid imagery of crowds, communities or violence."
-    },
-    {
-      "id": "2020-lockdown",
-      "template": "remember",
-      "params": {},
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Use the start date and a still text treatment. Leave the 21-day duration in the copy, without a countdown."
-    },
-    {
-      "id": "2020-ramayan",
-      "template": "tv",
-      "params": { "channel": "DD National", "show": "Ramayan", "date": "2020-03-28" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Tv_yagi_antenna.jpg",
-        "author": "Sajad-HasanAhmadi",
-        "licence": "CC BY-SA 4.0"
-      },
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "The TV switch-on is the return of the series, not its original premiere. A rooftop aerial evokes broadcast TV without a show still."
-    },
-    {
-      "id": "2020-dalgona",
-      "template": "sticker",
-      "params": { "caption": "Whisk until your arm gives up" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Dalgona_coffee.jpg",
-        "author": "Kguirnela",
-        "licence": "CC BY-SA 4.0"
-      },
-      "giphy": { "query": "dalgona whipped coffee whisk loop no people", "url": null },
-      "youtube": null,
-      "confidence": "medium",
-      "note": "Use the April 2020 coffee photo as a still fallback. The query is for review only. No G or PG clip was verified."
-    },
-    {
-      "id": "2020-zoom",
-      "template": "ticker",
-      "params": {
-        "from": 0,
-        "to": 300,
-        "unit": "million+",
-        "label": "Zoom · daily meeting participants"
-      },
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Keep the plus sign. This is a count of meeting joins, including repeat participants, not 300 million distinct people."
-    },
-    {
-      "id": "2020-irrfan",
-      "template": "remember",
-      "params": {},
-      "commons": null,
-      "giphy": null,
-      "youtube": null,
-      "confidence": "high",
-      "note": "Use the actor’s name and date only as visual elements. Keep the tribute free of clips and portraits."
-    },
-    {
-      "id": "2020-jiomeet",
+      "id": "2016-jio-4g",
       "template": "device",
-      "params": { "device": "videocall", "text": "JioMeet · Up to 100 participants" },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:HD@DH.nrw_Laptop.svg",
-        "author": "HD@DH.nrw | Michelle Dahlmanns",
-        "licence": "CC BY 4.0"
-      },
+      "params": { "device": "smartphone", "text": "Jio 4G LTE · 4.00 GB/day FREE Welcome Offer" },
+      "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "The capacity label fits an empty meeting screen. Use initials or blank tiles and no brand mark."
+      "note": ""
+    },
+    {
+      "id": "2016-kohli-973",
+      "template": "ticker",
+      "params": { "from": 0, "to": 973, "unit": "runs · 4 hundreds", "label": "Virat Kohli · 2016 IPL" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-channa-mereya",
+      "template": "record",
+      "params": {},
+      "commons": null,
+      "giphy": null,
+      "youtube": "https://www.youtube.com/watch?v=284Ov7ysmfA",
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-dangal",
+      "template": "poster",
+      "params": { "tagline": "FIVE-POINT FINAL · PACKED HALLS" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-pokemon-go-delhi",
+      "template": "device",
+      "params": { "device": "smartphone", "text": "A wild Pikachu appeared near Hauz Khas Lake!" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-upi-launch",
+      "template": "launch",
+      "params": { "label": "NPCI Unified Payments Interface (UPI)", "effect": "unbox" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-sindhu-sakshi",
+      "template": "scoreboard",
+      "params": { "left": "PV Sindhu · Sakshi Malik", "right": "Rio 2016", "score": "SILVER · BRONZE", "effect": "confetti" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-demonetisation",
+      "template": "tv",
+      "params": { "channel": "LIVE · 8:00 PM IST", "show": "₹500 & ₹1000", "date": "2016-11-08" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-odd-even",
+      "template": "metro",
+      "params": { "line": "yellow", "stations": ["Vishwavidyalaya", "Rajiv Chowk", "Hauz Khas", "HUDA City Centre"] },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2016-mahasweta-devi",
+      "template": "remember",
+      "params": {},
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2020-scam-1992",
+      "template": "tv",
+      "params": { "channel": "SONYLIV · BINGE", "show": "SCAM 1992", "date": "2020-10-09" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2020-ludo-discord",
+      "template": "device",
+      "params": { "device": "videocall", "text": "1:38 AM · Ludo King & Among Us Lobby" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
     },
     {
       "id": "2020-dil-bechara",
@@ -423,57 +348,87 @@
       "giphy": null,
       "youtube": "https://www.youtube.com/watch?v=PMCu0JtizCk",
       "confidence": "high",
-      "note": "The phone-era sleeve sets up the single-take story. Sony Music India published the title track video. Keep the video external. Use a title-only layout if the cover shows faces or logos."
+      "note": ""
+    },
+    {
+      "id": "2020-ala-vaikunthapurramuloo",
+      "template": "poster",
+      "params": { "tagline": "SANKRANTI HIT · THE BUTTA BOMMA STEP" },
+      "commons": null,
+      "giphy": null,
+      "youtube": "https://www.youtube.com/watch?v=SkENAjfVoNI",
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2020-ramayan",
+      "template": "tv",
+      "params": { "channel": "DD NATIONAL · 9 AM", "show": "RAMAYAN", "date": "2020-03-28" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2020-dalgona",
+      "template": "device",
+      "params": { "device": "smartphone", "text": "400 whisks later · 'Rasode mein kaun tha?!'" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
+    },
+    {
+      "id": "2020-reels-tiktok",
+      "template": "launch",
+      "params": { "label": "TikTok Out · Instagram Reels In", "effect": "unbox" },
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
     },
     {
       "id": "2020-yellow-line",
       "template": "metro",
-      "params": {
-        "line": "yellow",
-        "stations": ["Samaypur Badli", "Patel Chowk", "HUDA City Centre"]
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:DelhiMetroYellowLine.JPG",
-        "author": "WillaMissionary",
-        "licence": "CC0"
-      },
+      "params": { "line": "yellow", "stations": ["Samaypur Badli", "Rajiv Chowk", "Hauz Khas", "HUDA City Centre"] },
+      "commons": null,
       "giphy": null,
       "youtube": null,
-      "confidence": "medium",
-      "note": "Show selected stops, not consecutive stations. Preserve the 2020 terminus name. The 2014 Patel Chowk photo is route context only."
+      "confidence": "high",
+      "note": ""
     },
     {
       "id": "2020-burnt-sugar",
       "template": "book",
-      "params": { "quote": "One Pune story. Two titles." },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Skyline_of_Pune_city_as_seen_from_The_Westin_Koregaon_Park.jpg",
-        "author": "Randy Breese",
-        "licence": "CC BY 2.0"
-      },
+      "params": { "quote": "Girl in White Cotton in Pune; Burnt Sugar on the Booker shortlist." },
+      "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "Original caption. Use the shortlisted Burnt Sugar edition and retain the Indian title in the copy. The Pune skyline is setting only. Use a title-only layout if the cover shows faces or logos."
+      "note": ""
     },
     {
-      "id": "2020-ipl-final",
-      "template": "scoreboard",
-      "params": {
-        "left": "Mumbai Indians",
-        "right": "Delhi Capitals",
-        "score": "MI won by 5 wickets",
-        "effect": "confetti"
-      },
-      "commons": {
-        "url": "https://commons.wikimedia.org/wiki/File:Cricket_-_Stumps.svg",
-        "author": "Szczepan1990",
-        "licence": "CC BY-SA 3.0"
-      },
+      "id": "2020-lockdown",
+      "template": "remember",
+      "params": {},
+      "commons": null,
       "giphy": null,
       "youtube": null,
       "confidence": "high",
-      "note": "Use the winning margin on the board. The fifth title belongs in the card copy. The stumps are a generic cricket illustration."
+      "note": ""
+    },
+    {
+      "id": "2020-irrfan",
+      "template": "remember",
+      "params": {},
+      "commons": null,
+      "giphy": null,
+      "youtube": null,
+      "confidence": "high",
+      "note": ""
     }
   ]
 }
