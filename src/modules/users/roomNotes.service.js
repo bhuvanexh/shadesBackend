@@ -22,17 +22,24 @@ const tidy = (s) =>
 const checkClean = (value, field) => {
   if (!value) return;
   const light = lightCheck(value);
-  if (light === 'phone') throw new ApiError(400, 'No phone numbers on sticky notes.', [field], 'NOTE_PHONE');
-  if (light === 'email') throw new ApiError(400, 'No email addresses on sticky notes.', [field], 'NOTE_EMAIL');
+  if (light === 'phone')
+    throw new ApiError(400, 'No phone numbers on sticky notes.', [field], 'NOTE_PHONE');
+  if (light === 'email')
+    throw new ApiError(400, 'No email addresses on sticky notes.', [field], 'NOTE_EMAIL');
   if (light === 'slur' || isProfane(value)) {
-    throw new ApiError(400, 'Keep sticky notes clean — try phrasing that another way.', [field], 'NOTE_PROFANE');
+    throw new ApiError(
+      400,
+      'Keep sticky notes clean — try phrasing that another way.',
+      [field],
+      'NOTE_PROFANE',
+    );
   }
 };
 
 const deterministicTilt = (text) => {
   let h = 0;
   for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  return ((Math.abs(h) % 13) - 6) || 2;
+  return (Math.abs(h) % 13) - 6 || 2;
 };
 
 const publicNote = (doc) => ({
@@ -89,10 +96,16 @@ export const createRoomNote = async (username, body, { viewer = null, deviceId =
   const host = await resolveHost(username, viewer);
   const isSelf = Boolean(viewer && String(viewer._id) === String(host._id));
   const text = tidy(body.text);
-  const authorName = tidy(body.authorName || (viewer?.username ? `@${viewer.username}` : ''));
+  // "@name" is only ever the signed-in author's own name; a typed one loses its @.
+  const own = viewer?.username ? `@${viewer.username}` : '';
+  const typed = tidy(body.authorName);
+  const authorName =
+    !typed || typed.toLowerCase() === own.toLowerCase() ? own : typed.replace(/^[@＠\s]+/, '');
   if (!text) throw new ApiError(400, 'Write something on the note first.', ['text'], 'NOTE_EMPTY');
-  if (text.length > 90) throw new ApiError(400, 'Keep it under 90 characters.', ['text'], 'NOTE_LONG');
-  if (authorName.length > 24) throw new ApiError(400, 'Signature is too long.', ['authorName'], 'NOTE_AUTHOR_LONG');
+  if (text.length > 90)
+    throw new ApiError(400, 'Keep it under 90 characters.', ['text'], 'NOTE_LONG');
+  if (authorName.length > 24)
+    throw new ApiError(400, 'Signature is too long.', ['authorName'], 'NOTE_AUTHOR_LONG');
 
   checkClean(text, 'text');
   checkClean(authorName.replace(/^@/, ''), 'authorName');

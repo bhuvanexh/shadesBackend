@@ -305,7 +305,7 @@ export const getPublicProfile = async (username, viewer) => {
     isGuest: user.role === 'guest',
     foundingNumber: user.foundingNumber || null,
     unlockedShades: user.unlockedShades,
-    roomSkin: user.roomSkin || 'noir',
+    roomSkin: user.roomSkin || 'night',
     topItems: topItems(shades, await shadePopulation()),
     roomPreview: roomPreviewOf(shades),
     canViewFull: full,

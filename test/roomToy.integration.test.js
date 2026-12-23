@@ -20,9 +20,9 @@ describe('Phase 50: Room skins & corkboard sticky notes', () => {
     const patch = await request
       .patch('/api/v1/users/me')
       .set(bearer(host.token))
-      .send({ roomSkin: 'chungking' });
+      .send({ roomSkin: 'rain' });
     expect(patch.status).toBe(200);
-    expect(patch.body.data.roomSkin).toBe('chungking');
+    expect(patch.body.data.roomSkin).toBe('rain');
 
     const bad = await request
       .patch('/api/v1/users/me')
@@ -32,7 +32,7 @@ describe('Phase 50: Room skins & corkboard sticky notes', () => {
 
     const pub = await request.get('/api/v1/users/wong_kar_wai');
     expect(pub.status).toBe(200);
-    expect(pub.body.data.roomSkin).toBe('chungking');
+    expect(pub.body.data.roomSkin).toBe('rain');
     expect(pub.body.data.roomPreview).toEqual({
       nowPlaying: null,
       film: null,
@@ -63,6 +63,14 @@ describe('Phase 50: Room skins & corkboard sticky notes', () => {
       status: 'pending',
     });
 
+    // Nobody can sign as someone else: a typed "@name" loses its @.
+    const faked = await request
+      .post('/api/v1/users/barsati_host/notes')
+      .set('x-device-id', 'visitor-phone-2')
+      .send({ text: 'hi from me', authorName: '@barsati_host' });
+    expect(faked.body.data.authorName).toBe('barsati_host');
+    await RoomNote.deleteOne({ _id: faked.body.data.id });
+
     // Public visitors cannot see unapproved notes yet.
     const beforeApprove = await request.get('/api/v1/users/barsati_host/notes');
     expect(beforeApprove.status).toBe(200);
@@ -70,9 +78,7 @@ describe('Phase 50: Room skins & corkboard sticky notes', () => {
     expect(beforeApprove.body.data.pending).toBeUndefined();
 
     // Owner sees pending notes.
-    const ownerView = await request
-      .get('/api/v1/users/barsati_host/notes')
-      .set(bearer(host.token));
+    const ownerView = await request.get('/api/v1/users/barsati_host/notes').set(bearer(host.token));
     expect(ownerView.body.data.pending).toHaveLength(1);
     const noteId = ownerView.body.data.pending[0].id;
 
@@ -88,9 +94,7 @@ describe('Phase 50: Room skins & corkboard sticky notes', () => {
     expect(afterApprove.body.data.approved[0].text).toBe('elite film wall ngl');
 
     // Owner deletes the note.
-    const del = await request
-      .delete(`/api/v1/users/me/notes/${noteId}`)
-      .set(bearer(host.token));
+    const del = await request.delete(`/api/v1/users/me/notes/${noteId}`).set(bearer(host.token));
     expect(del.status).toBe(200);
     expect(await RoomNote.countDocuments({ hostId: host.user._id })).toBe(0);
   });
