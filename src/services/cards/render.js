@@ -101,8 +101,8 @@ const rasterize = async (element, { width, height }) => {
 export const renderPng = async (element, size) => (await rasterize(element, size)).asPng();
 
 /**
- * → JPEG Buffer, for images with a picture behind them (Phase 55). As a PNG such an image is about a
- * megabyte, and WhatsApp shows no preview for one that heavy; as a JPEG it is around 100 kB.
+ * → JPEG Buffer, for images with a picture behind them (Phase 55). As a PNG such an image is over
+ * 800 kB, and WhatsApp is reported to skip previews above roughly 600 kB; as a JPEG it is about 150 kB.
  */
 export const renderJpeg = async (element, size) => {
   const image = await rasterize(element, size);

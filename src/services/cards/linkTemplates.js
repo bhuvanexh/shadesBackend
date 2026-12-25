@@ -115,7 +115,7 @@ export const roomLinkCard = ({ skin, username, picks }) => {
     ),
     text(
       { fontSize: 29, color: c.soft, marginTop: 4 },
-      picks.length ? 'made a room out of these' : 'just moved in',
+      ['just moved in', 'made a room out of this'][picks.length] || 'made a room out of these',
     ),
     box(
       { flexDirection: 'column', gap: 16, marginTop: 30 },

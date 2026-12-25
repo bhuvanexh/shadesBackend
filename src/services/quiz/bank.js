@@ -1,4 +1,4 @@
-// Words for the friend quiz (Phase 55, spec §11.5). Decoys are well-known names we typed ourselves,
+// Words for the friend quiz (Phase 55, spec §11.6). Decoys are well-known names we typed ourselves,
 // so a wrong option is always plausible; pairs are the either-ors the owner taps through.
 
 export const DECOYS = Object.freeze({

@@ -13,7 +13,7 @@ import {
 } from '../../validation/quizSchema.js';
 import * as quiz from './quiz.service.js';
 
-// "How well do you know @name?" (spec §11.5). Making one needs an account (a guest one is enough);
+// "How well do you know @name?" (spec §11.6). Making one needs an account (a guest one is enough);
 // playing needs only a name.
 const router = Router();
 const HOUR = 60 * 60;

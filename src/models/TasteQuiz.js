@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-// "How well do you know @name?" (Phase 55, spec §11.5): one live quiz per person, at /q/:code. The
+// "How well do you know @name?" (Phase 55, spec §11.6): one live quiz per person, at /q/:code. The
 // questions are frozen when it is made, so everyone answers the same ones.
 const questionSchema = new mongoose.Schema(
   {

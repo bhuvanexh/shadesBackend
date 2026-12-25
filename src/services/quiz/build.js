@@ -1,6 +1,6 @@
 import { DECOYS, PAIRS } from './bank.js';
 
-// "How well do you know @name?" (Phase 55, spec §11.5): questions made from the owner's own lists and
+// "How well do you know @name?" (Phase 55, spec §11.6): questions made from the owner's own lists and
 // the either-ors they tapped. Fixed rules, no AI. Pure: `rand` is passed in.
 
 export const TASTE_MAX = 5;

@@ -18,7 +18,7 @@ import { blockedIdsFor } from '../people/people.service.js';
 import { getShadesFor } from '../shades/shade.service.js';
 import { notify } from '../notifications/notification.service.js';
 
-// The friend quiz (Phase 55, spec §11.5). The owner taps five either-ors and gets a link; a friend
+// The friend quiz (Phase 55, spec §11.6). The owner taps five either-ors and gets a link; a friend
 // answers with just a name, no account. Making the quiz is the owner's choice to let its questions
 // show some of their picks. Answers are graded here and shown only after playing.
 

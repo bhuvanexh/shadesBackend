@@ -241,7 +241,7 @@ describe('cards (spec §11.1)', () => {
       const res = await request.get(path).buffer(true).parse(binary);
       expect(res.status, path).toBe(200);
       expect(res.headers['cache-control']).toMatch(/public/);
-      // The room is a picture, so it's a JPEG: WhatsApp skips previews over about 600 kB.
+      // The room is a picture, so it's a JPEG: as a PNG it is too heavy for a chat preview.
       expect(res.headers['content-type']).toBe('image/jpeg');
       expect(jpegSize(res.body)).toEqual({ width: 1200, height: 630 });
       expect(res.body.length).toBeLessThan(300_000);
