@@ -18,6 +18,8 @@ import EventGoing from '../../models/EventGoing.js';
 import EventSolo from '../../models/EventSolo.js';
 import StarMark from '../../models/StarMark.js';
 import RoomNote from '../../models/RoomNote.js';
+import TasteQuiz from '../../models/TasteQuiz.js';
+import TasteQuizPlay from '../../models/TasteQuizPlay.js';
 import { recountItems } from '../catalog/index.js';
 
 export const deleteUserCompletely = async (userId) => {
@@ -41,6 +43,8 @@ export const deleteUserCompletely = async (userId) => {
     EventSolo.deleteMany({ userId }),
     StarMark.deleteMany({ userId }),
     RoomNote.deleteMany({ $or: [{ hostId: userId }, { authorId: userId }] }),
+    TasteQuiz.deleteMany({ ownerId: userId }),
+    TasteQuizPlay.deleteMany({ ownerId: userId }),
     Event.deleteMany({ submittedBy: userId, status: { $in: ['draft', 'rejected'] } }),
   ]);
   await Event.updateMany({ submittedBy: userId }, { $set: { submittedBy: null } });
