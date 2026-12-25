@@ -264,9 +264,25 @@ describe('profile gate (spec §8): enforced server-side', () => {
     });
   };
 
-  it('visitors and shade-less viewers get the preview only, even calling the API directly', async () => {
+  it('anyone with the link sees an open room’s lists, never the match, socials or account details', async () => {
     const b = await person();
     await withShade(b);
+    const visitor = await request.get(`/api/v1/users/${b.username}`);
+    expect(visitor.status).toBe(200);
+    expect(visitor.body.data.canViewFull).toBe(false);
+    expect(visitor.body.data.shades[0].lists.films[0].item.title).toBe('Masaan');
+    expect(visitor.body.data).not.toHaveProperty('socials');
+    expect(JSON.stringify(visitor.body)).not.toMatch(
+      /email|googleSub|h3Cell|bumpAttempts|itemIds|embedding|openRoom/,
+    );
+    expect((await request.get(`/api/v1/match/${b._id}`)).status).toBe(401);
+  });
+
+  it('a closed room gives visitors and shade-less viewers the preview only, even calling the API directly', async () => {
+    const b = await person();
+    await withShade(b);
+    const closed = await request.patch('/api/v1/users/me').set(as(b)).send({ openRoom: false });
+    expect(closed.body.data.openRoom).toBe(false);
     const visitor = await request.get(`/api/v1/users/${b.username}`);
     expect(visitor.status).toBe(200);
     expect(visitor.body.data).toMatchObject({

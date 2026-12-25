@@ -52,6 +52,8 @@ const userSchema = new mongoose.Schema(
     isDemo: { type: Boolean, default: false, index: true },
     // Show the events I'm in on my profile (Phase 11): signed-in viewers only, blocks respected.
     showPlans: { type: Boolean, default: true },
+    // Phase 55: anyone who opens my room link sees all my lists; off = only the #1 of each.
+    openRoom: { type: Boolean, default: true },
     // Phase 50: the light in someone's room.
     roomSkin: { type: String, enum: ROOM_SKINS, default: 'night' },
     // Which development seed made a demo person ("load" = seed:load). Lets the dev picker and the

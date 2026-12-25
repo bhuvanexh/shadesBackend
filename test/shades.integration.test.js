@@ -196,7 +196,11 @@ describe('PUT /users/me/shades/:shade', () => {
     await save(a.token, 'film', { films: [ref(FILM)] });
     const mine = await request.get('/api/v1/users/me/shades').set(bearer(a.token));
     expect(mine.body.data.map((s) => s.shade)).toEqual(['film', 'books']);
-    // b has no filled shade yet: the preview only (spec §8 gate).
+    // b has no filled shade yet: an open room shows its lists, a closed one the preview only (spec §8).
+    const open = await request.get(`/api/v1/users/${a.user.username}`).set(bearer(b.token));
+    expect(open.body.data.canViewFull).toBe(false);
+    expect(open.body.data.shades.map((s) => s.shade)).toEqual(['film', 'books']);
+    await request.patch('/api/v1/users/me').set(bearer(a.token)).send({ openRoom: false });
     const gated = await request.get(`/api/v1/users/${a.user.username}`).set(bearer(b.token));
     expect(gated.body.data.canViewFull).toBe(false);
     expect(gated.body.data).not.toHaveProperty('shades');

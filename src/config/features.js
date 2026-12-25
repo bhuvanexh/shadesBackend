@@ -8,6 +8,7 @@ export const FEATURE_ENV_VARS = Object.freeze({
   pasteImport: 'FEATURE_PASTE_IMPORT',
   interlinkedTest: 'FEATURE_INTERLINKED_TEST',
   baseChat: 'FEATURE_BASE_CHAT',
+  nightRadio: 'FEATURE_NIGHT_RADIO',
 });
 
 const isTruthy = (value) =>

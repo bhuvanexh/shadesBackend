@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
+import requireFeature from '../../middlewares/feature.js';
 import validate from '../../middlewares/validate.js';
 import asyncWrapper from '../../utils/asyncWrapper.js';
 import ApiResponse from '../../utils/ApiResponse.js';
@@ -23,6 +24,7 @@ router.get('/stats', ctrl.getStats);
 // Phase 51: Delhi Night Radio — visitors get broadcast count only; accounts get live room tracks.
 router.get(
   '/radio',
+  requireFeature('nightRadio'), // off by default since Phase 55 (Apple's preview terms)
   optionalAuthenticate,
   asyncWrapper(async (req, res) => res.json(new ApiResponse(200, await getNightRadio(req.user)))),
 );

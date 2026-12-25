@@ -111,6 +111,7 @@ const expectedFlags = [
   'chat1to1',
   'eventSubmissions',
   'interlinkedTest',
+  'nightRadio',
   'pasteImport',
 ];
 if (JSON.stringify(Object.keys(flags || {}).sort()) !== JSON.stringify(expectedFlags))

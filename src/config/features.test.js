@@ -9,6 +9,7 @@ describe('parseFeatures', () => {
       'chat1to1',
       'eventSubmissions',
       'interlinkedTest',
+      'nightRadio',
       'pasteImport',
     ]);
     expect(Object.values(flags).every((value) => value === false)).toBe(true);

@@ -14,6 +14,7 @@ export const updateMeSchema = Joi.object({
   // Email types the person doesn't want (spec §10); unknown types are dropped in the service.
   emailOptOut: Joi.array().items(Joi.string().max(40)).max(10),
   showPlans: Joi.boolean(),
+  openRoom: Joi.boolean(),
   roomSkin: Joi.string().valid(...ROOM_SKINS),
 }).min(1);
 
