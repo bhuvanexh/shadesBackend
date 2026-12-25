@@ -11,6 +11,7 @@ import { isProfane } from '../moderation/profanity.js';
 import { cleanTitle, normalizeText, typedKey } from './normalize.js';
 import { derivedFields } from './derived.js';
 import { isAppleCover, isSlowCover } from './covers.js';
+import { objectFor } from '../room/objects.js';
 import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as itunes from './itunes.js';
@@ -50,6 +51,11 @@ const assertKind = (kind) => {
   if (!ITEM_KINDS.includes(kind)) throw new ApiError(400, 'Unknown item kind', [], 'INVALID_KIND');
 };
 
+const withObject = (item) => {
+  const object = objectFor(item);
+  return object ? { object } : {};
+};
+
 // What the client sees for a search hit or a list entry. Never includes internal fields.
 export const toPublicItem = (item) => ({
   ...(item._id && { id: String(item._id) }),
@@ -64,6 +70,8 @@ export const toPublicItem = (item) => ({
   ...(item.userCount !== undefined && { userCount: item.userCount }),
   // On Apple's India most-played chart now (the picker ranks these higher).
   ...(item.chartRank && { charted: true }),
+  // What it brings into its owner's 3D room (Phase 55).
+  ...withObject(item),
 });
 
 const refKey = (provider, kind, id) => `catalog:ref:${provider}:${kind}:${id}`;

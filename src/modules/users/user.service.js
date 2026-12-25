@@ -229,6 +229,7 @@ const previewItemShape = (item, extra = {}) =>
         thumbUrl: item.thumbUrl || null,
         provider: item.provider || null,
         providerId: item.providerId || null,
+        ...(item.object && { object: item.object }), // what it brings into the 3D room (Phase 55)
         ...extra,
       }
     : null;
