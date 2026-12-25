@@ -216,10 +216,64 @@ assert.equal(
   'recommendation caught',
 );
 await request('/stars/admin/all', { auth: true, status: 403 });
+
+// Things to play and send (Phase 55): the day's puzzle, a friend quiz and a group vote. Only making
+// a quiz needs an account.
+const asPhone = async (path, headers, { method = 'GET', body, status = 200 } = {}) => {
+  const response = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...headers },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await response.json();
+  assert.equal(response.status, status, path + ': ' + JSON.stringify(result));
+  return result.data;
+};
+const board = await request('/chaar/today');
+assert.equal(new Set(board.tiles).size, 16, 'sixteen different tiles');
+assert(!('groups' in board), 'the board never carries its groups');
+const answers = (await request('/chaar/' + board.n + '/answers')).groups;
+const guess = await request('/chaar/' + board.n + '/guess', {
+  method: 'POST',
+  body: { words: answers[0].words },
+});
+assert.equal(guess.result, 'right', 'a group is graded');
+await request('/chaar/' + (board.n + 1), { status: 404 });
+
+const quizMine = await request('/quiz/mine', { auth: true });
+const quiz = await request('/quiz', {
+  method: 'POST',
+  auth: true,
+  body: { pairs: Object.fromEntries(quizMine.pairs.map((p) => [p.id, 'a'])) },
+});
+const questions = (await asPhone('/quiz/' + quiz.code, device)).questions;
+const played = await asPhone('/quiz/' + quiz.code + '/play', device, {
+  method: 'POST',
+  body: { name: 'Smoke', answers: questions.map(() => 0) },
+});
+assert.equal(played.board[0].name, 'Smoke', 'a friend is on the board');
+await request('/quiz/mine', { method: 'DELETE', auth: true });
+await asPhone('/quiz/' + quiz.code, device, { status: 404 });
+
+const ahead = (await request('/events?window=tomorrow')).slice(0, 2);
+assert.equal(ahead.length, 2, 'two demo plans tomorrow');
+const vote = await asPhone('/votes', device, {
+  method: 'POST',
+  body: { events: ahead.map((e) => e.key || e._id) },
+});
+await asPhone('/votes/' + vote.code + '/vote', device, {
+  method: 'POST',
+  body: { name: 'Smoke', choice: 0 },
+});
+const voted = await asPhone('/votes/' + vote.code + '/vote', catcher, {
+  method: 'POST',
+  body: { name: 'Second', choice: 0 },
+});
+assert.deepEqual([voted.voters, voted.leader], [2, 0], 'two phones, two votes');
 console.log(
   'PASS: 16 demo plans today (24 across Today / Tomorrow / This weekend), weekly series in Tomorrow/This weekend, shade filter, 8 types, ongoing/upcoming, privacy gates, dev-login admin access/edit, wishlist, interest, 60 demo people with 100+ v3 shades placed by ~1 km cells, catalogue search, AI drafts inbox' +
     (aiStatus.mock ? ' (mock read + reject)' : '') +
     ', and a regular demo user with no admin access to events, drafts or AI keys. Rewind: ' +
     rewindReady +
-    ' years with approved cards (public), review admin-only. Shooting stars: send, sky and catch without an account.',
+    ' years with approved cards (public), review admin-only. Shooting stars: send, sky and catch without an account. Chaar, the friend quiz and the group vote.',
 );

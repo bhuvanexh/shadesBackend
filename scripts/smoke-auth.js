@@ -487,16 +487,16 @@ ok(
 );
 
 // --- Cards and link previews (Phase 6, spec §11) ---
-const sOg = await request.get('/api/v1/cards/og/u/alice_42.png');
-if (sOg.status !== 200 || sOg.headers['content-type'] !== 'image/png')
-  fail('OG image → PNG', sOg.status);
+const sOg = await request.get('/api/v1/cards/og/u/alice_42.jpg');
+if (sOg.status !== 200 || sOg.headers['content-type'] !== 'image/jpeg')
+  fail('OG image → JPEG', sOg.status);
 const sPreview = await request.get('/u/alice_42');
-if (!sPreview.text.includes('<meta property="og:title" content="@alice_42 on Shades" />'))
+if (!sPreview.text.includes('<meta property="og:title" content="@alice_42’s room on Shades" />'))
   fail('/u/:username carries og tags', sPreview.text.slice(0, 300));
 const sMyCard = await request.get('/api/v1/cards/me/music.png').set(auth(aliceToken));
 if (sMyCard.status !== 200 || sMyCard.headers['content-type'] !== 'image/png')
   fail('own shade card → PNG', sMyCard.status);
-ok('Cards: OG image, own shade card (PNG); /u/:username serves og tags');
+ok('Cards: OG image (JPEG), own shade card (PNG); /u/:username serves og tags');
 
 // --- Base chat (Phase 7, spec §12): visitors read, accounts post ---
 const sCfg = await request.get('/api/v1/config');
