@@ -163,6 +163,7 @@ export const updateMe = async (userId, patch) => {
   }
 
   if (patch.showPlans !== undefined) $set.showPlans = patch.showPlans;
+  if (patch.openRoom !== undefined) $set.openRoom = patch.openRoom;
   if (patch.roomSkin !== undefined && ROOM_SKINS.includes(patch.roomSkin)) {
     $set.roomSkin = patch.roomSkin;
   }
@@ -229,6 +230,7 @@ const previewItemShape = (item, extra = {}) =>
         thumbUrl: item.thumbUrl || null,
         provider: item.provider || null,
         providerId: item.providerId || null,
+        ...(item.object && { object: item.object }), // what it brings into the 3D room (Phase 55)
         ...extra,
       }
     : null;
@@ -272,7 +274,9 @@ const roomPreviewOf = (shades) => {
  * GET /users/:username (spec §8). The server enforces the gate:
  *   - everyone (even visitors) gets the PREVIEW: avatar, username, pronouns, locality, founding
  *     number, guest flag, #1 item per shade
- *   - viewers with an account and a filled shade (and the person themself) also get the ranked lists
+ *   - the ranked lists come too when the room is open (`openRoom`, on unless the person turned it off:
+ *     Phase 55), and always for viewers with an account and a filled shade and the person themself.
+ *     `canViewFull` still means that second group: only they get the match (GET /match/:id)
  *   - socials only to the person themself and accepted fist-bump connections (spec §18 rule 2)
  *   - blocked either way → 404
  */
@@ -312,7 +316,7 @@ export const getPublicProfile = async (username, viewer) => {
     isSelf,
     isConnected: connected,
   };
-  if (full) profile.shades = shades;
+  if (full || user.openRoom !== false) profile.shades = shades;
   if (viewerId && !isSelf) {
     profile.fistBump = {
       ...(await stateBetween(viewerId, user._id)),

@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   // Phase 41: your firefly was caught. Fireflies became shooting stars in Phase 43; kept so old
   // notifications still read.
   FIREFLY_CAUGHT: 'firefly_caught',
+  QUIZ_PLAYED: 'quiz_played', // Phase 55: a friend played your quiz
   STAR_CAUGHT: 'star_caught', // Phase 43: your shooting star was caught (1st, 10th, 50th time)
 });
 export const NOTIFICATION_TTL_DAYS = 90;

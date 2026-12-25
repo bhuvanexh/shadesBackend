@@ -1,15 +1,31 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import supertest from 'supertest';
-import app from '../src/app.js';
-import CatalogItem from '../src/models/CatalogItem.js';
-import UserShade from '../src/models/UserShade.js';
 import { SAKET_CELL, profile, useTestDb } from './helpers.js';
+
+const flags = vi.hoisted(() => ({ nightRadio: true }));
+vi.mock('../src/config/features.js', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, isFeatureEnabled: (f) => (f in flags ? flags[f] : real.isFeatureEnabled(f)) };
+});
+
+const { default: app } = await import('../src/app.js');
+const { default: CatalogItem } = await import('../src/models/CatalogItem.js');
+const { default: UserShade } = await import('../src/models/UserShade.js');
 
 useTestDb();
 const request = supertest(app);
 const bearer = (token) => ({ Authorization: `Bearer ${token}` });
 
+beforeEach(() => {
+  flags.nightRadio = true;
+});
+
 describe('Phase 51: GET /people/radio (Delhi Night Radio)', () => {
+  it('is not there while the nightRadio flag is off (Phase 55)', async () => {
+    flags.nightRadio = false;
+    expect((await request.get('/api/v1/people/radio')).status).toBe(404);
+  });
+
   it('hides usernames and coordinates from anonymous visitors while serving unblocked broadcasts to accounts', async () => {
     const hostRes = await request
       .post('/api/v1/auth/guest')

@@ -70,6 +70,11 @@ const person = async ({ shades = {}, ...over } = {}) => {
 };
 // PNG IHDR: width and height are big-endian at bytes 16–23.
 const pngSize = (buf) => ({ width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) });
+// JPEG: height then width in the baseline frame header (0xff 0xc0).
+const jpegSize = (buf) => {
+  const at = buf.indexOf(Buffer.from([0xff, 0xc0]));
+  return { width: buf.readUInt16BE(at + 7), height: buf.readUInt16BE(at + 5) };
+};
 const binary = (res, cb) => {
   res.setEncoding('binary');
   let data = '';
@@ -226,14 +231,20 @@ describe('cards (spec §11.1)', () => {
   it('OG images are public, 1200×630, and fall back to a default for unknown targets', async () => {
     const u = await person({ shades: { film: { films: [await item('Masaan', 'film')] } } });
     for (const path of [
-      `/api/v1/cards/og/u/${u.username}.png`,
-      '/api/v1/cards/og/u/nobody_here.png',
+      `/api/v1/cards/og/u/${u.username}.jpg`,
+      `/api/v1/cards/og/u/${u.username}.png`, // the address links had before Phase 55
+      '/api/v1/cards/og/u/nobody_here.jpg',
       '/api/v1/cards/og/e/123.png',
+      '/api/v1/cards/og/default.jpg',
+      '/api/v1/cards/og/default.png',
     ]) {
       const res = await request.get(path).buffer(true).parse(binary);
-      expect(res.status).toBe(200);
+      expect(res.status, path).toBe(200);
       expect(res.headers['cache-control']).toMatch(/public/);
-      expect(pngSize(res.body)).toEqual({ width: 1200, height: 630 });
+      // The room is a picture, so it's a JPEG: as a PNG it is too heavy for a chat preview.
+      expect(res.headers['content-type']).toBe('image/jpeg');
+      expect(jpegSize(res.body)).toEqual({ width: 1200, height: 630 });
+      expect(res.body.length).toBeLessThan(300_000);
     }
   });
 });
@@ -262,9 +273,9 @@ describe('link previews (spec §11.4)', () => {
     expect(profile.status).toBe(200);
     expect(profile.headers['content-type']).toMatch(/html/);
     expect(profile.text).toContain(
-      `<meta property="og:title" content="@${u.username} on Shades" />`,
+      `<meta property="og:title" content="@${u.username}’s room on Shades" />`,
     );
-    expect(profile.text).toContain(`/api/v1/cards/og/u/${u.username}.png`);
+    expect(profile.text).toContain(`/api/v1/cards/og/u/${u.username}.jpg`);
     expect(profile.text).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(profile.text).not.toContain('<script>x</script>');
 

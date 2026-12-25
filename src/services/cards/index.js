@@ -15,7 +15,14 @@ import { archetypeFor } from '../archetypes/index.js';
 import { rarityFor } from '../rarity/index.js';
 import { fetchCovers } from './covers.js';
 import { rarestPick } from './rarityLine.js';
-import { renderPng } from './render.js';
+import { renderJpeg, renderPng } from './render.js';
+import {
+  chaarLinkCard,
+  homeLinkCard,
+  quizLinkCard,
+  roomLinkCard,
+  voteLinkCard,
+} from './linkTemplates.js';
 import {
   SIZES,
   allShadesCard,
@@ -28,6 +35,9 @@ import {
 } from './templates.js';
 import { getLife, getYear } from '../../modules/rewind/rewind.service.js';
 import Star from '../../models/Star.js';
+import TasteQuiz from '../../models/TasteQuiz.js';
+import PlanVote from '../../models/PlanVote.js';
+import { dateOf, tilesFor, todayNumber } from '../chaar/index.js';
 
 // Card images (spec §11.1–11.4). Every card is cached by a key that includes everything drawn on
 // it (shade version, archetype, rarity, avatar, username…), so a change produces a new card.
@@ -42,7 +52,7 @@ const hashKey = (parts) => createHash('sha1').update(JSON.stringify(parts)).dige
 const PARTIAL_TTL = 10 * 60;
 
 // `draw` returns the element tree, or { tree, partial } when some covers couldn't be fetched.
-const cached = async (kind, parts, draw, size) => {
+const cached = async (kind, parts, draw, size, render = renderPng) => {
   // The avatar set version is in the key, so new avatar art re-renders every card. v2: cards no
   // longer show a location, and carry cover tiles and the new status line.
   const key = `card:v2:${AVATAR_SET_VERSION}:${kind}:${hashKey(parts)}`;
@@ -53,7 +63,7 @@ const cached = async (kind, parts, draw, size) => {
     /* render */
   }
   const drawn = await draw();
-  const png = await renderPng(drawn?.tree || drawn, size);
+  const png = await render(drawn?.tree || drawn, size);
   try {
     await redis.set(key, png.toString('base64'), 'EX', drawn?.partial ? PARTIAL_TTL : CACHE_TTL);
   } catch {
@@ -165,6 +175,16 @@ export const myCard = async (user, shade) => {
   );
 };
 
+const PICK_KIND = {
+  artists: 'On repeat',
+  albums: 'On repeat',
+  songs: 'On repeat',
+  films: 'On screen',
+  directors: 'On screen',
+  books: 'By the bed',
+  authors: 'By the bed',
+};
+
 /** Public OG image for a profile: preview-level information only (#1 per shade). */
 export const ogProfile = async (username) => {
   const user = await User.findOne({
@@ -173,21 +193,26 @@ export const ogProfile = async (username) => {
   }).lean();
   if (!user) return ogDefault();
   const shades = await getShadesFor(user._id);
-  const lines = shades
+  const picks = shades
     .filter((s) => s.itemCount > 0)
     .map((s) => {
-      const first = Object.values(s.lists).find((e) => e.length)?.[0]?.item?.title;
-      return first ? `${s.shade[0].toUpperCase()}${s.shade.slice(1)}: ${first}` : null;
+      const [list, entries] = Object.entries(s.lists).find(([, e]) => e.length) || [];
+      const item = entries?.[0]?.item;
+      return item && { kind: PICK_KIND[list], title: item.title, thumbUrl: item.thumbUrl || null };
     })
     .filter(Boolean);
-  const data = {
-    kind: 'profile',
-    avatarId: user.avatarId,
-    title: `@${user.username} on Shades`,
-    lines: lines.length ? lines : ['Taste-first people map of Delhi NCR'],
-    footer: 'Delhi NCR',
-  };
-  return cached('og-u', [data, shades.map((s) => s.version)], () => ogCard(data), SIZES.og);
+  const data = { skin: user.roomSkin || 'night', username: user.username, picks };
+  return cached(
+    'og-room',
+    [data],
+    async () => {
+      const { drawn, missed } = await withCovers([picks]);
+      const withArt = picks.map((p, i) => ({ ...p, cover: drawn[0][i].cover }));
+      return { tree: roomLinkCard({ ...data, picks: withArt }), partial: missed > 0 };
+    },
+    SIZES.og,
+    renderJpeg,
+  );
 };
 
 export const ogTest = async (code) => {
@@ -231,15 +256,51 @@ export const ogEvent = async (key) => {
   return cached('og-e', [data, event.updatedAt], () => ogCard(data), SIZES.og);
 };
 
-export const ogDefault = () => {
+/** Someone's friend quiz (Phase 55): their name, light and how many questions. Never the questions. */
+export const ogQuiz = async (code) => {
+  const quiz = await TasteQuiz.findOne({ code: String(code).toLowerCase() }).lean();
+  const owner = quiz && (await User.findOne({ _id: quiz.ownerId, isActive: true }).lean());
+  if (!owner) return ogDefault();
   const data = {
-    kind: 'profile',
-    title: 'Shades · Delhi NCR',
-    lines: ['A taste-first map of Delhi NCR.', 'Fill a shade. Light your dot.'],
-    footer: host(),
+    skin: owner.roomSkin || 'night',
+    username: owner.username,
+    total: quiz.questions.length,
   };
-  return cached('og-default', [data], () => ogCard(data), SIZES.og);
+  return cached('og-quiz', [data], () => quizLinkCard(data), SIZES.og, renderJpeg);
 };
+
+/** A group vote (Phase 55): the plans on it. Never who voted. */
+export const ogVote = async (code) => {
+  const vote = await PlanVote.findOne({
+    code: String(code).toLowerCase(),
+    expiresAt: { $gt: new Date() },
+  }).lean();
+  if (!vote) return ogDefault();
+  const data = {
+    options: vote.options.map((o) => ({
+      title: o.title,
+      venueName: o.venueName,
+      when: formatWhen(o.startsAt),
+    })),
+  };
+  return cached('og-vote', [data], () => voteLinkCard(data), SIZES.og);
+};
+
+/** A Chaar board (Phase 55): its sixteen tiles, never the groups. Only boards that are out. */
+export const ogChaar = async (n) => {
+  const today = todayNumber();
+  const board = Number.isInteger(n) && n >= 1 && n <= today ? n : today;
+  const day = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC', // dateOf is already the IST date
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${dateOf(board)}T00:00Z`));
+  const data = { n: board, day, tiles: tilesFor(board) };
+  return cached('og-chaar', [data], () => chaarLinkCard(data), SIZES.og);
+};
+
+export const ogDefault = () =>
+  cached('og-home', ['v1'], () => homeLinkCard(), SIZES.og, renderJpeg);
 
 /** Interlinked result card, public by its unguessable slug. Hidden if either person blocked the
  *  viewer (when a viewer is known) or an account is gone. */
