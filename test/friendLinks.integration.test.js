@@ -222,4 +222,44 @@ describe('the group vote', () => {
     expect(now.options.map((o) => o.off)).toEqual([true, false]);
     await request.get('/api/v1/votes/zzzzzzzzz').expect(404);
   });
+
+  it('unfurls in a chat with the plans on it, and no voter’s name', async () => {
+    const [a, b] = await plans(2);
+    const { code } = (await start([a, b]).expect(200)).body.data;
+    await vote(code, 'Riya', 0, 1).expect(200);
+    const page = (await request.get(`/v/${code}`).expect(200)).text;
+    expect(page).toContain('content="Where are we going?"');
+    expect(page).toContain(`${a.title} or ${b.title}`);
+    expect(page).toContain(`/api/v1/cards/og/v/${code}.png`);
+    expect(page).not.toContain('Riya');
+    const image = await request.get(`/api/v1/cards/og/v/${code}.png`).expect(200);
+    expect(image.headers['content-type']).toBe('image/png');
+    expect((await request.get('/v/zzzzzzzzz').expect(200)).text).toContain('Shades · Delhi NCR');
+  });
+});
+
+describe('link previews for the quiz and Chaar', () => {
+  it('the quiz names its owner and gives nothing else away', async () => {
+    const owner = await withFilms();
+    const { code } = await makeQuiz(owner);
+    const page = (await request.get(`/q/${code}`).expect(200)).text;
+    expect(page).toContain(`How well do you know @${owner.username}?`);
+    expect(page).toContain(`/api/v1/cards/og/q/${code}.jpg`);
+    expect(page).not.toMatch(/Tumbbad|Masaan/);
+    const image = await request.get(`/api/v1/cards/og/q/${code}.jpg`).expect(200);
+    expect(image.headers['content-type']).toBe('image/jpeg');
+    await User.updateOne({ _id: owner._id }, { isActive: false });
+    expect((await request.get(`/q/${code}`).expect(200)).text).not.toContain(owner.username);
+  });
+
+  it('Chaar shows today’s board, and never one that isn’t out', async () => {
+    const today = (await request.get('/api/v1/chaar/today').expect(200)).body.data.n;
+    for (const path of ['/chaar', `/chaar/${today}`, `/chaar/${today + 1}`, '/chaar/x'])
+      expect((await request.get(path).expect(200)).text).toContain(
+        `/api/v1/cards/og/chaar/${today}.png`,
+      );
+    const now = await request.get(`/api/v1/cards/og/chaar/${today}.png`).expect(200);
+    const early = await request.get(`/api/v1/cards/og/chaar/${today + 1}.png`).expect(200);
+    expect(early.body.equals(now.body)).toBe(true);
+  });
 });

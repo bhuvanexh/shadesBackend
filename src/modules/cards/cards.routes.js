@@ -13,13 +13,14 @@ const router = Router();
 const send = (res, { png, cached }, { isPublic }) => {
   res
     .status(200)
-    .type('png')
+    // Images with a picture behind them are JPEGs (0xff 0xd8), the rest PNGs.
+    .type(png[0] === 0xff ? 'jpeg' : 'png')
     .set('Cache-Control', isPublic ? 'public, max-age=3600' : 'private, no-store')
     .set('X-Card-Cache', cached ? 'hit' : 'miss')
     .send(png);
 };
 const renderLimit = rateLimit({ keyFn: (req) => `cards:${req.ip}`, limit: 120, windowSec: 60 });
-const strip = (s) => String(s).replace(/\.png$/i, '');
+const strip = (s) => String(s).replace(/\.(png|jpg)$/i, '');
 
 router.get(
   '/me/:shade',
@@ -50,8 +51,30 @@ router.get(
     send(res, await Cards.ogEvent(strip(req.params.id)), { isPublic: true }),
   ),
 );
+// Things people send each other (Phase 55): a friend quiz, a group vote, the day's puzzle.
 router.get(
-  '/og/default',
+  '/og/q/:code',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogQuiz(strip(req.params.code)), { isPublic: true }),
+  ),
+);
+router.get(
+  '/og/v/:code',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogVote(strip(req.params.code)), { isPublic: true }),
+  ),
+);
+router.get(
+  '/og/chaar/:n',
+  renderLimit,
+  asyncWrapper(async (req, res) =>
+    send(res, await Cards.ogChaar(Number(strip(req.params.n))), { isPublic: true }),
+  ),
+);
+router.get(
+  ['/og/default', '/og/default.png', '/og/default.jpg'],
   renderLimit,
   asyncWrapper(async (_req, res) => send(res, await Cards.ogDefault(), { isPublic: true })),
 );

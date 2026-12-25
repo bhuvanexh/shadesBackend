@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
+import jpeg from 'jpeg-js';
 import { AVATAR_IDS } from '../../constants/profile.js';
 
 // Card rendering (spec §11.1): element tree → satori (SVG) → resvg (PNG). Fonts are embedded from
@@ -85,8 +86,7 @@ export const avatarDataUri = (avatarId) => {
   return avatarCache.get(avatarId);
 };
 
-/** → PNG Buffer */
-export const renderPng = async (element, { width, height }) => {
+const rasterize = async (element, { width, height }) => {
   const svg = await satori(element, {
     width,
     height,
@@ -94,5 +94,17 @@ export const renderPng = async (element, { width, height }) => {
     // Hindi and other scripts fall back to the Devanagari faces above.
     loadAdditionalAsset: async () => [],
   });
-  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render();
+};
+
+/** → PNG Buffer */
+export const renderPng = async (element, size) => (await rasterize(element, size)).asPng();
+
+/**
+ * → JPEG Buffer, for images with a picture behind them (Phase 55). As a PNG such an image is about a
+ * megabyte, and WhatsApp shows no preview for one that heavy; as a JPEG it is around 100 kB.
+ */
+export const renderJpeg = async (element, size) => {
+  const image = await rasterize(element, size);
+  return jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, 84).data;
 };
