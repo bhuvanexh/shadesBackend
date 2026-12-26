@@ -15,6 +15,7 @@ import { isRedisMock } from '../../config/redis.js';
 import {
   enrichItems,
   recountItems,
+  rememberApplePicks,
   resolveEntry,
   toPublicItem,
 } from '../../services/catalog/index.js';
@@ -105,6 +106,12 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
   }
   const now = new Date();
 
+  await rememberApplePicks(
+    definition.lists.flatMap(({ id, kind }) =>
+      (lists[id] || []).slice(0, LIST_MAX).map((entry) => ({ kind, entry })),
+    ),
+  ).catch(() => {}); // Apple is away: each entry says so itself below
+
   const resolvedLists = {};
   const items = [];
   for (const { id, kind, label } of definition.lists) {
@@ -115,8 +122,12 @@ export const saveShade = async (userId, shadeId, { lists = {} } = {}) => {
     const seen = new Set();
     resolvedLists[id] = [];
     // Sequential: provider lookups are paced, and most picks are already cached.
-    for (const entry of entries) {
-      const item = await resolveEntry(kind, entry);
+    for (const [index, entry] of entries.entries()) {
+      const item = await resolveEntry(kind, entry).catch((err) => {
+        // Name the entry, so a client can keep the rest of the list and send this one as text.
+        if (err instanceof ApiError) err.details = { ...err.details, list: id, index };
+        throw err;
+      });
       if (seen.has(String(item._id))) {
         throw new ApiError(400, `${item.title} is in ${label} twice`, [], 'DUPLICATE_ITEM');
       }
