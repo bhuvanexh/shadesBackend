@@ -12,6 +12,7 @@ import { cleanTitle, normalizeText, typedKey } from './normalize.js';
 import { derivedFields } from './derived.js';
 import { isAppleCover, isSlowCover } from './covers.js';
 import { objectFor } from '../room/objects.js';
+import { starterFor } from '../room/starters.js';
 import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as itunes from './itunes.js';
@@ -65,7 +66,7 @@ export const toPublicItem = (item) => ({
   title: item.title,
   subtitle: item.subtitle || '',
   year: item.year ?? null,
-  thumbUrl: item.thumbUrl || null,
+  thumbUrl: item.thumbUrl || starterFor(item)?.thumbUrl || null,
   verified: item.verified !== false,
   ...(item.userCount !== undefined && { userCount: item.userCount }),
   // On Apple's India most-played chart now (the picker ranks these higher).
