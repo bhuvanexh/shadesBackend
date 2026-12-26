@@ -33,7 +33,7 @@ const layout = ({ title, lines, cta, unsubscribeUrl, typeLabel }) => {
     '',
     `You get this because of "${typeLabel}" emails. Unsubscribe: ${unsubscribeUrl}`,
   ].join('\n');
-  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#07090e;color:#eef1f6;font-family:Inter,Arial,sans-serif">
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#0a0612;color:#eef1f6;font-family:Inter,Arial,sans-serif">
 <div style="max-width:480px;margin:0 auto">
 <p style="font:700 13px monospace;letter-spacing:.12em;color:#3de8ff;text-transform:uppercase">Shades</p>
 <h1 style="font-size:22px;margin:8px 0 16px">${escape(title)}</h1>

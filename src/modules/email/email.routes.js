@@ -11,7 +11,7 @@ const router = Router();
 
 const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
-<body style="margin:0;padding:32px 16px;background:#07090e;color:#eef1f6;font-family:Inter,Arial,sans-serif">
+<body style="margin:0;padding:32px 16px;background:#0a0612;color:#eef1f6;font-family:Inter,Arial,sans-serif">
 <div style="max-width:440px;margin:0 auto"><p style="font:700 13px monospace;letter-spacing:.12em;color:#3de8ff">SHADES</p>
 <h1 style="font-size:22px">${title}</h1><p style="color:#cdd4df;line-height:1.5">${body}</p>
 <p><a href="${appPublicUrl}/me/settings" style="color:#3de8ff">Email settings</a></p></div></body></html>`;
