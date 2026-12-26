@@ -67,13 +67,6 @@ router.get(
   ),
 );
 router.get(
-  '/og/chaar/:n',
-  renderLimit,
-  asyncWrapper(async (req, res) =>
-    send(res, await Cards.ogChaar(Number(strip(req.params.n))), { isPublic: true }),
-  ),
-);
-router.get(
   ['/og/default', '/og/default.png', '/og/default.jpg'],
   renderLimit,
   asyncWrapper(async (_req, res) => send(res, await Cards.ogDefault(), { isPublic: true })),

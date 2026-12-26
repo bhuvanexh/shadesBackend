@@ -6,13 +6,12 @@ import { findOccurrence } from '../events/events.query.js';
 import InterlinkedTest from '../../models/InterlinkedTest.js';
 import TasteQuiz from '../../models/TasteQuiz.js';
 import PlanVote from '../../models/PlanVote.js';
-import { todayNumber } from '../../services/chaar/index.js';
 import { apiPublicUrl, appPublicUrl } from '../../config/env.js';
 import { isFeatureEnabled } from '../../config/features.js';
 import { getShadesFor } from '../shades/shade.service.js';
 
 // Link previews (spec §11.4). The SPA can't produce them, so Express serves the built index.html
-// for /u/:username, /i/:code, /e/:id, /q/:code, /v/:code and /chaar with escaped og:/twitter: tags
+// for /u/:username, /i/:code, /e/:id, /q/:code and /v/:code with escaped og:/twitter: tags
 // injected, and with the site's own tags for every other page (Phase 55). No SSR.
 // In production Express also serves the rest of the built frontend (FRONTEND_DIST_DIR) with an
 // index.html fallback (DECISIONS, Phase 6). If the frontend is hosted elsewhere, that host must
@@ -168,18 +167,6 @@ export const metaForVote = async (code) => {
   };
 };
 
-export const metaForChaar = async (key) => {
-  const today = todayNumber();
-  const n = /^\d{1,5}$/.test(key || '') ? Number(key) : today;
-  const board = n >= 1 && n <= today ? n : today;
-  return {
-    title: `Chaar #${board}`,
-    description: 'Sixteen words hide four groups of four. A new board every day.',
-    image: `/api/v1/cards/og/chaar/${board}.png`,
-    url: `${appPublicUrl}/chaar${key ? `/${board}` : ''}`,
-  };
-};
-
 const page = (resolve) => async (req, res, next) => {
   try {
     const meta = (await resolve(req.params.key)) || {
@@ -203,7 +190,6 @@ export const mountPreviews = (app) => {
   app.get('/e/:key', page(metaForEvent));
   app.get('/q/:key', page(metaForQuiz));
   app.get('/v/:key', page(metaForVote));
-  app.get('/chaar/:key?', page(metaForChaar));
   // Production: serve the rest of the built frontend from here (one server). Skipped when the
   // build isn't there (local development uses the Vite dev server) or SERVE_FRONTEND=false.
   if (process.env.SERVE_FRONTEND !== 'false' && existsSync(INDEX)) {

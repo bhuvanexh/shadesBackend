@@ -35,25 +35,42 @@ export const clearCoverCache = () => {
   failed.clear();
 };
 
+/**
+ * The same cover, big enough for a card. Catalogue thumbnails are list-sized (TMDb 92 px wide, Open
+ * Library about 40), which looks smeared once drawn; each host names its bigger file by pattern.
+ */
+export const largerCover = (url) =>
+  String(url)
+    .replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w(?:45|92|154|185)\//, '$1w342/')
+    .replace(/^(https:\/\/covers\.openlibrary\.org\/.+)-[SM](\.jpg)/, '$1-L$2')
+    .replace(/^(https:\/\/is\d+-ssl\.mzstatic\.com\/.+)\/\d+x\d+bb\./, '$1/400x400bb.');
+
+const download = async (url) => {
+  const res = await axios.get(url, {
+    responseType: 'arraybuffer',
+    timeout: FETCH_TIMEOUT_MS,
+    maxContentLength: MAX_BYTES,
+    maxBodyLength: MAX_BYTES,
+    maxRedirects: 3,
+    headers: { 'User-Agent': userAgent(), Accept: 'image/jpeg,image/png,image/*;q=0.5' },
+  });
+  const type = String(res.headers?.['content-type'] || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+  if (!TYPES.has(type)) throw new Error(`not a usable image: ${type || 'unknown'}`);
+  return `data:${type};base64,${Buffer.from(res.data).toString('base64')}`;
+};
+
+/** Cached by the stored URL, whichever size was had. */
 const fetchOne = async (url) => {
   if (good.has(url)) return good.get(url);
   const failedAt = failed.get(url);
   if (failedAt && Date.now() - failedAt < FAILED_FOR_MS) return null;
   try {
-    const res = await axios.get(url, {
-      responseType: 'arraybuffer',
-      timeout: FETCH_TIMEOUT_MS,
-      maxContentLength: MAX_BYTES,
-      maxBodyLength: MAX_BYTES,
-      maxRedirects: 3,
-      headers: { 'User-Agent': userAgent(), Accept: 'image/jpeg,image/png,image/*;q=0.5' },
-    });
-    const type = String(res.headers?.['content-type'] || '')
-      .split(';')[0]
-      .trim()
-      .toLowerCase();
-    if (!TYPES.has(type)) throw new Error(`not a usable image: ${type || 'unknown'}`);
-    const dataUri = `data:${type};base64,${Buffer.from(res.data).toString('base64')}`;
+    const larger = largerCover(url);
+    const dataUri =
+      larger === url ? await download(url) : await download(larger).catch(() => download(url));
     good.set(url, dataUri);
     if (good.size > KEEP) good.delete(good.keys().next().value);
     return dataUri;

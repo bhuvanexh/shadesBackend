@@ -4,7 +4,7 @@ const get = vi.fn();
 vi.mock('axios', () => ({ default: { get: (...args) => get(...args) } }));
 
 const { rarestPick, rarityLine } = await import('./rarityLine.js');
-const { clearCoverCache, fetchCovers, isCoverUrl } = await import('./covers.js');
+const { clearCoverCache, fetchCovers, isCoverUrl, largerCover } = await import('./covers.js');
 const { allShadesCard, shadeCard } = await import('./templates.js');
 const { renderPng } = await import('./render.js');
 
@@ -113,6 +113,22 @@ describe('covers', () => {
     get.mockReturnValueOnce(new Promise(() => {})); // never answers
     const slow = await fetchCovers([CAA], { budgetMs: 30 });
     expect(slow.missed).toBe(1);
+  });
+
+  it('asks for a cover big enough to draw, and falls back to the stored one', async () => {
+    const small = 'https://image.tmdb.org/t/p/w92/x.jpg';
+    const big = 'https://image.tmdb.org/t/p/w342/x.jpg';
+    expect(largerCover(small)).toBe(big);
+    expect(largerCover('https://covers.openlibrary.org/b/id/1-S.jpg?default=false')).toBe(
+      'https://covers.openlibrary.org/b/id/1-L.jpg?default=false',
+    );
+    expect(largerCover(CAA)).toBe(CAA);
+    get.mockRejectedValueOnce(new Error('no such size'));
+    get.mockResolvedValueOnce(jpeg());
+    const { covers, missed } = await fetchCovers([small]);
+    expect(get.mock.calls.map((c) => c[0])).toEqual([big, small]);
+    expect(covers.has(small)).toBe(true);
+    expect(missed).toBe(0);
   });
 
   it('does not retry a failed cover straight away', async () => {

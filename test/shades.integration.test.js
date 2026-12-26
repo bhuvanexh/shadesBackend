@@ -50,10 +50,8 @@ describe('GET /shades', () => {
 });
 
 describe('GET /catalog/search', () => {
-  it('needs an account and returns public item fields', async () => {
-    expect((await request.get('/api/v1/catalog/search?kind=artist&q=prateek')).status).toBe(401);
-    const { token } = await signUp();
-    const res = await request.get('/api/v1/catalog/search?kind=film&q=paris').set(bearer(token));
+  it('is open to someone making their room, and returns public item fields', async () => {
+    const res = await request.get('/api/v1/catalog/search?kind=film&q=paris');
     expect(res.status).toBe(200);
     expect(res.body.data[0]).toMatchObject({
       kind: 'film',
@@ -165,6 +163,11 @@ describe('PUT /users/me/shades/:shade', () => {
       (await save(token, 'film', { films: [{ provider: 'tmdb', providerId: '999999' }] })).body
         .code,
     ).toBe('ITEM_NOT_FOUND');
+    // The answer names the entry, so the builder can keep the others.
+    const oneBad = await save(token, 'film', {
+      films: [ref(FILM), { provider: 'tmdb', providerId: '999999' }],
+    });
+    expect(oneBad.body.details).toEqual({ list: 'films', index: 1 });
     expect((await save(token, 'other', { things: [{ text: 'x' }] })).status).toBe(400);
     // Nothing was saved and nothing counts towards any item.
     expect(await UserShade.countDocuments()).toBe(0);

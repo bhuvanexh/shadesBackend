@@ -4,7 +4,7 @@ import { SIZES } from './templates.js';
 
 // What a link looks like in a chat before anyone taps it (Phase 55, spec §11.4): 1200×630. The room and
 // quiz images sit on a picture of a sample room in the owner's light, drawn by our own room engine; the
-// neon sign is left blank in it so their own name can go there. Chaar and the vote are flat colour.
+// neon sign is left blank in it so their own name can go there. The vote is a row of lit signs.
 
 const DISPLAY = 'Rajdhani, Noto Sans Devanagari';
 const BODY = 'Inter, Noto Sans Devanagari';
@@ -173,80 +173,18 @@ export const homeLinkCard = () => {
   ]);
 };
 
-/** The day's puzzle: { n, day, tiles: sixteen words } */
-export const chaarLinkCard = ({ n, day, tiles }) =>
-  box(
-    {
-      width: SIZES.og.width,
-      height: SIZES.og.height,
-      backgroundColor: '#5b1637',
-      color: '#fff1d8',
-      fontFamily: BODY,
-      padding: '54px 56px 58px 60px',
-      boxSizing: 'border-box',
-      gap: 44,
-    },
-    box(
-      { flexDirection: 'column', width: 396 },
-      brand('#f0b9cf'),
-      text(
-        { fontFamily: DISPLAY, fontWeight: 700, fontSize: 132, lineHeight: 1, marginTop: 34 },
-        'Chaar',
-      ),
-      text({ fontSize: 30, color: '#ffc46b', marginTop: 2 }, `#${n}, ${day}`),
-      text(
-        { fontSize: 32, lineHeight: 1.35, marginTop: 28 },
-        'Sixteen words hide four groups of four. Can you find them?',
-      ),
-      pill('Play', { pill: '#ffb547', ink: '#3a1206' }),
-    ),
-    box(
-      { flex: 1, flexDirection: 'column', gap: 14 },
-      ...[0, 4, 8, 12].map((row) =>
-        box(
-          { flex: 1, gap: 14 },
-          ...tiles.slice(row, row + 4).map((word) => {
-            // As on the page: the longest word decides, or a third of a long title.
-            const longest = Math.max(
-              4,
-              Math.ceil([...word].length / 3.2),
-              ...word.split(/\s+/).map((w) => [...w].length),
-            );
-            return box(
-              {
-                width: 146,
-                alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                padding: '0 6px',
-                borderRadius: 16,
-                backgroundColor: '#fff1d8',
-                borderBottom: '7px solid #cfa777',
-                color: '#32131f',
-                fontFamily: DISPLAY,
-                fontWeight: 700,
-                fontSize: Math.min(31, Math.round(134 / longest / 0.56)),
-                lineHeight: 1.02,
-              },
-              word,
-            );
-          }),
-        ),
-      ),
-    ),
-  );
+const SIGNS = ['#ffb547', '#3fe0f0', '#ff4fa0', '#a78bff'];
 
-const STUBS = ['#ff8a4c', '#ffd84d', '#ff7ab4', '#a5dd8b'];
-
-/** A group vote: { options: [{ title, venueName, when }] }, two to four plans. */
+/** A group vote: { options: [{ title, venueName, when }] }, two to four plans: lit signs at night. */
 export const voteLinkCard = ({ options }) => {
   const tight = options.length > 3;
   return box(
     {
       width: SIZES.og.width,
       height: SIZES.og.height,
-      backgroundColor: '#17556a',
-      color: '#eefbff',
+      backgroundColor: '#0a0614',
+      backgroundImage: 'linear-gradient(115deg, #3b0f4d 0%, #180a2c 42%, #0a0614 78%)',
+      color: '#f6efff',
       fontFamily: BODY,
       padding: '54px 56px 58px 60px',
       boxSizing: 'border-box',
@@ -254,14 +192,14 @@ export const voteLinkCard = ({ options }) => {
     },
     box(
       { flexDirection: 'column', width: 420 },
-      brand('#a9dcea'),
+      brand('#b9a6d6'),
       text(
         { fontFamily: DISPLAY, fontWeight: 700, fontSize: 88, lineHeight: 0.98, marginTop: 40 },
         'Where are we going?',
       ),
-      text({ fontSize: 31, color: '#c5e8f1', marginTop: 24 }, 'Everyone taps one.'),
-      text({ fontSize: 31, color: '#c5e8f1', marginTop: 6 }, 'No sign-up.'),
-      pill('Vote', { pill: '#ffd84d', ink: '#2c2106' }),
+      text({ fontSize: 31, color: '#c9b9e2', marginTop: 24 }, 'Everyone taps one.'),
+      text({ fontSize: 31, color: '#c9b9e2', marginTop: 6 }, 'No sign-up.'),
+      pill('Vote', { pill: '#ff4fa0', ink: '#1d0414' }),
     ),
     box(
       { flex: 1, flexDirection: 'column', justifyContent: 'center', gap: tight ? 14 : 20 },
@@ -269,20 +207,28 @@ export const voteLinkCard = ({ options }) => {
         box(
           {
             height: tight ? 118 : 142,
-            borderRadius: 16,
-            overflow: 'hidden',
-            backgroundColor: '#fff6e2',
-            color: '#241a10',
+            alignItems: 'center',
+            borderRadius: 14,
+            backgroundColor: '#150c26',
+            border: '1px solid #33244f',
+            padding: '0 28px',
+            gap: 26,
           },
-          box({ width: 26, backgroundColor: STUBS[i] }),
+          box({
+            width: 6,
+            height: tight ? 74 : 92,
+            borderRadius: 3,
+            backgroundColor: SIGNS[i],
+            boxShadow: `0 0 22px ${SIGNS[i]}`,
+          }),
           box(
-            { flex: 1, flexDirection: 'column', justifyContent: 'center', padding: '0 26px' },
+            { flex: 1, flexDirection: 'column' },
             text(
               { fontFamily: DISPLAY, fontWeight: 700, fontSize: tight ? 36 : 40, lineHeight: 1.05 },
               clip(o.title, 25),
             ),
-            text({ fontSize: 24, color: '#5d4a35', marginTop: 6 }, clip(o.venueName, 38)),
-            text({ fontSize: 24, color: '#5d4a35' }, o.when),
+            text({ fontSize: 24, color: '#b9a6d6', marginTop: 6 }, clip(o.venueName, 38)),
+            text({ fontSize: 24, color: SIGNS[i] }, o.when),
           ),
         ),
       ),

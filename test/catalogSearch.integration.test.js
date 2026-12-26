@@ -185,6 +185,20 @@ describe('popular on Shades', () => {
   });
 });
 
+describe('searching without an account', () => {
+  it('answers, up to 60 provider searches a minute from one address', async () => {
+    await seedIndex();
+    const url = '/api/v1/catalog/search?kind=artist&q=radio';
+    const res = await request.get(url);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((i) => i.title)).toContain('Radiohead');
+    const statuses = [];
+    for (let i = 0; i < 60; i += 1) statuses.push((await request.get(url)).status);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(59);
+    expect(statuses.at(-1)).toBe(429);
+  });
+});
+
 describe('typed items and addedAt', () => {
   it('gives the same typed item for the same thing written differently', async () => {
     const token = await signUp();

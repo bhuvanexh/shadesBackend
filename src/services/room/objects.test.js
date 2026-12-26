@@ -26,18 +26,31 @@ describe('what a favourite brings into the room', () => {
     expect(objectFor(item('film', ['Drama'], { title: 'M.S. Dhoni: The Untold Story' }))).toBe(
       'cricket',
     );
-    expect(objectFor(item('book', ['Drama'], { title: '83' }))).toBeNull();
+    expect(objectFor(item('book', ['Drama'], { title: '83' }))).not.toBe('cricket');
   });
-  it('says nothing when the item says nothing, and falls back to the language', () => {
-    expect(objectFor(item('song'))).toBeNull();
+  it('falls back to the language, then to the plain thing for its kind', () => {
+    expect(objectFor(item('song'))).toBe('radio');
+    expect(objectFor(item('film'))).toBe('projector');
+    expect(objectFor(item('book'))).toBe('typewriter');
+    expect(objectFor(item('artist'))).toBeNull();
     expect(objectFor(item('song', [], { language: 'hi' }))).toBe('radio');
     expect(objectFor(item('book', [], { language: 'ja' }))).toBe('bonsai');
     expect(objectFor(null)).toBeNull();
     expect(objectFor({ kind: 'nonsense', genres: ['pop'] })).toBeNull();
   });
+  it('gives a starter favourite what the builder showed, whatever its genres, and its cover', () => {
+    const kun = item('song', ['Bollywood'], { title: 'Kun Faya Kun' });
+    expect(objectFor(kun)).toBe('harmonium');
+    expect(objectFor(item('song', ['Alternative'], { title: 'Weird Fishes / Arpeggi' }))).toBe(
+      'amp',
+    );
+    const typed = toPublicItem(item('book', [], { title: 'kafka on the shore', provider: 'text' }));
+    expect(typed.object).toBe('bonsai');
+    expect(typed.thumbUrl).toContain('covers.openlibrary.org');
+  });
   it('only ever answers with a known object, and public items carry it', () => {
     expect(new Set(OBJECT_IDS).size).toBe(OBJECT_IDS.length);
     expect(toPublicItem(item('song', ['Bollywood'], { providerId: '1' })).object).toBe('radio');
-    expect(toPublicItem(item('song', [], { providerId: '1' }))).not.toHaveProperty('object');
+    expect(toPublicItem(item('artist', [], { providerId: '1' }))).not.toHaveProperty('object');
   });
 });

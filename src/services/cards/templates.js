@@ -13,10 +13,10 @@ export const SIZES = {
   post: { width: 1080, height: 1350 },
 };
 const C = {
-  bg: '#07090e',
-  surface: '#10141c',
-  text: '#eef1f6',
-  muted: '#9ea7b6',
+  bg: '#0a0612',
+  surface: '#150f1f',
+  text: '#f3eefc',
+  muted: '#ada1c4',
   cyan: '#3de8ff',
   amber: '#ffb547',
   pink: '#ff4f96',

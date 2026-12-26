@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import authenticate from '../../middlewares/auth.js';
+import authenticate, { optionalAuthenticate } from '../../middlewares/auth.js';
 import rateLimit from '../../middlewares/rateLimit.js';
 import validate from '../../middlewares/validate.js';
 import * as ctrl from './shade.controller.js';
@@ -15,21 +15,22 @@ shadeRoutes.get('/', ctrl.listDefinitions);
 
 // GET /api/v1/catalog/search?kind=&q=[&source=local|live] — autocomplete for shade lists.
 // Local search is cheap and runs on every keystroke, so it gets a wider limit than searches that
-// can reach a provider.
+// can reach a provider. No account needed (Phase 56): people search while they make their room, before
+// there is one; the limit is then per address.
 export const catalogRoutes = Router();
 const liveSearchLimit = rateLimit({
-  keyFn: (req) => `catalog_search:${req.user._id}`,
+  keyFn: (req) => `catalog_search:${req.user?._id || req.ip}`,
   limit: 60,
   windowSec: 60,
 });
 const localSearchLimit = rateLimit({
-  keyFn: (req) => `catalog_search_local:${req.user._id}`,
+  keyFn: (req) => `catalog_search_local:${req.user?._id || req.ip}`,
   limit: 240,
   windowSec: 60,
 });
 catalogRoutes.get(
   '/search',
-  authenticate,
+  optionalAuthenticate,
   (req, res, next) =>
     (req.query.source === 'local' ? localSearchLimit : liveSearchLimit)(req, res, next),
   validate(catalogSearchSchema, 'query'),

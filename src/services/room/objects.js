@@ -1,7 +1,9 @@
 // Taste-built rooms (Phase 55, spec §8): each favourite can bring one object into its owner's room, so
 // two people's rooms never look the same. Fixed rules on the genres and tags the catalogue already
-// has: no AI (TMDb's terms forbid it on their data) and no guesses. An item that says nothing about
-// itself brings nothing. The room (frontend, diorama/objects.js) decides which ones fit where.
+// has: no AI (TMDb's terms forbid it on their data) and no guesses. A song, film or book that says nothing
+// about itself (yet) brings the plain thing for its kind, as the builder shows it (Phase 56). The room
+// (frontend, diorama/objects.js) decides which ones fit where.
+import { plainTitle, starterFor } from './starters.js';
 
 const RULES = {
   music: [
@@ -16,7 +18,10 @@ const RULES = {
     ['mic', /soul|r&b|r and b|jazz|blues|funk|gospel/],
     ['amp', /rock|metal|punk|grunge|shoegaze|hardcore|alternative/],
     ['guitar', /folk|singer.?songwriter|acoustic|country|\bindie\b/],
-    ['radio', /bollywood|filmi|soundtrack|film score|hindi|\bindian\b|regional indian|tamil|telugu/],
+    [
+      'radio',
+      /bollywood|filmi|soundtrack|film score|hindi|\bindian\b|regional indian|tamil|telugu/,
+    ],
     ['disco', /disco|\bpop\b|synth|k-pop/],
     ['tabla', /classical/],
   ],
@@ -69,12 +74,8 @@ const CRICKET = new Set([
   'ghoomer',
   'mr and mrs mahi',
 ]);
-const plainTitle = (s) =>
-  String(s || '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+/** The frontend's PLAIN_OBJECT (pages/build/starterCrate.js) says the same. */
+const PLAIN = { song: 'radio', film: 'projector', book: 'typewriter' };
 
 /** Every object a favourite can bring, for tests and the frontend to agree on. */
 export const OBJECT_IDS = Object.freeze([
@@ -90,6 +91,8 @@ export const OBJECT_IDS = Object.freeze([
 export const objectFor = (item) => {
   const shade = SHADE_OF[item?.kind];
   if (!shade) return null;
+  const starter = starterFor(item);
+  if (starter) return starter.object;
   if (item.kind === 'film' && CRICKET.has(plainTitle(item.title))) return 'cricket';
   const words = [...(item.genres || []), ...(item.tags || [])].join(' | ').toLowerCase();
   const found = words && RULES[shade].find(([, pattern]) => pattern.test(words));
@@ -98,5 +101,5 @@ export const objectFor = (item) => {
   if (shade === 'music' && ['hi', 'ur', 'ta', 'te', 'bn'].includes(item.language)) return 'radio';
   if (shade === 'books' && item.language === 'ja') return 'bonsai';
   if (shade === 'books' && ['hi', 'ur', 'bn'].includes(item.language)) return 'chai';
-  return null;
+  return PLAIN[item.kind] || null;
 };

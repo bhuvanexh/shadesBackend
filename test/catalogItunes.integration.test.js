@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import CatalogItem from '../src/models/CatalogItem.js';
-import { createFromHit, resolveEntry } from '../src/services/catalog/index.js';
+import { createFromHit, rememberApplePicks, resolveEntry } from '../src/services/catalog/index.js';
 import { artwork, hitFromResult } from '../src/services/catalog/itunes.js';
 import { __setItunesFixtures, calls } from '../src/services/catalog/itunesMock.js';
 import { refreshIndiaCharts } from '../src/services/catalog/charts.js';
@@ -65,6 +65,21 @@ describe('picking from Apple', () => {
     // The same pick again reuses the item without asking Apple.
     const again = await resolveEntry('song', { provider: 'itunes', providerId: GODS_PLAN });
     expect(String(again._id)).toBe(String(item._id));
+    expect(calls.lookup).toBe(1);
+  });
+
+  it('asks Apple once for a whole list', async () => {
+    const picks = [
+      { kind: 'song', entry: { provider: 'itunes', providerId: GODS_PLAN } },
+      { kind: 'album', entry: { provider: 'itunes', providerId: '1406109769' } },
+      { kind: 'song', entry: { text: 'typed' } },
+    ];
+    await rememberApplePicks(picks);
+    expect(calls.lookup).toBe(1);
+    expect((await resolveEntry(picks[0].kind, picks[0].entry)).title).toBe("God's Plan");
+    expect((await resolveEntry(picks[1].kind, picks[1].entry)).title).toBe('Scorpion');
+    expect(calls.lookup).toBe(1);
+    await rememberApplePicks(picks); // all known now
     expect(calls.lookup).toBe(1);
   });
 

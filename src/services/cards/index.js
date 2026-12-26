@@ -16,13 +16,7 @@ import { rarityFor } from '../rarity/index.js';
 import { fetchCovers } from './covers.js';
 import { rarestPick } from './rarityLine.js';
 import { renderJpeg, renderPng } from './render.js';
-import {
-  chaarLinkCard,
-  homeLinkCard,
-  quizLinkCard,
-  roomLinkCard,
-  voteLinkCard,
-} from './linkTemplates.js';
+import { homeLinkCard, quizLinkCard, roomLinkCard, voteLinkCard } from './linkTemplates.js';
 import {
   SIZES,
   allShadesCard,
@@ -37,7 +31,6 @@ import { getLife, getYear } from '../../modules/rewind/rewind.service.js';
 import Star from '../../models/Star.js';
 import TasteQuiz from '../../models/TasteQuiz.js';
 import PlanVote from '../../models/PlanVote.js';
-import { dateOf, tilesFor, todayNumber } from '../chaar/index.js';
 
 // Card images (spec §11.1–11.4). Every card is cached by a key that includes everything drawn on
 // it (shade version, archetype, rarity, avatar, username…), so a change produces a new card.
@@ -283,20 +276,7 @@ export const ogVote = async (code) => {
       when: formatWhen(o.startsAt),
     })),
   };
-  return cached('og-vote', [data], () => voteLinkCard(data), SIZES.og);
-};
-
-/** A Chaar board (Phase 55): its sixteen tiles, never the groups. Only boards that are out. */
-export const ogChaar = async (n) => {
-  const today = todayNumber();
-  const board = Number.isInteger(n) && n >= 1 && n <= today ? n : today;
-  const day = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'UTC', // dateOf is already the IST date
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(`${dateOf(board)}T00:00Z`));
-  const data = { n: board, day, tiles: tilesFor(board) };
-  return cached('og-chaar', [data], () => chaarLinkCard(data), SIZES.og);
+  return cached('og-vote', ['v2', data], () => voteLinkCard(data), SIZES.og);
 };
 
 export const ogDefault = () =>

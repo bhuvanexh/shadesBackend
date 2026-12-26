@@ -12,6 +12,7 @@ import { cleanTitle, normalizeText, typedKey } from './normalize.js';
 import { derivedFields } from './derived.js';
 import { isAppleCover, isSlowCover } from './covers.js';
 import { objectFor } from '../room/objects.js';
+import { starterFor } from '../room/starters.js';
 import { MUSIC_KINDS, popularItems, searchLocal } from './search.js';
 import * as musicbrainz from './musicbrainz.js';
 import * as itunes from './itunes.js';
@@ -65,7 +66,7 @@ export const toPublicItem = (item) => ({
   title: item.title,
   subtitle: item.subtitle || '',
   year: item.year ?? null,
-  thumbUrl: item.thumbUrl || null,
+  thumbUrl: item.thumbUrl || starterFor(item)?.thumbUrl || null,
   verified: item.verified !== false,
   ...(item.userCount !== undefined && { userCount: item.userCount }),
   // On Apple's India most-played chart now (the picker ranks these higher).
@@ -291,6 +292,29 @@ export const resolveTyped = async (kind, title) => {
  * Turn one list entry from the client into a CatalogItem.
  * entry: { provider, providerId } for a catalogue pick, or { text } for "Add as text".
  */
+/**
+ * One Apple call for all the songs, albums and artists in a save (each call waits its turn, so one per
+ * song made a new room wait many seconds). What it finds is remembered for resolveEntry.
+ */
+export const rememberApplePicks = async (picks) => {
+  const missing = [];
+  for (const { kind, entry } of picks) {
+    if (entry?.provider !== 'itunes' || !MUSIC_KINDS.has(kind)) continue;
+    const id = String(entry.providerId ?? '');
+    const known =
+      (await CatalogItem.exists({ key: catalogKey('itunes', kind, id) })) ||
+      (await redis.exists(refKey('itunes', kind, id)));
+    if (!known) missing.push(id);
+  }
+  if (missing.length < 2) return;
+  const found = await adapterForProvider('song', 'itunes').lookupMany(missing);
+  await Promise.all(
+    [...found.values()].map((hit) =>
+      redis.set(refKey('itunes', hit.kind, hit.providerId), JSON.stringify(hit), 'EX', REF_TTL_SEC),
+    ),
+  );
+};
+
 export const resolveEntry = async (kind, entry) => {
   assertKind(kind);
   if (entry && typeof entry.text === 'string') {
