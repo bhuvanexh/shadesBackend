@@ -24,7 +24,6 @@ import instagramRoutes from '../modules/instagram/instagram.routes.js';
 import groupDraftRoutes from '../modules/groupDrafts/groupDrafts.routes.js';
 import rewindRoutes from '../modules/rewind/rewind.routes.js';
 import starRoutes from '../modules/stars/stars.routes.js';
-import chaarRoutes from '../modules/chaar/chaar.routes.js';
 import quizRoutes from '../modules/quiz/quiz.routes.js';
 import voteRoutes from '../modules/votes/votes.routes.js';
 import requireFeature from '../middlewares/feature.js';
@@ -62,8 +61,6 @@ router.use('/config', configRoutes);
 router.use('/rewind', rewindRoutes);
 // Shooting stars (Phase 43, were fireflies in Phase 41): messages to Delhi; no account needed.
 router.use('/stars', starRoutes);
-// Chaar, the daily puzzle (Phase 55): no account, nothing stored.
-router.use('/chaar', chaarRoutes);
 // The friend quiz and the group vote (Phase 55): made to be sent to people without an account.
 router.use('/quiz', quizRoutes);
 router.use('/votes', voteRoutes);

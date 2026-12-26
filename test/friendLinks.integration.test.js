@@ -238,7 +238,7 @@ describe('the group vote', () => {
   });
 });
 
-describe('link previews for the quiz and Chaar', () => {
+describe('link previews for the quiz', () => {
   it('the quiz names its owner and gives nothing else away', async () => {
     const owner = await withFilms();
     const { code } = await makeQuiz(owner);
@@ -250,16 +250,5 @@ describe('link previews for the quiz and Chaar', () => {
     expect(image.headers['content-type']).toBe('image/jpeg');
     await User.updateOne({ _id: owner._id }, { isActive: false });
     expect((await request.get(`/q/${code}`).expect(200)).text).not.toContain(owner.username);
-  });
-
-  it('Chaar shows today’s board, and never one that isn’t out', async () => {
-    const today = (await request.get('/api/v1/chaar/today').expect(200)).body.data.n;
-    for (const path of ['/chaar', `/chaar/${today}`, `/chaar/${today + 1}`, '/chaar/x'])
-      expect((await request.get(path).expect(200)).text).toContain(
-        `/api/v1/cards/og/chaar/${today}.png`,
-      );
-    const now = await request.get(`/api/v1/cards/og/chaar/${today}.png`).expect(200);
-    const early = await request.get(`/api/v1/cards/og/chaar/${today + 1}.png`).expect(200);
-    expect(early.body.equals(now.body)).toBe(true);
   });
 });
